@@ -275,6 +275,26 @@ tbody tr:hover td:first-child{background:light-dark(#f8fafc,#0f172a)}
 .pill{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;padding:6px 14px;border-radius:999px;background:rgb(34 197 94 / .12);color:light-dark(#15803d,#4ade80)}
 .pfoot{display:flex;justify-content:flex-end;gap:8px;margin:8px 0 24px}
 .card[data-pbox] h4{display:none}
+/* Searchable dropdown (reference "Choose a party…" combobox): button + popover with search, 5 at a time, more on scroll */
+select.combo-src{display:none}
+.combo{position:relative;width:100%;min-width:0}
+.combo-btn{width:100%;height:40px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;font:inherit;font-size:14px;font-weight:400;text-align:left;cursor:pointer}
+.combo-btn:hover{opacity:1;background:var(--soft)}
+.combo-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.combo-btn span.ph{color:var(--mut)}
+.combo-btn svg{width:16px;height:16px;flex:none;color:var(--mut)}
+.combo-btn:disabled{background:var(--soft);color:var(--mut);cursor:not-allowed}
+.combo-btn[aria-expanded=true]{outline:2px solid #3b82f6;outline-offset:1px}
+.combo-pop{position:fixed;z-index:120;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;box-shadow:0 10px 15px -3px rgb(0 0 0 / .1),0 4px 6px -4px rgb(0 0 0 / .1);overflow:hidden}
+.combo-q{position:relative;border-bottom:1px solid var(--line)}
+.combo-q svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--mut)}
+.combo-q input{border:0;border-radius:0;height:44px;padding-left:38px;box-shadow:none;outline:0;background:transparent}
+.combo-list{list-style:none;margin:0;padding:4px;max-height:236px;overflow-y:auto}
+.combo-list li{padding:8px 10px;border-radius:4px;font-size:14px;cursor:pointer;line-height:1.35}
+.combo-list li.on{background:var(--soft)}
+.combo-list li[aria-selected=true]{font-weight:600}
+.combo-list li.info{cursor:default;color:var(--mut);font-size:13px;text-align:center;background:none}
+.combo-foot{padding:6px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--mut)}
 /* paging bar */
 .card.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 24px}
 .card.pager .row{gap:8px}
@@ -348,7 +368,9 @@ const seed=()=>({
  parties:[
   {id:'C1',name:'Goyal Store Loni',addr:'Loni, Ghaziabad',gstin:'09ABCDE1234F1Z5',loc:'Delhi NCR',gst:2.5,katte:{'0.1':10,'0.05':8}},
   {id:'C2',name:'Sharma Foods',addr:'Rajpur Road, Dehradun',gstin:'05FGHIJ5678K1Z2',loc:'Dehradun',gst:2.5,katte:{}},
-  {id:'C3',name:'Bansal Traders',addr:'Kichha Road, Rudrapur',gstin:'05KLMNO9012P1Z8',loc:'Rudrapur',gst:2.5,katte:{'0.1':7}}],
+  {id:'C3',name:'Bansal Traders',addr:'Kichha Road, Rudrapur',gstin:'05KLMNO9012P1Z8',loc:'Rudrapur',gst:2.5,katte:{'0.1':7}},
+  /* more sample parties (unregistered, no GSTIN) so searchable dropdowns and paging have something to page through */
+  ...[['Agarwal Kirana Store','Delhi NCR','Shahdara, Delhi'],['Annapurna Traders','Haridwar','Jwalapur, Haridwar'],['Bharat Provision Store','Roorkee','Civil Lines, Roorkee'],['Choudhary General Store','Meerut','Abu Lane, Meerut'],['Durga Flour Agency','Haldwani','Nainital Road, Haldwani'],['Gupta & Sons','Delhi NCR','Mandoli, Delhi'],['Jain Grain Merchants','Muzaffarnagar','Mandi, Muzaffarnagar'],['Kashyap Stores','Rishikesh','Dehradun Road, Rishikesh'],['Laxmi Bhandar','Kashipur','Station Road, Kashipur'],['Mittal Trading Co.','Saharanpur','Court Road, Saharanpur'],['Om Sai Traders','Delhi NCR','Khora, Ghaziabad'],['Pandey Kirana','Rudrapur','Gandhi Park, Rudrapur'],['Rawat Departmental Store','Dehradun','Prem Nagar, Dehradun'],['Shree Balaji Foods','Meerut','Partapur, Meerut'],['Singhal Atta Agency','Haridwar','Ranipur More, Haridwar'],['Tyagi Provisions','Muzaffarnagar','Khatauli, Muzaffarnagar'],['Verma Wholesale','Haldwani','Kaladhungi Road, Haldwani'],['Yadav Brothers','Kashipur','Ramnagar Road, Kashipur']].map(([name,loc,addr],i)=>({id:'C'+(10+i),name,addr,gstin:'',loc,gst:2.5,katte:{}}))],
  brokers:[{id:'B1',name:'R.K. Brokers',phone:'98xxxxxx10',comm:'₹2 / bag'},{id:'B2',name:'Mehta & Sons',phone:'98xxxxxx22',comm:'₹1.5 / qtl'}],
  saudas:[
   {id:'S-1043',date:addDays(-12),party:'C1',broker:'B1',type:'bags',qty:1000,truckWt:'',truckUnit:'ton',terms:'FOR',status:'Open',
@@ -420,6 +442,7 @@ const IC={dashboard:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14"
  plus:'<path d="M5 12h14M12 5v14"/>',
  pencil:'<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+ chev:'<path d="m6 9 6 6 6-6"/>',
  x:'<path d="M18 6 6 18M6 6l12 12"/>',
  history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
  building:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/>',
@@ -461,7 +484,7 @@ function listPage({key,ph,title,what,cols,ncol,items,empty,note,cards,bind,filte
  const st=lst(key);
  const fHtml=filters.map(fl=>fl.type==='range'
   ?`<label>${fl.label} from<input type="date" data-fl="${fl.k}From" value="${esc(st.f[fl.k+'From']||'')}"></label><label>${fl.label} to<input type="date" data-fl="${fl.k}To" value="${esc(st.f[fl.k+'To']||'')}"></label>`
-  :`<label>${fl.label}<select data-fl="${fl.k}">${fOpts(fl.opts,fl.all||'All')}</select></label>`).join('');
+  :`<label>${fl.label}<select data-fl="${fl.k}"${fl.combo?` data-combo="${fl.combo}"`:""}>${fOpts(fl.opts,fl.all||'All')}</select></label>`).join('');
  const sHtml=`<div class="srch">${ico('search')}<input id="q-${key}" type="search" placeholder="${esc(ph)}" aria-label="${esc(ph)}" value="${esc(st.q)}"></div>`;
  view.innerHTML=`<div class="card search">${filters.length?`<div class="fbar"><label class="fq">Search${sHtml}</label>${fHtml}<button class="ghost fclr" id="fc-${key}">${ico('x')}Clear filters</button></div>`:sHtml}</div><div id="lst-${key}"></div>`;
  view.querySelectorAll('select[data-fl]').forEach(s=>s.value=st.f[s.dataset.fl]||'');
@@ -494,6 +517,60 @@ function confirmDialog({title,text,ok='Delete',cancel='Cancel',onOk,reason,match
  okB.onclick=()=>{const why=r?r.value.trim():'';if(r&&!why){r.focus();return toast('Enter the reason')}d.close();onOk(why)};
  (r||m||d.main.querySelector('[data-cancel]')).focus();return d}
 const delBtn=(attr,id,t='Delete')=>`<button class="sm danger" ${attr}="${id}">${ico('trash')}${t}</button>`;
+/* ---------- Searchable dropdown ----------
+   Every dropdown and filter whose list will come from the backend (parties, brokers, products, variants, saudas,
+   schedules, dispatches, categories, states, locations) is marked data-combo="noun". It shows the first 5 matches,
+   searches as you type, and loads 5 more as you scroll to the bottom (simulated here; the backend will page it).
+   The real <select> stays in the page, hidden, so its value and change events work as before. */
+const COMBO_PAGE=5;
+function comboize(sel){if(sel._cb)return;sel._cb=1;const noun=sel.dataset.combo||'item';
+ sel.classList.add('combo-src');
+ const w=document.createElement('div');w.className='combo';if(sel.style.maxWidth)w.style.maxWidth=sel.style.maxWidth;if(sel.style.minWidth)w.style.minWidth=sel.style.minWidth;if(sel.style.width)w.style.width=sel.style.width;
+ const btn=document.createElement('button');btn.type='button';btn.className='combo-btn';btn.setAttribute('aria-haspopup','listbox');btn.setAttribute('aria-expanded','false');
+ w.appendChild(btn);sel.after(w);
+ const label=()=>{const o=sel.selectedOptions[0];const blank=!o||o.value==='';btn.innerHTML=`<span class="${blank&&!/^(All|Direct|Same|None)/.test(o?.text||'')?'ph':''}">${esc(o&&o.text?o.text:`Choose a ${noun}…`)}</span>${ico('chev')}`;btn.disabled=sel.disabled;
+  btn.setAttribute('aria-label',(sel.closest('label')?.firstChild?.textContent||noun).trim()+': '+(o?o.text:''))};
+ label();sel.addEventListener("change",label);sel._cbLabel=label;new MutationObserver(label).observe(sel,{childList:true,attributes:true,attributeFilter:["disabled"]});
+ btn.onclick=e=>{e.preventDefault();e.stopPropagation();if(COMBO&&COMBO.sel===sel)return comboClose();comboOpen(sel,btn,noun)}}
+let COMBO=null;
+function comboClose(back){if(!COMBO)return;const c=COMBO;COMBO=null;clearTimeout(c.t);c.pop.remove();c.btn.setAttribute('aria-expanded','false');if(back)c.btn.focus()}
+function comboOpen(sel,btn,noun){comboClose();
+ const host=btn.closest('.dlg')||document.body;const pop=document.createElement('div');pop.className='combo-pop';pop.setAttribute('role','dialog');
+ pop.innerHTML=`<div class="combo-q">${ico('search')}<input type="text" placeholder="Search ${esc(noun)}…" aria-label="Search ${esc(noun)}" autocomplete="off"></div><ul class="combo-list" role="listbox"></ul><div class="combo-foot"></div>`;
+ host.appendChild(pop);
+ const r=btn.getBoundingClientRect(),wid=Math.max(r.width,260),left=Math.min(r.left,innerWidth-wid-8);
+ pop.style.width=wid+'px';pop.style.left=Math.max(8,left)+'px';
+ const below=innerHeight-r.bottom;if(below<330&&r.top>below){pop.style.bottom=(innerHeight-r.top+4)+'px'}else pop.style.top=(r.bottom+4)+'px';
+ const q=pop.querySelector('input'),ul=pop.querySelector('ul'),foot=pop.querySelector('.combo-foot');
+ const all=[...sel.options].map(o=>({v:o.value,t:o.text,dis:o.disabled}));
+ const pinned=all.filter(o=>o.v===''&&!/^(Choose|Select)/.test(o.t)),rest=all.filter(o=>o.v!==''&&!o.dis);
+ if(['party','broker','state','location','category'].includes(noun))rest.sort((a,b)=>a.t.localeCompare(b.t));
+ const c=COMBO={sel,btn,pop,shown:0,list:[],hi:0,t:0,loading:false};
+ const match=()=>{const s=q.value.trim().toLowerCase();return s?rest.filter(o=>o.t.toLowerCase().includes(s)):rest};
+ const paint=()=>{const s=q.value.trim(),items=[...(s?[]:pinned),...c.list.slice(0,c.shown)];c.items=items;
+  ul.innerHTML=items.map((o,i)=>`<li role="option" data-i="${i}" class="${i===c.hi?'on':''}" aria-selected="${o.v===sel.value}">${esc(o.t)}</li>`).join('')
+   +(c.loading?'<li class="info">Loading more…</li>':'')+(!c.list.length?`<li class="info">No ${esc(noun)} found.</li>`:'');
+  foot.textContent=c.list.length?`Showing ${Math.min(c.shown,c.list.length)} of ${c.list.length}${c.shown<c.list.length?' · scroll for more':''}`:'';
+  ul.querySelectorAll('li[data-i]').forEach(li=>{li.onmousedown=e=>e.preventDefault();li.onclick=()=>pick(items[+li.dataset.i]);li.onmousemove=()=>{if(c.hi!==+li.dataset.i){c.hi=+li.dataset.i;ul.querySelectorAll('li.on').forEach(x=>x.classList.remove('on'));li.classList.add('on')}}})};
+ const reset=()=>{c.list=match();c.shown=Math.min(COMBO_PAGE,c.list.length);c.hi=0;c.loading=false;clearTimeout(c.t);paint();ul.scrollTop=0};
+ const more=()=>{if(c.loading||c.shown>=c.list.length)return;c.loading=true;paint();
+  c.t=setTimeout(()=>{if(COMBO!==c)return;c.loading=false;c.shown=Math.min(c.shown+COMBO_PAGE,c.list.length);const st=ul.scrollTop;paint();ul.scrollTop=st},250)};
+ const pick=o=>{if(!o)return;comboClose(true);if(sel.value!==o.v){sel.value=o.v;sel.dispatchEvent(new Event('change',{bubbles:true}))}sel._cbLabel()};
+ const showHi=()=>{const li=ul.querySelector(`li[data-i="${c.hi}"]`);if(li)li.scrollIntoView({block:'nearest'})};
+ q.oninput=()=>{clearTimeout(c.t);c.t=setTimeout(reset,120)};
+ ul.onscroll=()=>{if(ul.scrollTop+ul.clientHeight>=ul.scrollHeight-8)more()};
+ q.onkeydown=e=>{e.stopPropagation();const n=(c.items||[]).length;
+  if(e.key==='Escape'){e.preventDefault();comboClose(true)}
+  else if(e.key==='ArrowDown'){e.preventDefault();if(c.hi<n-1){c.hi++;paint();showHi()}else more()}
+  else if(e.key==='ArrowUp'){e.preventDefault();if(c.hi>0){c.hi--;paint();showHi()}}
+  else if(e.key==='Enter'){e.preventDefault();pick(c.items[c.hi])}
+  else if(e.key==='Tab'){e.preventDefault();comboClose(true)}};
+ reset();const cur=c.items.findIndex(o=>o.v===sel.value&&o.v!=='');if(cur>=0){c.hi=cur;paint()}
+ btn.setAttribute('aria-expanded','true');q.focus()}
+document.addEventListener('mousedown',e=>{if(COMBO&&!COMBO.pop.contains(e.target)&&!COMBO.btn.contains(e.target))comboClose()},true);
+addEventListener('resize',()=>comboClose());
+document.addEventListener('scroll',e=>{if(COMBO&&!COMBO.pop.contains(e.target))comboClose()},true);
+new MutationObserver(()=>document.querySelectorAll('select[data-combo]').forEach(comboize)).observe(document.body,{childList:true,subtree:true});
 /* Export: a CSV that opens in Excel. Import: the same columns back in (masters only). */
 const csvCell=v=>{v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 /* Inside Claude the viewer saves files through its own download prompt; elsewhere (Netlify) a normal browser download. */
@@ -549,7 +626,7 @@ document.addEventListener('keydown',e=>{const d=DLG[DLG.length-1];if(!d)return;
   if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&document.activeElement===f[f.length-1]){e.preventDefault();f[0].focus()}
   else if(!d.el.contains(document.activeElement)){e.preventDefault();f[0].focus()}}});
 /* A two-column form in a dialog: labels with * for required fields, Cancel and Create at the bottom right. */
-const fieldHtml=f=>`<label class="${f.span?'span2':''}">${f.label}${f.req?' *':''}${f.type==='select'?`<select data-k="${f.k}">${f.opts}</select>`:f.type==='textarea'?`<textarea data-k="${f.k}" placeholder="${esc(f.ph||'')}">${esc(f.value??'')}</textarea>`:`<input data-k="${f.k}" type="${f.type||'text'}" value="${esc(f.value??'')}" placeholder="${esc(f.ph||'')}"${f.step?` step="${f.step}"`:''}${f.max?` maxlength="${f.max}"`:''}${f.upper?' style="text-transform:uppercase"':''}>`}${f.hint?`<span class="note">${f.hint}</span>`:''}</label>`;
+const fieldHtml=f=>`<label class="${f.span?'span2':''}">${f.label}${f.req?' *':''}${f.type==='select'?`<select data-k="${f.k}"${f.combo?` data-combo="${f.combo}"`:""}>${f.opts}</select>`:f.type==='textarea'?`<textarea data-k="${f.k}" placeholder="${esc(f.ph||'')}">${esc(f.value??'')}</textarea>`:`<input data-k="${f.k}" type="${f.type||'text'}" value="${esc(f.value??'')}" placeholder="${esc(f.ph||'')}"${f.step?` step="${f.step}"`:''}${f.max?` maxlength="${f.max}"`:''}${f.upper?' style="text-transform:uppercase"':''}>`}${f.hint?`<span class="note">${f.hint}</span>`:''}</label>`;
 function renderForm(d,{fields,submit,save,back,wire}){
  d.main.innerHTML=`<div class="dlg-body"><div class="fgrid">${fields.map(fieldHtml).join('')}</div></div><div class="dlg-foot">${back?'<button class="plain" data-back>Back</button>':''}<button class="ghost" data-cancel>Cancel</button><button data-save>${submit}</button></div>`;
  if(back)d.main.querySelector('[data-back]').onclick=back;
@@ -583,17 +660,17 @@ function saudaForm(box,base,ctx){ // ctx:{edit:bool,page:bool,from,onDone(),back
  const draw=()=>keep(draw0);const draw0=()=>{const uid='f'+Math.random().toString(36).slice(2,7);
   /* the type is chosen before a new sauda opens, so the form asks for it only when editing */
   const typeH=ctx.edit?`<span class="note">Sauda type *</span><div class="radio" style="margin:4px 0 16px">${['truck','ton','bags'].map(t=>`<label><input type="radio" name="${uid}" data-f="type" value="${t}"${F.type===t?' checked':''}>${TYPE[t]}</label>`).join('')}</div>`:'';
-  const top=`<label>Select party *<select data-f="party"${ctx.edit?' disabled':''}>${opt(S.parties,F.party,'name',F.party?null:'Select party')}</select></label>
-  <label>Location<input data-loc disabled value="${esc(C(F.party).loc||'')}" placeholder="Comes from the party"></label>
+  const top=`<label>Select party *<select data-combo="party" data-f="party"${ctx.edit?' disabled':''}>${opt(S.parties,F.party,'name',F.party?null:'Choose a party…')}</select></label>
+  <label>Location<input data-loc disabled value="${esc(C(F.party).loc||'')}" placeholder="Select a party first"></label>
   <label>Lift-by date *<input data-f="loadBy" type="date" value="${esc(F.loadBy)}"><span class="note">Saudas past this date go to the top of the sauda list until lifted or closed.</span></label>`;
-  const deal=`<label>Broker<select data-f="broker">${opt(S.brokers,F.broker,'name','Direct, no broker')}</select></label>
+  const deal=`<label>Broker<select data-combo="broker" data-f="broker">${opt(S.brokers,F.broker,'name','Direct, no broker')}</select></label>
   <label>${F.type==='bags'?'Total bags (all items)':F.type==='ton'?'Quantity (t)':'Number of trucks'} *<input data-f="qty" type="number" value="${esc(F.qty)}"><span class="note" data-est>${est()}</span></label>
   ${F.type==='truck'?`<label>Approx. weight per truck *<div class="row" style="flex-wrap:nowrap"><input data-f="truckWt" type="number" value="${esc(F.truckWt)}"><select data-f="truckUnit" style="width:120px"><option${F.truckUnit==='ton'?' selected':''}>ton</option><option${F.truckUnit==='quintal'?' selected':''}>quintal</option></select></div></label>`:''}`;
   const terms=`<span class="note" style="display:block;margin-top:12px">Freight terms *</span><div class="radio" style="margin-top:4px">${[['Ex-Mill','Ex-Mill (till mill gate)'],['FOR','FOR (delivered to party)']].map(([v,l])=>`<label><input type="radio" name="${uid}t" data-f="terms" value="${v}"${F.terms===v?' checked':''}>${l}</label>`).join('')}</div>`;
   const free=S.products.filter(p=>p.cat!=='Services'&&!F.items.some(i=>i.p===p.id));
-  const addH=free.length?`<div class="addrow"><select data-addp style="max-width:260px">${opt(free,'')}</select><button class="sm ghost" data-add>${ico('plus')}Add item</button></div>`:'';
+  const addH=free.length?`<div class="addrow"><select data-combo="product" data-addp style="max-width:260px">${opt(free,'')}</select><button class="sm ghost" data-add>${ico('plus')}Add item</button></div>`:'';
   const table=`<div class="scroll"><table class="stack"><thead><tr><th>Item (base product)</th><th class="n">Rate (₹)</th><th>Rate basis</th><th></th></tr></thead><tbody>
-  ${F.items.map((it,i)=>`<tr><td><select data-i="${i}" data-k="p">${opt(S.products.filter(p=>p.cat!=='Services'),it.p)}</select></td><td class="n"><input class="num" data-i="${i}" data-k="rate" type="number" value="${esc(it.rate)}" placeholder="0.00"></td><td><select data-i="${i}" data-k="basis">${basisOpt(it.basis)}</select></td><td><button class="sm ghost" data-del="${i}">Remove</button></td></tr>`).join('')||emptyRow(4,'No items added yet. Add the first item below.')}
+  ${F.items.map((it,i)=>`<tr><td><select data-combo="product" data-i="${i}" data-k="p">${opt(S.products.filter(p=>p.cat!=='Services'),it.p)}</select></td><td class="n"><input class="num" data-i="${i}" data-k="rate" type="number" value="${esc(it.rate)}" placeholder="0.00"></td><td><select data-i="${i}" data-k="basis">${basisOpt(it.basis)}</select></td><td><button class="sm ghost" data-del="${i}">Remove</button></td></tr>`).join('')||emptyRow(4,'No items added yet. Add the first item below.')}
   </tbody></table></div>`;
   const remark=`<label${PG?'':' style="margin-top:14px"'}>Remark (other conditions)<textarea data-f="remark" placeholder="Any specific instructions or conditions for this sauda…">${esc(F.remark)}</textarea></label>`;
   const btns=`${ctx.back?'<button class="plain" data-back>Back</button>':''}<button class="ghost" data-cancel>Cancel</button><button data-save>${ctx.edit?'Send for approval':'Create Sauda'}</button>`;
@@ -702,7 +779,7 @@ let addV=null;
 const usedV=id=>S.schedules.some(l=>l.items.some(i=>i.v===id))||S.dispatches.some(d=>d.draft.lines.some(i=>i.v===id));
 const usedP=id=>S.saudas.some(s=>s.items.some(i=>i.p===id))||S.variants.some(v=>v.p===id&&usedV(v.id))||S.dispatches.some(d=>(d.draft.svc||[]).some(x=>x.p===id));
 const productDialog=p=>formDialog({title:p?'Edit Product':'Create New Product',desc:p?'Update product information':'A base product (primary). Its variants are the packings.',size:'md',submit:p?'Update Product':'Create Product',
- fields:[{k:'name',label:'Product name',req:1,span:1,value:p?.name,ph:'e.g. Chakki Atta'},{k:'hsn',label:'HSN',value:p?.hsn,ph:'e.g. 1101'},{k:'cat',label:'Category',type:'select',opts:S.cats.map(c=>`<option${p&&p.cat===c?' selected':''}>${esc(c)}</option>`).join('')},{k:'newcat',label:'Or new category',span:1,ph:'Optional: type a new category'}],
+ fields:[{k:'name',label:'Product name',req:1,span:1,value:p?.name,ph:'e.g. Chakki Atta'},{k:'hsn',label:'HSN',value:p?.hsn,ph:'e.g. 1101'},{k:'cat',label:'Category',type:'select',combo:'category',opts:S.cats.map(c=>`<option${p&&p.cat===c?' selected':''}>${esc(c)}</option>`).join('')},{k:'newcat',label:'Or new category',span:1,ph:'Optional: type a new category'}],
  save:v=>{if(S.products.some(x=>x!==p&&x.name.toLowerCase()===v.name.toLowerCase()))return {err:`A product named ${v.name} already exists`};
   const cat=v.newcat||v.cat;if(v.newcat&&!S.cats.includes(v.newcat))S.cats.push(v.newcat);
   if(p){Object.assign(p,{name:v.name,hsn:v.hsn,cat});return `Product ${v.name} updated`}
@@ -714,7 +791,7 @@ const variantDialog=pid=>formDialog({title:'Create New Variant',desc:`For ${P(pi
 const PROD_HEAD=['Product','HSN','Category','Variant','Sold as','Bag weight (qtl)','Bag colour','Bardana (kg)','Tax','Katte rate (₹)'];
 VIEWS.products=()=>{setTitle('Products & variants');actions(ioActions(true)+createBtn('np','Create New Product'));
  listPage({key:'products',ph:'Search products and variants by name, HSN or category…',what:'products',cards:true,empty:'No products yet.',
-   filters:[{k:'cat',label:'Category',all:'All categories',opts:S.cats.map(c=>[c,c])}],
+   filters:[{k:'cat',label:'Category',combo:'category',all:'All categories',opts:S.cats.map(c=>[c,c])}],
   items:()=>S.products.map(p=>{const vs=S.variants.filter(v=>v.p===p.id);return {f:{cat:p.cat},text:[p.name,p.hsn,p.cat,...vs.map(v=>v.name)].join(' '),
    html:`<div class="card"><div class="hd"><div><h3>${esc(p.name)}</h3><span class="note">HSN ${esc(p.hsn)||'—'} · ${esc(p.cat)} · ${vs.length} variant${vs.length===1?'':'s'}</span></div><div class="row">${p.cat!=='Services'?`<button class="sm ghost" data-addv="${p.id}">${ico('plus')}New variant</button>`:''}${editBtn('data-editp',p.id)}${usedP(p.id)?'':delBtn('data-delp',p.id)}</div></div>
    ${vs.length?`<div class="scroll"><table class="stack sticky1"><thead><tr><th>Variant</th><th>Sold as</th><th class="n">Bag weight (qtl)</th><th>Bag colour</th><th class="n">Bardana (kg)</th><th>Tax</th><th class="n">Katte rate (₹)</th><th class="r">Actions</th></tr></thead><tbody>
@@ -769,7 +846,7 @@ const PARTY_HEAD=['Party name','GSTIN/UIN','PAN/IT No','State','Location','Addre
 VIEWS.parties=()=>{setTitle('Parties');actions(ioActions(true)+createBtn('pa-new','Create New Party'));
  const used=id=>S.saudas.some(s=>s.party===id)||S.schedules.some(s=>s.party===id)||S.dispatches.some(d=>d.party===id);
  listPage({key:'parties',ph:'Search parties by name, phone, GSTIN, PAN or location…',title:'Parties',what:'parties',ncol:11,empty:'No parties yet.',
-  filters:[{k:'reg',label:'Registration',all:'All',opts:[['Registered','Registered'],['Unregistered','Unregistered']]},{k:'state',label:'State',all:'All states',opts:uniqOpts(S.parties.map(partyState))},{k:'loc',label:'Location',all:'All locations',opts:uniqOpts(S.parties.map(c=>c.loc))}],
+  filters:[{k:'reg',label:'Registration',all:'All',opts:[['Registered','Registered'],['Unregistered','Unregistered']]},{k:'state',label:'State',combo:'state',all:'All states',opts:uniqOpts(S.parties.map(partyState))},{k:'loc',label:'Location',combo:'location',all:'All locations',opts:uniqOpts(S.parties.map(c=>c.loc))}],
   note:'GST % is applied only to taxable items. Party katte rate wins over the product default; not kept at broker level.',
   cols:'<th>Party</th><th>GSTIN/UIN</th><th>PAN/IT No</th><th>State</th><th>Location</th><th>Address</th><th>Phone</th><th>Registration</th><th class="n">GST (%)</th><th>Katte rate override</th><th class="r">Actions</th>',
   items:()=>S.parties.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>({f:{reg:c.gstin?'Registered':'Unregistered',state:partyState(c),loc:c.loc},text:[c.name,c.gstin,partyPan(c),partyState(c),c.loc,c.addr,c.phone].join(' '),
@@ -811,7 +888,7 @@ VIEWS.sauda=()=>{setTitle('Sauda booking');actions(ioActions(false)+createBtn('n
  /* Overdue saudas first (past lift-by date, balance left), then newest first — like the reference's sales register. */
  const order=()=>S.saudas.slice().reverse().sort((a,b)=>saudaOverdue(b)-saudaOverdue(a));
  listPage({key:'sauda',ph:'Sauda number, party, broker or item…',title:'Saudas (in tons)',what:'saudas',ncol:11,empty:'No saudas yet.',note:SAUDA_NOTE,cols:saudaHead(false),
-  filters:[{k:'party',label:'Party',all:'All parties',opts:S.parties.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>[c.id,c.name])},
+  filters:[{k:'party',label:'Party',combo:'party',all:'All parties',opts:S.parties.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>[c.id,c.name])},
    {k:'status',label:'Status',all:'All statuses',opts:['Open','Overdue','Edit waiting for approval','Completed','Closed','Cancelled'].map(v=>[v,v])},
    {k:'type',label:'Type',all:'All types',opts:Object.entries(TYPE)},
    {k:'loadBy',label:'Lift-by',type:'range'}],
@@ -838,14 +915,14 @@ function schedDialog(){if(!LS)LS=newLS();
  const d=openDialog({title:'Create New Loading Schedule',desc:'Plan a truck against a sauda: items in bags, loading date and instructions.',size:'lg',onClose:()=>{LS=null}});
  const redraw=()=>keep(()=>schedForm(d,redraw));schedForm(d,redraw);d.focus();return d}
 function schedForm(d,redraw){const s=SD(LS.sauda);
- d.main.innerHTML=`<div class="dlg-body"><div class="grid"><label>Party *<select id="l-party">${opt(S.parties,LS.party)}</select></label>
- <label>Sauda<select id="l-sauda"><option value="">No sauda yet, link later</option>${S.saudas.filter(x=>x.party===LS.party&&x.status==='Open'&&bal(x).u>0).map(x=>`<option value="${x.id}"${x.id===LS.sauda?' selected':''}>${x.id} · ${TYPE[x.type]} · ${f0(bal(x).u)} ${unitOf(x)} left</option>`).join('')}</select></label>
- <label>Broker<select id="l-broker"${s?' disabled':''}>${opt(S.brokers,s?s.broker:LS.broker,'name','Direct, no broker')}</select></label>
+ d.main.innerHTML=`<div class="dlg-body"><div class="grid"><label>Party *<select data-combo="party" id="l-party">${opt(S.parties,LS.party)}</select></label>
+ <label>Sauda<select data-combo="sauda" id="l-sauda"><option value="">No sauda yet, link later</option>${S.saudas.filter(x=>x.party===LS.party&&x.status==='Open'&&bal(x).u>0).map(x=>`<option value="${x.id}"${x.id===LS.sauda?' selected':''}>${x.id} · ${TYPE[x.type]} · ${f0(bal(x).u)} ${unitOf(x)} left</option>`).join('')}</select></label>
+ <label>Broker<select data-combo="broker" id="l-broker"${s?' disabled':''}>${opt(S.brokers,s?s.broker:LS.broker,'name','Direct, no broker')}</select></label>
  <label>Loading date *<input id="l-date" type="date" value="${esc(LS.date)}"></label></div>
  <div id="l-sinfo" style="margin-top:16px"></div>
  <h3 class="sub">Item-wise details</h3><p class="note">Always bag-wise; Maida Loose in tons. ${s?'Items come from the sauda; for any other item, edit the sauda first (needs approval).':'No sauda: any item can be added.'} Rate is optional.</p>
  <div class="scroll"><table class="stack"><thead><tr><th>Item (variant)</th><th class="n">Quantity (bags)</th><th class="n">Weight (qtl)</th><th class="n">Rate (₹)</th><th></th></tr></thead><tbody id="l-rows"></tbody></table></div>
- <div class="addrow"><select id="l-addv" style="max-width:260px"></select><button class="sm ghost" id="l-add">${ico('plus')}Add item</button></div>
+ <div class="addrow"><select data-combo="variant" id="l-addv" style="max-width:260px"></select><button class="sm ghost" id="l-add">${ico('plus')}Add item</button></div>
  <label style="margin-top:16px">Loading instruction<textarea id="l-instr" placeholder="e.g. load Atta first, then Suji">${esc(LS.instr)}</textarea></label>
  <div id="l-check" style="margin-top:12px"></div></div>
  <div class="dlg-foot"><button class="ghost" id="l-x">Cancel</button><button id="l-save">Create Schedule</button></div>`;
@@ -859,7 +936,7 @@ function schedForm(d,redraw){const s=SD(LS.sauda);
   /* The sauda edit opens in its own dialog on top; this schedule stays open underneath. */
   $('l-editbtn').onclick=()=>saudaDialog(s,{from:'Loading schedule',onDone:id=>{if(id)LS.waitEdit=id;redraw()}})};
  const rows=()=>keep(rows0);const rows0=()=>{const al=allowed();const {pen}=s?saudaProducts(s):{pen:[]};
-  $('l-rows').innerHTML=LS.items.map((it,i)=>{const v=V(it.v);return `<tr><td><select data-i="${i}" data-k="v">${opt(al,it.v,o=>o.name+(pen.includes(o.p)?' (sauda edit waiting for approval)':''))}</select></td><td class="n"><span class="fld"><input class="num" data-i="${i}" data-k="q" type="number" value="${esc(it.q)}">${v.unit==='ton'?'<span class="below">in tons</span>':''}</span></td><td class="n">${f2((+it.q||0)*(v.unit==='ton'?10:v.qtl))}</td><td class="n"><input class="num" data-i="${i}" data-k="rate" type="number" value="${esc(it.rate)}" placeholder="Optional"></td><td><button class="sm ghost" data-rm="${i}">Remove</button></td></tr>`}).join('')||emptyRow(5,'No items yet.');
+  $('l-rows').innerHTML=LS.items.map((it,i)=>{const v=V(it.v);return `<tr><td><select data-combo="variant" data-i="${i}" data-k="v">${opt(al,it.v,o=>o.name+(pen.includes(o.p)?' (sauda edit waiting for approval)':''))}</select></td><td class="n"><span class="fld"><input class="num" data-i="${i}" data-k="q" type="number" value="${esc(it.q)}">${v.unit==='ton'?'<span class="below">in tons</span>':''}</span></td><td class="n">${f2((+it.q||0)*(v.unit==='ton'?10:v.qtl))}</td><td class="n"><input class="num" data-i="${i}" data-k="rate" type="number" value="${esc(it.rate)}" placeholder="Optional"></td><td><button class="sm ghost" data-rm="${i}">Remove</button></td></tr>`}).join('')||emptyRow(5,'No items yet.');
   if(LS.items.length){const bg=LS.items.reduce((a,it)=>a+(V(it.v).unit==='bag'?+it.q||0:0),0),tn=LS.items.reduce((a,it)=>a+(V(it.v).unit==='ton'?+it.q||0:0),0),wq=LS.items.reduce((a,it)=>a+(+it.q||0)*(V(it.v).unit==='ton'?10:V(it.v).qtl),0);
    $('l-rows').innerHTML+=`<tr><td><b>Total</b></td><td class="n"><b>${f0(bg)}</b>${tn?`<span class="unitnote">+ ${f2(tn)} t loose</span>`:''}</td><td class="n"><b>${f2(wq)}</b></td><td></td><td></td></tr>`}
   {const inRows=new Set(LS.items.map(i=>i.v));const free=al.filter(v=>!inRows.has(v.id));$('l-addv').innerHTML=opt(free.length?free:al,'',o=>o.name+(pen.includes(o.p)?' (sauda edit waiting for approval)':''));}
@@ -908,7 +985,7 @@ VIEWS['schedule-view']=id=>{const l=S.schedules.find(x=>x.id===id);if(!l){locati
   <h4 style="margin:20px 0 8px;font-size:14px">Sauda rates</h4><div class="scroll"><table class="stack"><thead><tr><th>Item (base product)</th><th class="n">Rate (₹)</th><th>Rate basis</th></tr></thead><tbody>${s.items.map(i=>`<tr><td>${esc(P(i.p).name)}</td><td class="n">${f2(i.rate)}</td><td>${BASIS[i.basis][0]}</td></tr>`).join('')}</tbody></table></div>
   ${s.remark?`<p class="note" style="margin:12px 0 0">Remark: ${esc(s.remark)}</p>`:''}</div>`})()
   :`<div class="card"><h3 class="ih">${ico('sauda')}Link a sauda</h3><div class="alert a" style="margin-bottom:16px">This schedule has no sauda yet. Link one of ${esc(C(l.party).name)}'s open saudas to approve it for dispatch.</div>
-  ${open.length?`<div class="row" style="align-items:flex-end"><label style="min-width:280px">Open sauda *<select id="sv-pick">${opt(open,'',x=>`${x.id} · ${TYPE[x.type]} · balance ${x.type==='bags'?'≈':''}${f0(Math.max(0,bal(x).t))} t · lift by ${dt(x.loadBy)}`,'Select sauda')}</select></label><button id="sv-link">${ico('plus')}Link sauda</button></div>`
+  ${open.length?`<div class="row" style="align-items:flex-end"><label style="min-width:280px">Open sauda *<select data-combo="sauda" id="sv-pick">${opt(open,'',x=>`${x.id} · ${TYPE[x.type]} · balance ${x.type==='bags'?'≈':''}${f0(Math.max(0,bal(x).t))} t · lift by ${dt(x.loadBy)}`,'Select sauda')}</select></label><button id="sv-link">${ico('plus')}Link sauda</button></div>`
   :`<p class="note" style="margin:0">${esc(C(l.party).name)} has no open sauda with balance. Book one first, then link it here.</p>`}</div>`;
  view.innerHTML=`<div class="card"><h3 class="ih">${ico('schedule')}Schedule details</h3><dl class="dl">${row('Schedule',`<b>${l.id}</b>`)}${row('Status',schStatus(l))}${row('Loading date',dt(l.date))}${row('Party',esc(C(l.party).name))}${row('Sauda',l.sauda||tag('Not linked','a'))}${row('Broker',esc(B(l.broker).name||'Direct'))}${row('Total bags',f0(schBags(l)))}${row('Total weight (qtl)',f2(schWt(l)))}</dl>${l.instr?`<p class="note" style="margin:12px 0 0">Instruction: ${esc(l.instr)}</p>`:''}</div>
  ${(l.log||[]).length?`<div class="card"><h3 class="ih">${ico('history')}Sauda link history</h3>${l.log.map(x=>`<div class="alert o" style="margin-top:8px"><b>${dt(x.at)}</b> · ${esc(x.t)}</div>`).join('')}</div>`:''}
@@ -927,7 +1004,7 @@ VIEWS['schedule-view']=id=>{const l=S.schedules.find(x=>x.id===id);if(!l){locati
  bindSchActions(view,()=>location.hash='schedule')};
 VIEWS.schedule=()=>{setTitle('Loading schedule');actions(ioActions(false)+createBtn('l-new','Create New Schedule'));
  listPage({key:'schedule',ph:'Search schedules by number, party, sauda, item or status…',title:'Loading schedules',what:'schedules',ncol:7,empty:'No loading schedules yet.',
-  filters:[{k:'party',label:'Party',all:'All parties',opts:S.parties.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>[c.id,c.name])},{k:'status',label:'Status',all:'All statuses',opts:['Sauda not linked','Waiting for approval','Approved','Rejected','Dispatched'].map(v=>[v,v])},{k:'date',label:'Loading date',type:'range'}],
+  filters:[{k:'party',label:'Party',combo:'party',all:'All parties',opts:S.parties.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>[c.id,c.name])},{k:'status',label:'Status',all:'All statuses',opts:['Sauda not linked','Waiting for approval','Approved','Rejected','Dispatched'].map(v=>[v,v])},{k:'date',label:'Loading date',type:'range'}],
   cols:'<th>Schedule</th><th>Loading date</th><th>Party</th><th>Sauda</th><th>Items</th><th>Status</th><th class="r">Actions</th>',
   items:()=>S.schedules.slice().reverse().map(l=>({f:{party:l.party,status:l.status,date:l.date},text:[l.id,dt(l.date),C(l.party).name,l.sauda||'not linked',l.status,...l.items.map(i=>V(i.v).name)].join(' '),
    html:`<tr><td><b>${l.id}</b></td><td>${dt(l.date)}</td><td>${esc(C(l.party).name)}</td><td>${l.sauda||tag('Not linked','a')}</td><td>${l.items.map(i=>`${esc(V(i.v).name)}: ${f0(i.q)} ${V(i.v).unit==='ton'?'t':'bags'}`).join('<br>')}</td><td>${schStatus(l)}</td>
@@ -963,12 +1040,12 @@ function dispForm(dd,redraw){const d=D;
  ${sch&&sch.status==='Dispatched'?`<div class="alert a">Schedule ${sch.id} is already dispatched (${S.dispatches.find(x=>x.sch===sch.id)?.id||''}). This copy is for checking the formulas and can't be saved again.</div>`:''}
  ${sch&&sch.status==='Waiting for approval'?`<div class="alert">Schedule ${sch.id} is waiting for approval. It can be dispatched once approved.</div>`:''}
  <section><h3 style="margin-bottom:16px">Dispatch details</h3><div class="grid">
- <label>Party *<select id="d-party">${opt(S.parties,d.party)}</select></label>
- <label>Loading schedule<select id="d-sch"><option value="">None, enter directly</option>${schs.map(l=>`<option value="${l.id}"${l.id===d.sch?' selected':''}>${l.id} · ${dt(l.date)} · ${l.status}</option>`).join('')}</select></label>
- <label>Sauda *<select id="d-sauda"${sch&&sch.sauda?' disabled':''}>${opt(S.saudas.filter(s=>s.party===d.party&&(s.status==='Open'||s.id===d.sauda)),d.sauda,'id','Select sauda')}</select></label>
- <label>Broker<select disabled>${opt(S.brokers,SD(d.sauda)?.broker||'','name','Direct, no broker')}</select></label>
- <label>Bill to<select id="d-bill">${opt(S.parties,d.billTo)}</select></label>
- <label>Ship to<select id="d-ship"><option value="SAME">Same as bill to</option>${opt(S.parties,d.shipTo)}</select></label>
+ <label>Party *<select data-combo="party" id="d-party">${opt(S.parties,d.party)}</select></label>
+ <label>Loading schedule<select data-combo="schedule" id="d-sch"><option value="">None, enter directly</option>${schs.map(l=>`<option value="${l.id}"${l.id===d.sch?' selected':''}>${l.id} · ${dt(l.date)} · ${l.status}</option>`).join('')}</select></label>
+ <label>Sauda *<select data-combo="sauda" id="d-sauda"${sch&&sch.sauda?' disabled':''}>${opt(S.saudas.filter(s=>s.party===d.party&&(s.status==='Open'||s.id===d.sauda)),d.sauda,'id','Select sauda')}</select></label>
+ <label>Broker<select data-combo="broker" disabled>${opt(S.brokers,SD(d.sauda)?.broker||'','name','Direct, no broker')}</select></label>
+ <label>Bill to<select data-combo="party" id="d-bill">${opt(S.parties,d.billTo)}</select></label>
+ <label>Ship to<select data-combo="party" id="d-ship"><option value="SAME">Same as bill to</option>${opt(S.parties,d.shipTo)}</select></label>
  <label>Truck number (our truck) *<input id="d-truck" value="${esc(d.truck)}" placeholder="e.g. UP14 AB 1234"></label>
  <label>Dispatch date *<input id="d-date" type="date" value="${esc(d.date)}"></label></div>
  <div id="d-sinfo" class="note" style="margin-top:10px"></div></section>
@@ -981,9 +1058,9 @@ function dispForm(dd,redraw){const d=D;
  <div class="radio" style="margin-top:12px"><label><input type="checkbox" id="d-own"${d.own?' checked':''}>We pay the freight ourselves (e.g. Maida Loose in bulkers)</label></div>
  <div id="d-frout" style="margin-top:12px"></div></section>
  <section class="dsec"><h3>Item-wise details</h3><p class="note">Scheduled bags come from the loading schedule; enter the actual bags loaded. Maida Loose in tons. The sauda rate can be changed here if needed.</p><div class="scroll"><table id="d-tab" class="stack"></table></div>
- <div class="addrow"><select id="d-addv" style="max-width:260px">${opt(S.variants,'')}</select><button class="sm ghost" id="d-add">${ico('plus')}Add item</button></div>
+ <div class="addrow"><select data-combo="variant" id="d-addv" style="max-width:260px">${opt(S.variants,'')}</select><button class="sm ghost" id="d-add">${ico('plus')}Add item</button></div>
  <h3 class="sub">Services</h3><p class="note">Services such as Grinding are added at billing, not at sauda.</p><div class="scroll"><table class="stack"><thead><tr><th>Item (service)</th><th class="n">Amount (₹)</th><th></th></tr></thead><tbody id="d-svc"></tbody></table></div>
- <div class="addrow"><select id="d-addsvc" style="max-width:260px">${opt(S.products.filter(p=>p.cat==='Services'),'')}</select><button class="sm ghost" id="d-svcadd">${ico('plus')}Add service</button></div>
+ <div class="addrow"><select data-combo="service" id="d-addsvc" style="max-width:260px">${opt(S.products.filter(p=>p.cat==='Services'),'')}</select><button class="sm ghost" id="d-svcadd">${ico('plus')}Add service</button></div>
  <p class="formula">Rate/unit = (sauda rate + katte rate) ÷ rate-basis kg × bag kg. Rate + GST only for taxable items. Freight/bag = to-pay ÷ loaded weight × bag weight. Net = rate − freight/bag. Amount = actual bags × net.</p></section>
  <section class="dsec sum"><div><h3>Checks</h3><div id="d-flags" style="margin-top:10px"></div>
  <div class="grid" style="margin-top:12px"><label>Maker<input id="d-maker" value="${esc(d.maker)}"></label><label>Checked by<input id="d-chk" value="${esc(d.checker)}"></label></div>
@@ -1032,7 +1109,7 @@ function dispDialog(){if(!D)D=defaultDraft();
  const redraw=()=>keep(()=>dispForm(dd,redraw));dispForm(dd,redraw);dd.focus();return dd}
 VIEWS.dispatch=()=>{setTitle('Dispatch summary');actions(`<button class="ghost" id="d-sample">Check against sample sheet (CT 2206)</button>${ioActions(false)}${createBtn('d-new','Create New Dispatch')}`);
  listPage({key:'dispatch',ph:'Search dispatches by number, party, truck or sauda…',title:'Saved dispatches',what:'dispatches',ncol:11,empty:'No dispatches yet.',
-  filters:[{k:'party',label:'Party',all:'All parties',opts:S.parties.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>[c.id,c.name])},{k:'ver',label:'Verification',all:'All',opts:[['Checked','Checked'],['Unchecked','Unchecked']]},{k:'tally',label:'Tally',all:'All',opts:[['Posted','Posted'],['Not posted','Not posted']]},{k:'date',label:'Dispatch date',type:'range'}],
+  filters:[{k:'party',label:'Party',combo:'party',all:'All parties',opts:S.parties.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>[c.id,c.name])},{k:'ver',label:'Verification',all:'All',opts:[['Checked','Checked'],['Unchecked','Unchecked']]},{k:'tally',label:'Tally',all:'All',opts:[['Posted','Posted'],['Not posted','Not posted']]},{k:'date',label:'Dispatch date',type:'range'}],
   cols:'<th>Dispatch</th><th>Dispatch date</th><th>Party</th><th>Truck</th><th>Sauda</th><th class="n">Bags</th><th class="n">Weight (qtl)</th><th class="n">Grand total (₹)</th><th>Verification</th><th>Tally</th><th class="r">Actions</th>',
   items:()=>S.dispatches.slice().reverse().map(x=>({f:{party:x.party,ver:x.draft.checker?'Checked':'Unchecked',tally:x.draft.tally?'Posted':'Not posted',date:x.date},text:[x.id,dt(x.date),C(x.party).name,x.truck,x.sauda,x.sch||''].join(' '),
    html:`<tr><td><b>${x.id}</b></td><td>${dt(x.date)}</td><td>${esc(C(x.party).name)}</td><td>${esc(x.truck)}</td><td>${x.sauda}</td><td class="n">${f0(x.bags)}</td><td class="n">${f2(x.weight)}</td><td class="n">${f2(x.grand)}</td><td>${x.draft.checker?tag('Checked','o')+` <span class="note">by ${esc(x.draft.checker)}</span>`:tag('Unchecked','a')}</td><td>${x.draft.tally?tag('Posted','o'):tag('Not posted','a')}</td><td class="r"><button class="sm ghost" data-view="${x.id}">${ico('eye')}View</button></td></tr>`})),
@@ -1063,7 +1140,7 @@ VIEWS.reports=()=>{setTitle('Reports');
  view.querySelectorAll('[name=rt]').forEach(r=>r.onchange=()=>{RP.tab=r.value;route()});
  const box=document.getElementById('rep');
  if(RP.tab==='sheet'){const id=RP.id||S.dispatches[0]?.id;const x=S.dispatches.find(d=>d.id===id);
-  box.innerHTML=`<div class="row" style="margin-bottom:12px"><label style="max-width:320px">Dispatch<select id="rp-d">${S.dispatches.map(d=>`<option value="${d.id}"${d.id===id?' selected':''}>${d.id} · ${esc(C(d.party).name)} · ${esc(d.truck)}</option>`).join('')}</select></label><span class="note">Same layout as the client's Excel sheet.</span>${x?'<button class="sm" id="rp-print">Print / save as PDF</button>':''}</div><div class="scroll">${x?sheetHtml(x):'<p class="note">No dispatches yet.</p>'}</div>`;
+  box.innerHTML=`<div class="row" style="margin-bottom:12px"><label style="max-width:320px">Dispatch<select data-combo="dispatch" id="rp-d">${S.dispatches.map(d=>`<option value="${d.id}"${d.id===id?' selected':''}>${d.id} · ${esc(C(d.party).name)} · ${esc(d.truck)}</option>`).join('')}</select></label><span class="note">Same layout as the client's Excel sheet.</span>${x?'<button class="sm" id="rp-print">Print / save as PDF</button>':''}</div><div class="scroll">${x?sheetHtml(x):'<p class="note">No dispatches yet.</p>'}</div>`;
   const sel=document.getElementById('rp-d');if(sel)sel.onchange=()=>{RP.id=sel.value;route()};
   const pr=document.getElementById('rp-print');if(pr)pr.onclick=()=>window.print();}
  else if(RP.tab==='sauda')box.innerHTML=`<div class="card"><h3>Sauda register (in tons)</h3>${saudaTable(true)}</div>`;
