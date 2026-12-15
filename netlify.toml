@@ -1,2 +1,8 @@
+# The React + TypeScript app in app/ is built and served. (prototype/ is the earlier single-file version, kept for reference.)
 [build]
-  publish = "prototype"
+  base = "app"
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"

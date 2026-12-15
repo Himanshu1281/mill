@@ -1,0 +1,307 @@
+import { useEffect, useState } from 'react';
+import { commit, S, useStore } from '../data/store';
+import {
+  B, BASIS, bal, byName, P, C, firstVar, lifted, nextApprovalId, pendingEdit, pendSched, saudaProducts, schBags, schQty, SD, schWhyNoDispatch, schWt, toTons, TYPE, unitOf, V, newDraft,
+} from '../data/logic';
+import type { Schedule } from '../data/types';
+import { addDays, dt, f0, f2, r2, today } from '../lib/format';
+import { go } from '../lib/router';
+import { Combo } from '../ui/Combo';
+import { confirmDialog, DL, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
+import { clearSearches, IOButtons, ListPage, type Item } from '../ui/ListPage';
+import { histDialog, PartyBox, RatesTable, saudaFacts, schStatus, approx } from './shared';
+import { NEW_SAUDA, saudaDialog } from './saudaForm';
+import { dispDialog } from './Dispatch';
+
+/* Same buttons on every schedule row: View · Dispatch · Delete. A button that can't be used yet is greyed out, with the reason on hover. */
+function SchActions({ l, view = true, after }: { l: Schedule; view?: boolean; after?: () => void }) {
+  const nd = schWhyNoDispatch(l), ndel = l.status === 'Dispatched' ? 'A dispatched schedule cannot be deleted' : '';
+  return (
+    <div className="row">
+      {view ? <button className="sm ghost" onClick={() => go('schedule-view/' + l.id)}><Icon n="eye" />View</button> : null}
+      <button className="sm" disabled={!!nd} title={nd || undefined} onClick={() => dispDialog(newDraft(l.id))}><Icon n="dispatch" />Dispatch</button>
+      <button className="sm danger" disabled={!!ndel} title={ndel || undefined} onClick={() => confirmDialog({
+        title: 'Delete Schedule', text: `Are you sure you want to delete loading schedule ${l.id}? This action cannot be undone.`,
+        onOk: () => { S.schedules = S.schedules.filter((x) => x.id !== l.id); commit(); toast(`Schedule ${l.id} deleted`); after?.(); },
+      })}><Icon n="trash" />Delete</button>
+    </div>
+  );
+}
+const itemsText = (l: Schedule) => l.items.map((i, j) => <div key={j}>{V(i.v).name}: {f0(i.q)} {V(i.v).unit === 'ton' ? 't' : 'bags'}</div>);
+
+export function ScheduleList() {
+  useStore();
+  const items: Item[] = S.schedules.slice().reverse().map((l) => ({
+    key: l.id, f: { party: l.party, status: l.status, date: l.date },
+    text: [l.id, dt(l.date), C(l.party).name, l.sauda || 'not linked', l.status, ...l.items.map((i) => V(i.v).name)].join(' '),
+    node: (
+      <tr><td><b>{l.id}</b></td><td>{dt(l.date)}</td><td>{C(l.party).name}</td><td>{l.sauda || <Tag t="Not linked" c="a" />}</td>
+        <td>{itemsText(l)}</td><td>{schStatus(l)}</td><td className="r"><SchActions l={l} /></td></tr>
+    ),
+  }));
+  return (
+    <>
+      <PageHead title="Loading schedule" lead="Plan a truck against a sauda: items in bags, loading date and instructions.">
+        <IOButtons name="loading_schedules" what="schedules"
+          head={['Schedule', 'Loading date', 'Party', 'Sauda', 'Broker', 'Items', 'Bags', 'Weight (qtl)', 'Status', 'Instruction']}
+          rows={() => S.schedules.map((l) => [l.id, dt(l.date), C(l.party).name, l.sauda || 'Not linked', B(l.broker).name || 'Direct',
+            l.items.map((i) => `${V(i.v).name}: ${i.q} ${V(i.v).unit === 'ton' ? 't' : 'bags'}`).join('; '), schBags(l), r2(schWt(l)), l.status, l.instr || ''])} />
+        <button onClick={schedDialog}><Icon n="plus" />Create New Schedule</button>
+      </PageHead>
+      <ListPage k="schedule" ph="Search schedules by number, party, sauda, item or status…" title="Loading schedules" what="schedules" ncol={7}
+        empty="No loading schedules yet." items={items}
+        head={<tr><th>Schedule</th><th>Loading date</th><th>Party</th><th>Sauda</th><th>Items</th><th>Status</th><th className="r">Actions</th></tr>}
+        filters={[
+          { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: byName(S.parties).map((c) => [c.id, c.name]) },
+          { k: 'status', label: 'Status', all: 'All statuses', opts: ['Sauda not linked', 'Waiting for approval', 'Approved', 'Rejected', 'Dispatched'].map((v) => [v, v]) },
+          { k: 'date', label: 'Loading date', type: 'range' },
+        ]} />
+    </>
+  );
+}
+
+/* ---------- Create New Loading Schedule (dialog) ---------- */
+interface LSItem { v: string; q: string | number; rate: string | number }
+interface LS { party: string; sauda: string; broker: string; date: string; instr: string; items: LSItem[] }
+const newLS = (): LS => ({ party: 'C1', sauda: '', broker: '', date: addDays(1), instr: '', items: [{ v: 'V1', q: '', rate: '' }] });
+export const schedDialog = () => openDialog({
+  title: 'Create New Loading Schedule', desc: 'Plan a truck against a sauda: items in bags, loading date and instructions.', size: 'lg',
+  body: (close) => <SchedForm close={close} />,
+});
+
+function SchedForm({ close }: { close: () => void }) {
+  const [L, setL] = useState<LS>(newLS);
+  const set = (p: Partial<LS>) => setL((x) => ({ ...x, ...p }));
+  const setItem = (i: number, p: Partial<LSItem>) => set({ items: L.items.map((it, j) => (j === i ? { ...it, ...p } : it)) });
+  const s = SD(L.sauda);
+  const { cur, pen } = s ? saudaProducts(s) : { cur: [] as string[], pen: [] as string[] };
+  const allowed = s ? S.variants.filter((v) => cur.includes(v.p) || pen.includes(v.p)) : S.variants;
+  const vName = (o: { name: string; p: string }) => o.name + (pen.includes(o.p) ? ' (sauda edit waiting for approval)' : '');
+  const inRows = new Set(L.items.map((i) => i.v));
+  const freeV = allowed.filter((v) => !inRows.has(v.id));
+  const addList = freeV.length ? freeV : allowed;
+  const [addV, setAddV] = useState('');
+  const addPick = addList.some((v) => v.id === addV) ? addV : addList[0]?.id || '';
+  const saudaOpts = S.saudas.filter((x) => x.party === L.party && x.status === 'Open' && bal(x).u > 0);
+
+  const issues = () => {
+    if (!s) return [] as { k: string; t: string }[];
+    const out: { k: string; t: string }[] = [];
+    const pe = pendingEdit(s.id);
+    if (L.items.some((it) => pen.includes(V(it.v).p))) out.push({ k: 'pen', t: `Uses item(s) from the sauda edit waiting for approval (${pe?.id}). The schedule will be waiting for approval.` });
+    if (s.type !== 'truck') {
+      const effQty = pe && pe.changes ? +pe.changes.qty : +s.qty;
+      const reserved = pendSched(s).reduce((a, l) => a + schQty(s, l.items), 0);
+      const left = Math.max(0, effQty - lifted(s).u - reserved);
+      const q = schQty(s, L.items);
+      const why = reserved ? ` (balance after ${f0(reserved)} ${unitOf(s)} already scheduled)` : '';
+      if (q > left * 1.05) out.push({ k: 'var', t: `Total ${f0(q)} ${unitOf(s)} is over the ${f0(left)} ${unitOf(s)} left on the sauda${why} by more than 5%. Needs approval, or edit the sauda quantity.` });
+      else if (q > left) out.push({ k: 'ok', t: `${f0((q / left - 1) * 100)}% over the sauda balance${why}, within the 5% allowance.` });
+    }
+    return out;
+  };
+  const iss = issues();
+
+  const save = () => {
+    if (!L.date) return toast('Enter the loading date');
+    if (!L.items.length || L.items.some((i) => !+i.q)) return toast('Enter a quantity for every item');
+    const id = 'L-0' + S.seq.l++;
+    const aps: string[] = [];
+    for (const x of iss.filter((x) => x.k === 'var')) {
+      const aid = nextApprovalId();
+      S.approvals.push({ id: aid, kind: 'Quantity variance', ref: id, sauda: L.sauda, from: 'Loading schedule', at: today(), status: 'Pending', lines: [x.t] });
+      aps.push(aid);
+    }
+    const pe = s && pendingEdit(s.id);
+    if (pe && iss.some((x) => x.k === 'pen')) aps.push(pe.id);
+    clearSearches();
+    S.schedules.push({
+      id, party: L.party, sauda: L.sauda, broker: s ? s.broker : L.broker, date: L.date, instr: L.instr,
+      status: !L.sauda ? 'Sauda not linked' : aps.length ? 'Waiting for approval' : 'Approved', approvals: aps,
+      items: L.items.map((i) => ({ v: i.v, q: +i.q, rate: i.rate === '' ? '' : +i.rate })),
+    });
+    commit();
+    close();
+    toast(aps.length ? `Schedule ${id} created, waiting for approval` : `Schedule ${id} created`);
+  };
+
+  const bg = L.items.reduce((a, it) => a + (V(it.v).unit === 'bag' ? +it.q || 0 : 0), 0);
+  const tn = L.items.reduce((a, it) => a + (V(it.v).unit === 'ton' ? +it.q || 0 : 0), 0);
+  const wq = L.items.reduce((a, it) => a + (+it.q || 0) * (V(it.v).unit === 'ton' ? 10 : V(it.v).qtl), 0);
+  return (
+    <>
+      <div className="dlg-body">
+        <div className="grid">
+          <label>Party *<Combo noun="party" label="Party" value={L.party} options={S.parties.map((c) => ({ v: c.id, t: c.name }))}
+            onChange={(v) => set({ party: v, sauda: '', broker: '', items: [{ v: 'V1', q: '', rate: '' }] })} /></label>
+          <label>Sauda<Combo noun="sauda" label="Sauda" value={L.sauda} pinned={[{ v: '', t: 'No sauda yet, link later' }]}
+            options={saudaOpts.map((x) => ({ v: x.id, t: `${x.id} · ${TYPE[x.type]} · ${f0(bal(x).u)} ${unitOf(x)} left` }))}
+            onChange={(v) => {
+              const x = SD(v);
+              set(x ? { sauda: v, broker: x.broker, items: x.items.map((i) => ({ v: firstVar(i.p) || '', q: '', rate: '' })).filter((i) => i.v) } : { sauda: v });
+            }} /></label>
+          <label>Broker<Combo noun="broker" label="Broker" value={s ? s.broker : L.broker} disabled={!!s} pinned={[{ v: '', t: 'Direct, no broker' }]}
+            options={byName(S.brokers).map((b) => ({ v: b.id, t: b.name }))} onChange={(v) => set({ broker: v })} /></label>
+          <label>Loading date *<input type="date" value={L.date} onChange={(e) => set({ date: e.target.value })} /></label>
+        </div>
+        <div style={{ marginTop: 16 }}>
+          {!s ? <div className="alert a">No sauda: the broker can be entered here. This schedule cannot be dispatched until a sauda is linked.</div> : (
+            <div className="card mint" style={{ margin: 0 }}>
+              <div className="hd">
+                <h3>Sauda {s.id} · {TYPE[s.type]} · {s.terms}</h3>
+                <div className="row">
+                  {pendingEdit(s.id) ? <Tag t="Edit waiting for approval" c="a" /> : null}
+                  {/* The sauda edit opens in its own dialog on top; this schedule stays open underneath. */}
+                  <button className="sm ghost" disabled={!!pendingEdit(s.id)} onClick={() => saudaDialog(s, { from: 'Loading schedule' })}><Icon n="pencil" />Edit sauda</button>
+                </div>
+              </div>
+              <div className="facts">
+                <div><span className="note">Booked</span><b>{f0(s.qty)} {unitOf(s)}</b><span className="note">{approx(s).trim()}{f0(toTons(s, s.qty))} t</span></div>
+                <div><span className="note">Lifted</span><b>{f0(lifted(s).u)} {unitOf(s)}</b><span className="note">{f0(lifted(s).t)} t</span></div>
+                <div><span className="note">Balance</span><b>{f0(bal(s).u)} {unitOf(s)}</b><span className="note">{approx(s).trim()}{f0(Math.max(0, bal(s).t))} t</span></div>
+                <div><span className="note">Other open schedules</span><b>{pendSched(s).length}</b><span className="note">{pendSched(s).map((x) => x.id).join(', ') || 'none'}</span></div>
+                <div><span className="note">Lift-by date</span><b>{dt(s.loadBy)}</b><span className="note">{B(s.broker).name || 'Direct'}, locked</span></div>
+              </div>
+              <div className="note">Rates: {s.items.map((i) => `${P(i.p).name} ₹${f0(i.rate)} ${BASIS[i.basis][0]}`).join(' · ')}</div>
+            </div>
+          )}
+        </div>
+        <h3 className="sub">Item-wise details</h3>
+        <p className="note">Always bag-wise; Maida Loose in tons. {s ? 'Items come from the sauda; for any other item, edit the sauda first (needs approval).' : 'No sauda: any item can be added.'} Rate is optional.</p>
+        <div className="scroll">
+          <table className="stack">
+            <thead><tr><th>Item (variant)</th><th className="n">Quantity (bags)</th><th className="n">Weight (qtl)</th><th className="n">Rate (₹)</th><th></th></tr></thead>
+            <tbody>
+              {L.items.length ? L.items.map((it, i) => {
+                const v = V(it.v);
+                return (
+                  <tr key={i}>
+                    <td><Combo noun="variant" label="Item" value={it.v} options={allowed.map((o) => ({ v: o.id, t: vName(o) }))} onChange={(x) => setItem(i, { v: x })} /></td>
+                    <td className="n"><span className="fld"><input className="num" type="number" inputMode="decimal" aria-label="Quantity" value={it.q} onChange={(e) => setItem(i, { q: e.target.value })} />
+                      {v.unit === 'ton' ? <span className="below">in tons</span> : null}</span></td>
+                    <td className="n">{f2((+it.q || 0) * (v.unit === 'ton' ? 10 : v.qtl))}</td>
+                    <td className="n"><input className="num" type="number" inputMode="decimal" aria-label="Rate" placeholder="Optional" value={it.rate} onChange={(e) => setItem(i, { rate: e.target.value })} /></td>
+                    <td><button className="sm ghost" onClick={() => set({ items: L.items.filter((_, j) => j !== i) })}>Remove</button></td>
+                  </tr>
+                );
+              }) : <tr><td colSpan={5} className="note">No items yet.</td></tr>}
+              {L.items.length ? (
+                <tr className="total"><td><b>Total</b></td><td className="n"><b>{f0(bg)}</b>{tn ? <span className="unitnote">+ {f2(tn)} t loose</span> : null}</td><td className="n"><b>{f2(wq)}</b></td><td></td><td></td></tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+        <div className="addrow">
+          <Combo noun="variant" label="Item to add" value={addPick} options={addList.map((o) => ({ v: o.id, t: vName(o) }))} onChange={setAddV} style={{ maxWidth: 260 }} />
+          <button className="sm ghost" onClick={() => addPick && set({ items: [...L.items, { v: addPick, q: '', rate: '' }] })}><Icon n="plus" />Add item</button>
+        </div>
+        <label style={{ marginTop: 16 }}>Loading instruction<textarea placeholder="e.g. load Atta first, then Suji" value={L.instr} onChange={(e) => set({ instr: e.target.value })} /></label>
+        <div style={{ marginTop: 12 }}>{iss.map((x, i) => <div key={i} className={'alert ' + (x.k === 'ok' ? 'o' : x.k === 'pen' ? 'a' : '')}>{x.t}</div>)}</div>
+      </div>
+      <div className="dlg-foot"><button className="ghost" onClick={close}>Cancel</button><button onClick={save}>Create Schedule</button></div>
+    </>
+  );
+}
+
+/* ---------- View schedule: a full page with the schedule, its items, the party, and the sauda (link one here if it has none) ---------- */
+export function ScheduleView({ id }: { id: string }) {
+  useStore();
+  const l = S.schedules.find((x) => x.id === id);
+  const [pick, setPick] = useState('');
+  useEffect(() => { if (!l) go('schedule'); }, [l]);
+  /* Back from Create New Sauda: the new sauda is ready to link. */
+  useEffect(() => {
+    if (l && NEW_SAUDA.presel) {
+      const p = NEW_SAUDA.presel;
+      NEW_SAUDA.presel = '';
+      if (S.saudas.some((x) => x.id === p && x.party === l.party)) { setPick(p); toast(`Sauda ${p} created. Click Link sauda to link it to ${l.id}.`); }
+    }
+  }, [l]);
+  if (!l) return null;
+  const s = l.sauda ? SD(l.sauda) : undefined;
+  const open = S.saudas.filter((x) => x.party === l.party && x.status === 'Open' && bal(x).u > 0);
+  const link = () => {
+    if (!pick) return toast('Select a sauda');
+    l.sauda = pick; l.broker = SD(pick)!.broker; l.status = 'Approved';
+    (l.log = l.log || []).push({ at: today(), t: `Sauda ${pick} linked` });
+    commit();
+    toast(`Sauda ${pick} linked to schedule ${l.id}`);
+    setPick('');
+  };
+  /* Unlink: the schedule goes back to "Sauda not linked"; its pending quantity checks against that sauda are withdrawn. */
+  const unlink = () => confirmDialog({
+    title: 'Unlink Sauda', text: `Unlink sauda ${l.sauda} from schedule ${l.id}? The schedule can't be dispatched until a sauda is linked again.`,
+    ok: 'Unlink sauda', cancel: 'Keep linked', reason: 'Reason for unlinking',
+    onOk: (why) => {
+      const was = l.sauda;
+      S.approvals.filter((a) => a.ref === l.id && a.status === 'Pending').forEach((a) => { a.status = 'Withdrawn'; });
+      l.sauda = ''; l.broker = ''; l.approvals = []; l.status = 'Sauda not linked';
+      (l.log = l.log || []).push({ at: today(), t: `Sauda ${was} unlinked. Reason: ${why}` });
+      commit();
+      toast(`Sauda ${was} unlinked from schedule ${l.id}`);
+    },
+  });
+  const newSauda = () => saudaDialog(null, { party: l.party, back: 'schedule-view/' + l.id });
+  return (
+    <>
+      <PageHead title={`Schedule ${l.id}`} lead={`${C(l.party).name} · loading on ${dt(l.date)}`}>
+        <button className="ghost" onClick={() => go('schedule')}><Icon n="left" />Back to schedules</button>
+      </PageHead>
+      <div className="card"><h3 className="ih"><Icon n="schedule" />Schedule details</h3>
+        <DL rows={[['Schedule', <b>{l.id}</b>], ['Status', schStatus(l)], ['Loading date', dt(l.date)], ['Party', C(l.party).name],
+          ['Sauda', l.sauda || <Tag t="Not linked" c="a" />], ['Broker', B(l.broker).name || 'Direct'], ['Total bags', f0(schBags(l))], ['Total weight (qtl)', f2(schWt(l))]]} />
+        {l.instr ? <p className="note" style={{ margin: '12px 0 0' }}>Instruction: {l.instr}</p> : null}
+      </div>
+      {(l.log || []).length ? (
+        <div className="card"><h3 className="ih"><Icon n="history" />Sauda link history</h3>
+          {l.log!.map((x, i) => <div key={i} className="alert o" style={{ marginTop: 8 }}><b>{dt(x.at)}</b> · {x.t}</div>)}</div>
+      ) : null}
+      <div className="card"><h3 className="ih"><Icon n="products" />Items to load</h3>
+        <div className="scroll"><table className="stack"><thead><tr><th>Item</th><th className="n">Quantity</th><th>Unit</th><th className="n">Weight (qtl)</th></tr></thead>
+          <tbody>{l.items.map((i, j) => { const v = V(i.v); return <tr key={j}><td>{v.name}</td><td className="n">{f0(i.q)}</td><td>{v.unit === 'ton' ? 't' : 'bags'}</td><td className="n">{f2(+i.q * (v.unit === 'ton' ? 10 : v.qtl))}</td></tr>; })}</tbody>
+        </table></div>
+      </div>
+      <div className="card"><PartyBox id={l.party} /></div>
+      {s ? (
+        <div className="card">
+          <div className="hd">
+            <h3 className="ih" style={{ margin: 0 }}><Icon n="sauda" />Sauda {s.id}</h3>
+            <div className="row">
+              {s.status === 'Open' ? <button className="sm ghost" disabled={!!pendingEdit(s.id)} title={pendingEdit(s.id) ? `An edit of ${s.id} is already waiting for approval` : undefined}
+                onClick={() => saudaDialog(s, { from: 'Loading schedule ' + l.id })}><Icon n="pencil" />Edit sauda</button> : null}
+              <button className="sm ghost" onClick={() => histDialog(s)}><Icon n="history" />Change history</button>
+              <button className="sm danger" disabled={l.status === 'Dispatched'} title={l.status === 'Dispatched' ? 'A dispatched schedule stays with its sauda' : undefined} onClick={unlink}><Icon n="x" />Unlink sauda</button>
+            </div>
+          </div>
+          <DL rows={saudaFacts(s)} />
+          <h4 style={{ margin: '20px 0 8px', fontSize: 14 }}>Sauda rates</h4>
+          <RatesTable s={s} />
+          {s.remark ? <p className="note" style={{ margin: '12px 0 0' }}>Remark: {s.remark}</p> : null}
+        </div>
+      ) : (
+        <div className="card"><h3 className="ih"><Icon n="sauda" />Link a sauda</h3>
+          <div className="alert a" style={{ marginBottom: 16 }}>This schedule has no sauda yet. Link one of {C(l.party).name}'s open saudas to approve it for dispatch.</div>
+          {open.length ? (
+            <>
+              <div className="row linkrow">
+                <label style={{ minWidth: 280, flex: '1 1 280px' }}>Open sauda *
+                  <Combo noun="sauda" label="Open sauda" value={pick} placeholder="Select sauda" onChange={setPick}
+                    options={open.map((x) => ({ v: x.id, t: `${x.id} · ${TYPE[x.type]} · balance ${approx(x).trim()}${f0(Math.max(0, bal(x).t))} t · lift by ${dt(x.loadBy)}` }))} /></label>
+                <button onClick={link}><Icon n="plus" />Link sauda</button>
+                <span className="note">or</span>
+                <button className="ghost" onClick={newSauda}><Icon n="plus" />Create New Sauda</button>
+              </div>
+              <p className="note" style={{ margin: '10px 0 0' }}>Create New Sauda opens the sauda page for {C(l.party).name}; after saving you come back here with it ready to link.</p>
+            </>
+          ) : (
+            <>
+              <p className="note" style={{ margin: 0 }}>{C(l.party).name} has no open sauda with balance. Create one, and you'll come back here to link it.</p>
+              <button style={{ marginTop: 12 }} onClick={newSauda}><Icon n="plus" />Create New Sauda</button>
+            </>
+          )}
+        </div>
+      )}
+      <div className="pfoot"><SchActions l={l} view={false} after={() => go('schedule')} /></div>
+    </>
+  );
+}

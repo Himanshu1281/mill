@@ -1,0 +1,64 @@
+import { commit, S, useStore } from '../data/store';
+import { SD } from '../data/logic';
+import { dt, today } from '../lib/format';
+import { PageHead, Tag, toast } from '../ui/kit';
+
+/* Sauda edits and loadings more than 5% over the sauda wait here. A change takes effect only once approved. */
+const act = (id: string, ok: boolean) => {
+  const a = S.approvals.find((x) => x.id === id)!;
+  a.status = ok ? 'Approved' : 'Rejected';
+  if (a.kind === 'Sauda edit') {
+    const s = SD(a.sauda);
+    if (s) {
+      if (ok) {
+        if (a.changes) {
+          const { type, broker, qty, truckWt, truckUnit, terms, items, loadBy, remark } = a.changes;
+          Object.assign(s, { type, broker, qty, truckWt, truckUnit, terms, items, loadBy, remark });
+        } else if (a.lines[0]?.startsWith('Rate: Chakki Atta')) {
+          const it = s.items.find((i) => i.p === 'P1');
+          if (it) it.rate = 2950; // the sample request
+        }
+      }
+      s.history.push({ at: today(), by: ok ? `Approved (${a.id}, from ${a.from})` : `Rejected (${a.id})`, lines: a.lines });
+    }
+  }
+  for (const l of S.schedules.filter((x) => x.approvals?.includes(id))) {
+    const st = l.approvals.map((i) => S.approvals.find((x) => x.id === i)?.status);
+    l.status = st.includes('Rejected') ? 'Rejected' : st.every((x) => x === 'Approved') ? 'Approved' : 'Waiting for approval';
+  }
+  commit();
+  toast(`Approval ${a.id} ${a.status.toLowerCase()}`);
+};
+
+export default function Approvals() {
+  useStore();
+  return (
+    <>
+      <PageHead title="Approvals" lead="Sauda edits and loadings more than 5% over the sauda wait here. A change takes effect only once approved; in the live system the approver also gets a WhatsApp alert." />
+      <div className="card">
+        <h3>Approval requests</h3>
+        <div className="scroll">
+          <table className="stack">
+            <thead><tr><th>Approval</th><th>Type</th><th>Sauda / schedule</th><th>Raised from</th><th>Change</th><th>Raised on</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {S.approvals.length ? S.approvals.slice().reverse().map((a) => (
+                <tr key={a.id}>
+                  <td><b>{a.id}</b></td><td>{a.kind}</td><td>{a.sauda || ''}{a.ref ? ' · ' + a.ref : ''}</td><td>{a.from || ''}</td>
+                  <td className="wrap">{a.lines.map((x, i) => <div key={i}>{x}</div>)}{a.reason ? <div className="note">Reason: {a.reason}</div> : null}</td>
+                  <td>{dt(a.at)}</td>
+                  <td><Tag t={a.status} c={a.status === 'Pending' ? 'a' : a.status === 'Approved' ? 'o' : 'w'} /></td>
+                  <td>{a.status === 'Pending' ? (
+                    <div className="row" style={{ flexWrap: 'nowrap' }}>
+                      <button className="sm" onClick={() => act(a.id, true)}>Approve</button>
+                      <button className="sm danger" onClick={() => act(a.id, false)}>Reject</button>
+                    </div>
+                  ) : null}</td>
+                </tr>
+              )) : <tr><td colSpan={8} className="note">No approval requests yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  );
+}

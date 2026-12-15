@@ -1,0 +1,42 @@
+import { S, useStore } from '../data/store';
+import { alerts, bal, pend, SAUDA_NOTE } from '../data/logic';
+import { f0, today } from '../lib/format';
+import { Icon, PageHead } from '../ui/kit';
+import { SaudaHead, SaudaRow } from './Sauda';
+import { saudaDialog } from './saudaForm';
+
+export default function Dashboard() {
+  useStore();
+  const open = S.saudas.filter((s) => s.status === 'Open' && bal(s).u > 0);
+  const balT = open.reduce((a, s) => a + Math.max(0, bal(s).t), 0);
+  const al = alerts();
+  return (
+    <>
+      <PageHead title="Booking dashboard" lead="What is left to lift, what is loading today and what needs approval.">
+        <button onClick={() => saudaDialog(null)}><Icon n="plus" />Create New Sauda</button>
+      </PageHead>
+      <div className="kpis">
+        <div className="hi"><b>{f0(balT)} t</b>Balance to lift on {open.length} open saudas</div>
+        <div><b>{S.schedules.filter((l) => l.date === today() && l.status !== 'Dispatched').length}</b>Loadings today</div>
+        <div><b>{S.dispatches.length}</b>Dispatches</div>
+        <div><b>{pend()}</b>Pending approvals</div>
+      </div>
+      <div className="card">
+        <h3>Alerts</h3>
+        <div style={{ marginTop: 10 }}>
+          {al.length ? al.map(([c, t], i) => <div key={i} className={'alert ' + c}>{t}</div>) : <p className="note">No alerts right now.</p>}
+        </div>
+      </div>
+      <div className="card">
+        <div className="hd"><div><h3>Saudas (in tons)</h3><span className="note">{S.saudas.length} total saudas</span></div></div>
+        <div className="scroll">
+          <table className="stack sticky1">
+            <thead><SaudaHead short /></thead>
+            <tbody>{S.saudas.length ? S.saudas.map((s) => <SaudaRow key={s.id} s={s} short />) : <tr><td colSpan={10} className="note">No saudas yet.</td></tr>}</tbody>
+          </table>
+        </div>
+        <p className="note">{SAUDA_NOTE}</p>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,22 @@
+/* Number, date and text helpers (Indian number format). */
+export const r2 = (x: number) => Math.round(+(x * 100).toFixed(6)) / 100;
+export const f2 = (x: unknown) =>
+  (+(x as number) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const f0 = (x: unknown) => (+(x as number) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+
+export const ymd = (d: Date) =>
+  d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+export const today = () => ymd(new Date());
+export const addDays = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return ymd(d);
+};
+/** yyyy-mm-dd → dd-mm-yyyy */
+export const dt = (s?: string) => (s ? String(s).split('-').reverse().join('-') : '');
+export const clone = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
+
+/** "parties" → "party" when there is one. */
+const one = (w: string) => (w === 'parties' ? 'party' : w === 'dispatches' ? 'dispatch' : w.replace(/s$/, ''));
+export const nOf = (n: number, w: string) => `${n} ${n === 1 ? one(w) : w}`;
+export const uniq = (a: string[]) => [...new Set(a.filter(Boolean))].sort();
