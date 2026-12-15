@@ -59,6 +59,11 @@ input.num{width:96px;text-align:right}
 td:first-child select{min-width:150px;max-width:100%}
 .card h3.sub{margin-top:18px}
 .unitnote{display:block;font-size:12px;color:var(--mut);margin-top:2px}
+.fld{position:relative;display:inline-block;vertical-align:middle;line-height:1.3}
+.fld .below{position:absolute;right:0;top:100%;margin-top:3px;font-size:12px;line-height:1.2;white-space:nowrap;color:var(--mut);font-weight:500}
+.fld .below.warn{color:light-dark(#b42318,#ff8a80);font-weight:600}
+.fld .below.edited{color:var(--amber)}
+tr:has(.fld .below) td{padding-bottom:22px}
 .tag{display:inline-block;font-size:12px;border-radius:99px;padding:1px 9px;border:1px solid currentColor;white-space:nowrap}
 .tag.w{color:var(--warn)}.tag.o{color:var(--ok)}.tag.a{color:var(--amber)}.tag.m{color:var(--mut)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border:2px solid var(--ink);margin-bottom:22px}
@@ -293,6 +298,15 @@ const LEAD={'Booking dashboard':'What is left to lift, what is loading today and
 const setTitle=t=>{document.getElementById('title').textContent=t;document.getElementById('lead').textContent=LEAD[t]||''};
 const dt=s=>s?String(s).split('-').reverse().join('-'):'';
 const emptyRow=(n,t)=>`<tr><td colspan="${n}" class="note">${t}</td></tr>`;
+/* Re-draw without losing your place: keeps the page scroll, the table's sideways scroll and the box you are typing in. */
+const keyOf=el=>{if(!el||el===document.body||!el.closest('main'))return null;if(el.id)return '#'+CSS.escape(el.id);
+ const a=[...el.attributes].filter(x=>x.name.startsWith('data-')&&x.name!=='data-l').map(x=>`[${x.name}="${CSS.escape(x.value)}"]`).join('');
+ return a?el.tagName.toLowerCase()+a+(el.type==='radio'?`[value="${CSS.escape(el.value)}"]`:''):null};
+const keepNow=fn=>{const k=keyOf(document.activeElement),x=scrollX,y=scrollY,sl=[...document.querySelectorAll('main .scroll')].map(e=>e.scrollLeft);
+ fn();const s=[...document.querySelectorAll('main .scroll')];sl.forEach((v,i)=>{if(s[i])s[i].scrollLeft=v});
+ if(k){const n=document.querySelector(k);if(n&&n!==document.activeElement)n.focus({preventScroll:true})}scrollTo(x,y)};
+document.addEventListener('focusin',e=>{const t=e.target;if(t.matches&&t.matches('td input[type=number]'))setTimeout(()=>{try{t.select()}catch(_){}},0)});
+const keep=fn=>{const e=window.event;if(e&&(e.type==='change'||e.type==='input'))setTimeout(()=>keepNow(fn),0);else keepNow(fn)};
 
 /* ---------- sauda form (new and edit) ---------- */
 const blankSauda=()=>({type:'ton',party:'C1',broker:'',qty:'',truckWt:17,truckUnit:'ton',terms:'Ex-Mill',items:[{p:'P1',rate:'',basis:'50kg'}],loadBy:addDays(10),remark:''});
@@ -300,7 +314,7 @@ function saudaForm(box,base,ctx){ // ctx:{edit:bool,from,onDone()}
  const F=clone(base);let reason='';
  const basisOpt=b=>Object.entries(BASIS).map(([k,[l]])=>`<option value="${k}"${k===b?' selected':''}>${l}</option>`).join('');
  const est=()=>{const q=+F.qty||0;return F.type==='ton'?'':F.type==='truck'?`≈ ${f0(q*perTruckT(F))} t`:`≈ ${f0(q*BAG_EST)} t (estimate at 50 kg/bag)`};
- const draw=()=>{const uid='f'+Math.random().toString(36).slice(2,7);
+ const draw=()=>keep(draw0);const draw0=()=>{const uid='f'+Math.random().toString(36).slice(2,7);
   box.innerHTML=`<div class="card ${ctx.edit?'mint':''}"><div class="hd"><h3>${ctx.edit?'Edit sauda '+esc(base.id):'New sauda'}</h3>${ctx.edit?tag('Saving sends this for approval','a'):''}</div>
   <span class="note">Sauda type</span><div class="radio" style="margin:4px 0 12px">${['truck','ton','bags'].map(t=>`<label><input type="radio" name="${uid}" data-f="type" value="${t}"${F.type===t?' checked':''}>${TYPE[t]}</label>`).join('')}</div>
   <div class="grid"><label>Party<select data-f="party"${ctx.edit?' disabled':''}>${opt(S.parties,F.party)}</select></label>
@@ -441,8 +455,8 @@ VIEWS.schedule=()=>{setTitle('Loading schedule');if(!LS)LS=newLS();
   $('l-editbtn').onclick=()=>{LS.editOpen=true;edit()}};
  const edit=()=>{if(!LS.editOpen||!s){$('l-edit').innerHTML='';return}
   saudaForm($('l-edit'),s,{edit:true,from:'Loading schedule',onDone:id=>{LS.editOpen=false;if(id)LS.waitEdit=id;route()}});$('l-edit').scrollIntoView({block:'start'})};
- const rows=()=>{const al=allowed();const {pen}=s?saudaProducts(s):{pen:[]};
-  $('l-rows').innerHTML=LS.items.map((it,i)=>{const v=V(it.v);return `<tr><td><select data-i="${i}" data-k="v">${opt(al,it.v,o=>o.name+(pen.includes(o.p)?' (sauda edit waiting for approval)':''))}</select></td><td class="n"><input class="num" data-i="${i}" data-k="q" type="number" value="${esc(it.q)}">${v.unit==='ton'?'<span class="unitnote">in tons</span>':''}</td><td class="n">${f2((+it.q||0)*(v.unit==='ton'?10:v.qtl))}</td><td class="n"><input class="num" data-i="${i}" data-k="rate" type="number" value="${esc(it.rate)}" placeholder="Optional"></td><td><button class="sm ghost" data-rm="${i}">Remove</button></td></tr>`}).join('')||emptyRow(5,'No items yet.');
+ const rows=()=>keep(rows0);const rows0=()=>{const al=allowed();const {pen}=s?saudaProducts(s):{pen:[]};
+  $('l-rows').innerHTML=LS.items.map((it,i)=>{const v=V(it.v);return `<tr><td><select data-i="${i}" data-k="v">${opt(al,it.v,o=>o.name+(pen.includes(o.p)?' (sauda edit waiting for approval)':''))}</select></td><td class="n"><span class="fld"><input class="num" data-i="${i}" data-k="q" type="number" value="${esc(it.q)}">${v.unit==='ton'?'<span class="below">in tons</span>':''}</span></td><td class="n">${f2((+it.q||0)*(v.unit==='ton'?10:v.qtl))}</td><td class="n"><input class="num" data-i="${i}" data-k="rate" type="number" value="${esc(it.rate)}" placeholder="Optional"></td><td><button class="sm ghost" data-rm="${i}">Remove</button></td></tr>`}).join('')||emptyRow(5,'No items yet.');
   if(LS.items.length){const bg=LS.items.reduce((a,it)=>a+(V(it.v).unit==='bag'?+it.q||0:0),0),tn=LS.items.reduce((a,it)=>a+(V(it.v).unit==='ton'?+it.q||0:0),0),wq=LS.items.reduce((a,it)=>a+(+it.q||0)*(V(it.v).unit==='ton'?10:V(it.v).qtl),0);
    $('l-rows').innerHTML+=`<tr><td><b>Total</b></td><td class="n"><b>${f0(bg)}</b>${tn?`<span class="unitnote">+ ${f2(tn)} t loose</span>`:''}</td><td class="n"><b>${f2(wq)}</b></td><td></td><td></td></tr>`}
   {const inRows=new Set(LS.items.map(i=>i.v));const free=al.filter(v=>!inRows.has(v.id));$('l-addv').innerHTML=opt(free.length?free:al,'',o=>o.name+(pen.includes(o.p)?' (sauda edit waiting for approval)':''));}
@@ -527,14 +541,14 @@ VIEWS.dispatch=()=>{setTitle('Dispatch summary');if(!D)D=defaultDraft();const d=
  <div class="card"><p class="note" style="margin:0">Saving deducts the loaded bags and weight from the sauda.</p><div class="actions"><button id="d-save">Save dispatch</button><button class="ghost" id="d-x">Clear</button></div></div>
  <div class="card"><h3>Saved dispatches</h3><div class="scroll"><table class="stack"><thead><tr><th>Dispatch</th><th>Dispatch date</th><th>Party</th><th>Truck</th><th>Sauda</th><th class="n">Bags</th><th class="n">Weight (qtl)</th><th class="n">Grand total (₹)</th><th>Tally</th><th></th></tr></thead><tbody>${S.dispatches.map(x=>`<tr><td><b>${x.id}</b></td><td>${dt(x.date)}</td><td>${esc(C(x.party).name)}</td><td>${esc(x.truck)}</td><td>${x.sauda}</td><td class="n">${f0(x.bags)}</td><td class="n">${f2(x.weight)}</td><td class="n">${f2(x.grand)}</td><td>${x.draft.tally?tag('Posted','o'):tag('Not posted','a')}</td><td><a href="#reports" data-rep="${x.id}"><button class="sm ghost">View sheet</button></a></td></tr>`).join('')||emptyRow(10,'No dispatches yet.')}</tbody></table></div></div>`;
  const $=i=>document.getElementById(i);
- const draw=()=>{const c=calc(d);
+ const draw=()=>keep(draw0);const draw0=()=>{const c=calc(d);
   $('d-sinfo').innerHTML=c.s?`Sauda ${c.s.id} · ${TYPE[c.s.type]} · ${c.s.terms} · balance ${f0(bal(c.s).u)} ${unitOf(c.s)} (${c.s.type==='bags'?'≈':''}${f0(Math.max(0,bal(c.s).t))} t) · ${esc(B(c.s.broker).name||'Direct')}`:tag('Select a sauda: dispatch is the last step and needs one','w');
   ['d-weight','d-fr','d-adv','d-bal','d-own'].forEach(i=>$(i).disabled=c.exmill);
   $('d-frout').innerHTML=c.exmill?'<div class="alert a">Ex-Mill sauda: freight is locked, so it can\'t be entered by mistake.</div>':d.own?
    `<div class="facts"><div><span class="note">Freight total (we pay)</span><b>₹${f2(c.frTotal)}</b></div><div><span class="note">Advance + balance</span><b>₹${f2((+d.adv||0)+(+d.bal||0))}</b></div><div><span class="note">To pay by party</span><b>₹0.00</b></div></div><div class="formula">We pay the trucker, so nothing is deducted from the bill.</div>`:
    `<div class="facts"><div><span class="note">Freight total</span><b>₹${f2(c.frTotal)}</b></div><div><span class="note">To pay (party pays trucker)</span><b>₹${f2(c.toPay)}</b></div><div><span class="note">To pay per qtl</span><b>₹${f2(c.perQ)}</b></div></div><div class="formula">To pay = weight × rate − advance − balance = ${f0(d.weight)} × ${f0(d.frRate)} − ${f0(d.adv)} − ${f0(d.bal)}</div>`;
   $('d-tab').innerHTML=`<thead><tr><th>Item (variant)</th><th class="n">Bag weight (qtl)</th><th class="n">Scheduled (bags)</th><th class="n">Actual (bags)</th><th class="n">Sauda rate (₹)</th><th class="n">Katte (₹)</th><th class="n">Rate/unit (₹)</th><th class="n">Rate + GST (₹)</th><th class="n">Freight/bag (₹)</th><th class="n">Net rate (₹)</th><th class="n">Amount (₹)</th><th></th></tr></thead><tbody>
-  ${c.lines.map((l,i)=>{const diff=l.sch?(l.act-l.sch)/l.sch*100:0;return `<tr><td>${esc(l.v.name)}${!l.si&&c.s?' '+tag('Not in sauda','w'):''}</td><td class="n">${l.v.qtl}</td><td class="n">${l.sch??'—'}${l.v.unit==='ton'&&l.sch!=null?'<span class="unitnote">in tons</span>':''}</td><td class="n"><input class="num" data-a="${i}" type="number" value="${esc(l.act)}">${l.v.unit==='ton'?'<span class="unitnote">in tons</span>':''}${l.sch&&diff?`<div class="${Math.abs(diff)>5?'tag w':'note'}">${diff>0?'+':''}${f0(diff)}%</div>`:''}</td><td class="n"><input class="num" data-o="${i}" type="number" value="${esc(l.ov!==''?l.ov:l.base)}">${l.ov!==''?'<div class="edited">edited</div>':`<div class="note">${l.si?BASIS[l.basis][0]:''}</div>`}</td><td class="n">${l.katte||''}</td><td class="n">${f2(l.rpu)}</td><td class="n">${l.rg!=null?f2(l.rg):''}</td><td class="n">${f2(l.fpb)}</td><td class="n"><b>${f2(l.net)}</b></td><td class="n">${f2(l.amt)}</td><td><button class="sm ghost" data-x="${i}" aria-label="Remove item">Remove</button></td></tr>`}).join('')}
+  ${c.lines.map((l,i)=>{const diff=l.sch?(l.act-l.sch)/l.sch*100:0;return `<tr><td>${esc(l.v.name)}${!l.si&&c.s?' '+tag('Not in sauda','w'):''}</td><td class="n">${l.v.qtl}</td><td class="n"><span class="fld">${l.sch??'—'}${l.v.unit==='ton'&&l.sch!=null?'<span class="below">in tons</span>':''}</span></td><td class="n"><span class="fld"><input class="num" data-a="${i}" type="number" value="${esc(l.act)}">${(()=>{const t=[l.v.unit==='ton'?'in tons':'',l.sch&&diff?`${diff>0?'+':''}${f0(diff)}%`:''].filter(Boolean).join(' · ');return t?`<span class="below${Math.abs(diff)>5?' warn':''}">${t}</span>`:''})()}</span></td><td class="n"><span class="fld"><input class="num" data-o="${i}" type="number" value="${esc(l.ov!==''?l.ov:l.base)}">${l.ov!==''?'<span class="below edited">edited</span>':l.si?`<span class="below">${BASIS[l.basis][0]}</span>`:''}</span></td><td class="n">${l.katte||''}</td><td class="n">${f2(l.rpu)}</td><td class="n">${l.rg!=null?f2(l.rg):''}</td><td class="n">${f2(l.fpb)}</td><td class="n"><b>${f2(l.net)}</b></td><td class="n">${f2(l.amt)}</td><td><button class="sm ghost" data-x="${i}" aria-label="Remove item">Remove</button></td></tr>`}).join('')}
   <tr><td><b>Total</b></td><td></td><td class="n">${f0(c.lines.reduce((a,l)=>a+(+l.sch||0),0))}</td><td class="n"><b>${f0(c.bags)}</b></td><td colspan="6" class="n">Total weight <b>${f2(c.totWt)} qtl</b> (${f2(c.totWt/10)} t)</td><td class="n"><b>${f2(c.total)}</b></td><td></td></tr></tbody>`;
   $('d-tab').querySelectorAll('[data-a]').forEach(el=>el.onchange=()=>{d.lines[+el.dataset.a].act=+el.value;draw()});
   $('d-tab').querySelectorAll('[data-o]').forEach(el=>el.onchange=()=>{const l=c.lines[+el.dataset.o];d.lines[+el.dataset.o].ov=(l.si&&+el.value===l.si.rate)?'':+el.value;draw()});
@@ -612,7 +626,7 @@ const sheetHtml=x=>{const d=x.draft,c=calc(d),p=C(d.party);const k10=p.katte?.['
 
 /* ---------- boot ---------- */
 function init(){S=seed();LS=null;sMode={edit:null,hist:null};addV=null;RP={tab:'sheet',id:''};saveDispatch(sample());D=defaultDraft()}
-function route(){const k=(location.hash||'#dashboard').slice(1);const v=VIEWS[k]?k:'dashboard';nav(v);VIEWS[v]();}
+function route(){const k=(location.hash||'#dashboard').slice(1);const v=VIEWS[k]?k:'dashboard';keep(()=>{nav(v);VIEWS[v]()});}
 window.addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 init();route();
 }
