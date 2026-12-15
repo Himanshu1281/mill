@@ -713,18 +713,19 @@ function saudaForm(box,base,ctx){ // ctx:{edit:bool,page:bool,from,onDone(),back
 function saudaDialog(s,ctx={}){
  const d=openDialog({title:s?`Edit Sauda ${s.id}`:'Create New Sauda',desc:s?'Update the sauda. Any edit after booking needs approval.':'',size:s?'lg':'md'});
  const done=id=>{d.close();if(id||!ctx.onDone)(ctx.onDone||(()=>route()))(id)};
- /* After the type is chosen, the sauda opens as its own page (not a pop-up), like the reference's SO Booking. */
- const form=type=>{NEWS={...blankSauda(),type};NEWS_BACK=(location.hash||'#dashboard').slice(1);location.hash='sauda-new/'+type};
+ /* After the type is chosen, the sauda opens as its own page (not a pop-up), like the reference's SO Booking.
+    ctx.party pre-fills the party; ctx.back is where to return after saving (e.g. the schedule that needs a sauda). */
+ const form=type=>{NEWS={...blankSauda(),type,party:ctx.party||''};NEWS_RET=ctx.back||'';NEWS_BACK=ctx.back||(location.hash||'#dashboard').slice(1);location.hash='sauda-new/'+type};
  const pick=()=>{d.size('md');d.head('Create New Sauda','Choose the type of sauda you want to book');
   d.main.innerHTML=`<div class="dlg-body"><div class="choice c3">${[['truck','truck','Number of trucks × approx. weight'],['ton','scale','A quantity in tons'],['bags','bag','Total bags across items']].map(([k,i,t])=>`<button class="ghost" data-type="${k}"><span class="ring">${ico(i)}</span><b>${TYPE[k].toUpperCase()}</b><small>${t}</small></button>`).join('')}</div></div><div class="dlg-foot"><button class="ghost" data-cancel>Cancel</button></div>`;
   d.main.querySelector('[data-cancel]').onclick=()=>d.close();d.main.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>form(b.dataset.type));d.focus()};
  if(s){saudaForm(d.main,s,{edit:true,from:ctx.from||'Sauda list',onDone:done});d.focus()}else pick();return d}
-let NEWS=null,NEWS_BACK='sauda';
+let NEWS=null,NEWS_BACK='sauda',NEWS_RET='',SV_PRESEL='';
 VIEWS['sauda-new']=type=>{if(!TYPE[type])type='ton';if(!NEWS||NEWS.type!==type)NEWS={...blankSauda(),type};
  setTitle('Create Sauda');document.getElementById('lead').textContent=`Create a new sauda ${TYPE[type].toLowerCase()}.`;
  actions(`<span class="typebadge">${TYPE[type].toUpperCase()}</span>`);
- const leave=()=>{NEWS=null;location.hash=NEWS_BACK==='sauda-new'||NEWS_BACK.startsWith('sauda-new/')?'sauda':NEWS_BACK};
- saudaForm(view,NEWS,{page:true,edit:false,from:'Sauda list',onDone:id=>{if(id){NEWS=null;location.hash='sauda'}else leave()}})};
+ const leave=()=>{NEWS=null;NEWS_RET='';location.hash=NEWS_BACK==='sauda-new'||NEWS_BACK.startsWith('sauda-new/')?'sauda':NEWS_BACK};
+ saudaForm(view,NEWS,{page:true,edit:false,from:'Sauda list',onDone:id=>{if(id){NEWS=null;if(NEWS_RET){SV_PRESEL=id;location.hash=NEWS_RET;NEWS_RET=''}else location.hash='sauda'}else leave()}})};
 /* Read-only party details, as the reference shows them under "Select Party". */
 const partyBox=id=>{const c=C(id);if(!c||!c.name)return '<p class="note" style="margin:0">Choose a party to see its details.</p>';
  return `<h4>Party details</h4><dl class="dl">${[['Party name',c.name],['Address',c.addr],['State',partyState(c)],['Location',c.loc],['Registration type',c.gstin?'Registered':'Unregistered'],['GSTIN',c.gstin],['PAN/IT No',partyPan(c)],['GST on taxable items',c.gst+'%']].map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)||'—'}</dd></div>`).join('')}</dl>`};
@@ -985,8 +986,8 @@ VIEWS['schedule-view']=id=>{const l=S.schedules.find(x=>x.id===id);if(!l){locati
   <h4 style="margin:20px 0 8px;font-size:14px">Sauda rates</h4><div class="scroll"><table class="stack"><thead><tr><th>Item (base product)</th><th class="n">Rate (₹)</th><th>Rate basis</th></tr></thead><tbody>${s.items.map(i=>`<tr><td>${esc(P(i.p).name)}</td><td class="n">${f2(i.rate)}</td><td>${BASIS[i.basis][0]}</td></tr>`).join('')}</tbody></table></div>
   ${s.remark?`<p class="note" style="margin:12px 0 0">Remark: ${esc(s.remark)}</p>`:''}</div>`})()
   :`<div class="card"><h3 class="ih">${ico('sauda')}Link a sauda</h3><div class="alert a" style="margin-bottom:16px">This schedule has no sauda yet. Link one of ${esc(C(l.party).name)}'s open saudas to approve it for dispatch.</div>
-  ${open.length?`<div class="row" style="align-items:flex-end"><label style="min-width:280px">Open sauda *<select data-combo="sauda" id="sv-pick">${opt(open,'',x=>`${x.id} · ${TYPE[x.type]} · balance ${x.type==='bags'?'≈':''}${f0(Math.max(0,bal(x).t))} t · lift by ${dt(x.loadBy)}`,'Select sauda')}</select></label><button id="sv-link">${ico('plus')}Link sauda</button></div>`
-  :`<p class="note" style="margin:0">${esc(C(l.party).name)} has no open sauda with balance. Book one first, then link it here.</p>`}</div>`;
+  ${open.length?`<div class="row" style="align-items:flex-end"><label style="min-width:280px">Open sauda *<select data-combo="sauda" id="sv-pick">${opt(open,'',x=>`${x.id} · ${TYPE[x.type]} · balance ${x.type==='bags'?'≈':''}${f0(Math.max(0,bal(x).t))} t · lift by ${dt(x.loadBy)}`,'Select sauda')}</select></label><button id="sv-link">${ico('plus')}Link sauda</button><span class="note">or</span><button class="ghost" data-newsauda>${ico("plus")}Create New Sauda</button></div><p class="note" style="margin:10px 0 0">Create New Sauda opens the sauda page for ${esc(C(l.party).name)}; after saving you come back here with it ready to link.</p>`
+  :`<p class="note" style="margin:0">${esc(C(l.party).name)} has no open sauda with balance. Create one, and you'll come back here to link it.</p><button data-newsauda style="margin-top:12px">${ico('plus')}Create New Sauda</button>`}</div>`;
  view.innerHTML=`<div class="card"><h3 class="ih">${ico('schedule')}Schedule details</h3><dl class="dl">${row('Schedule',`<b>${l.id}</b>`)}${row('Status',schStatus(l))}${row('Loading date',dt(l.date))}${row('Party',esc(C(l.party).name))}${row('Sauda',l.sauda||tag('Not linked','a'))}${row('Broker',esc(B(l.broker).name||'Direct'))}${row('Total bags',f0(schBags(l)))}${row('Total weight (qtl)',f2(schWt(l)))}</dl>${l.instr?`<p class="note" style="margin:12px 0 0">Instruction: ${esc(l.instr)}</p>`:''}</div>
  ${(l.log||[]).length?`<div class="card"><h3 class="ih">${ico('history')}Sauda link history</h3>${l.log.map(x=>`<div class="alert o" style="margin-top:8px"><b>${dt(x.at)}</b> · ${esc(x.t)}</div>`).join('')}</div>`:''}
  <div class="card"><h3 class="ih">${ico('products')}Items to load</h3><div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">Quantity</th><th>Unit</th><th class="n">Weight (qtl)</th></tr></thead><tbody>${l.items.map(i=>{const v=V(i.v);return `<tr><td>${esc(v.name)}</td><td class="n">${f0(i.q)}</td><td>${v.unit==='ton'?'t':'bags'}</td><td class="n">${f2(i.q*(v.unit==='ton'?10:v.qtl))}</td></tr>`}).join('')}</tbody></table></div></div>
@@ -994,6 +995,9 @@ VIEWS['schedule-view']=id=>{const l=S.schedules.find(x=>x.id===id);if(!l){locati
  ${saudaCard}
  <div class="pfoot">${schActions(l).replace(/<button class="sm ghost" data-sview="[^"]*">.*?<\/button>/,'')}</div>`;
  document.getElementById('sv-back').onclick=()=>location.hash='schedule';
+ /* Create New Sauda from here: opens the sauda page for this party and comes back here with the new sauda selected. */
+ view.querySelectorAll('[data-newsauda]').forEach(b=>b.onclick=()=>saudaDialog(null,{party:l.party,back:'schedule-view/'+l.id}));
+ const pk=document.getElementById('sv-pick');if(SV_PRESEL&&pk&&[...pk.options].some(o=>o.value===SV_PRESEL)){pk.value=SV_PRESEL;toast(`Sauda ${SV_PRESEL} created. Click Link sauda to link it to ${l.id}.`)}SV_PRESEL='';
  const lk=document.getElementById('sv-link');if(lk)lk.onclick=()=>{const v=document.getElementById('sv-pick').value;if(!v)return toast('Select a sauda');
   l.sauda=v;l.broker=SD(v).broker;l.status='Approved';(l.log=l.log||[]).push({at:today(),t:`Sauda ${v} linked`});route();toast(`Sauda ${v} linked to schedule ${l.id}`)};
  const hs=document.getElementById('sv-sauda');if(hs)hs.onclick=()=>histDialog(s);
