@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mill sales prototype</title>
-<meta name="claude:search" content="A clickable front-end prototype of a flour mill sales module with no backend. Users keep product, party and broker masters, book a sauda in trucks, tons or bags, edit it through approvals, make a loading schedule from it, and build a dispatch summary that works out freight, GST and net rates, with reports in a printable sheet format. It looks like a clean business web app in a shadcn-style theme: a white sidebar with uppercase section titles and icon links, a top bar, white bordered cards, blue primary buttons, plain tables and an approvals queue. Also called an order booking, dispatch or ERP mock-up.">
+<meta name="claude:search" content="A clickable front-end prototype of a flour mill sales module with no backend. Users keep product, party and broker masters, book a sauda in trucks, tons or bags, edit it through approvals, make a loading schedule from it, and build a dispatch summary that works out freight, GST and net rates, viewable and printable in the client's sheet format. It looks like a clean business web app in a shadcn-style theme: a white sidebar with uppercase section titles and icon links, a top bar, white bordered cards, blue primary buttons, plain tables and an approvals queue. Also called an order booking, dispatch or ERP mock-up.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#111,#eaeaea);--mut:light-dark(#5b5f5c,#9aa09c);--line:light-dark(#e3e5e4,#262826);--soft:light-dark(#f4f6f5,#151615);--mint:#b8f5d0;--side:light-dark(#b8f5d0,#000);--sideink:light-dark(#0b0b0b,#b8f5d0);--warn:light-dark(#b42318,#ff8a80);--ok:light-dark(#0b6b3a,#7be3a4);--amber:light-dark(#8a5a00,#ffd37a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -311,7 +311,7 @@ aside .brand{display:flex;flex-direction:column;align-items:flex-start}
 .mobnav a{color:var(--ink);border-radius:6px;font-size:14px}
 .mobnav a.on{background:var(--pri);color:var(--prifg)}
 @media(max-width:860px){aside{display:none}.top{position:static}.top .note{display:none}.kpis div{border-bottom:1px solid var(--line)}main{padding:16px}}
-@media print{.dlg-back,aside,.mobnav,.top,.phead,.tabs,#rep>.row,.byline,#toast,.toast{display:none!important}main{padding:0!important;margin:0!important}body{background:#fff!important}.scroll{overflow:visible!important}}
+@media print{.noprint,.dlg-back,aside,.mobnav,.top,.phead,.tabs,#rep>.row,.byline,#toast,.toast{display:none!important}main{padding:0!important;margin:0!important}body{background:#fff!important}.scroll{overflow:visible!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -426,7 +426,7 @@ const alerts=()=>{const a=[];for(const s of S.saudas.filter(x=>x.status==='Open'
  for(const p of S.approvals.filter(x=>x.status==='Pending'))a.push(['w',`Approval ${p.id} · ${p.kind}, ${p.sauda||p.ref}: ${p.lines.join('; ')}`]);return a};
 
 /* ---------- navigation ---------- */
-const NAV=[['Overview',[['dashboard','Booking dashboard']]],['Sales',[['sauda','Sauda booking'],['schedule','Loading schedule'],['dispatch','Dispatch summary']]],['Approvals & reports',[['approvals','Approvals'],['reports','Reports']]],['Sales masters',[['products','Products & variants'],['parties','Parties'],['brokers','Brokers']]]];
+const NAV=[['Overview',[['dashboard','Booking dashboard']]],['Sales',[['sauda','Sauda booking'],['schedule','Loading schedule'],['dispatch','Dispatch summary']]],['Approvals',[['approvals','Approvals']]],['Sales masters',[['products','Products & variants'],['parties','Parties'],['brokers','Brokers']]]];
 const IC={dashboard:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
  sauda:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8M16 17H8M10 9H8"/>',
  schedule:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
@@ -471,7 +471,7 @@ const LEAD={'Booking dashboard':'What is left to lift, what is loading today and
  'Loading schedule':'Plan a truck against a sauda: items in bags, loading date and instructions.',
  'Dispatch summary':'Actual loading, freight and bill for one truck. This is the last step before Tally.',
  'Approvals':'Sauda edits and loadings more than 5% over the sauda wait here. A change takes effect only once approved; in the live system the approver also gets a WhatsApp alert.',
- 'Reports':'Dispatch sheet in the client\'s format, registers, change log and Tally status.'};
+ };
 const setTitle=t=>{document.getElementById('title').textContent=t;document.getElementById('lead').textContent=LEAD[t]||'';document.getElementById('pact').innerHTML=''};
 /* Page actions sit on the right of the page title, like "Create New Party" in the reference. */
 const actions=h=>{document.getElementById('pact').innerHTML=h};
@@ -1127,7 +1127,7 @@ VIEWS.dispatch=()=>{setTitle('Dispatch summary');actions(`<button class="ghost" 
   cols:'<th>Dispatch</th><th>Dispatch date</th><th>Party</th><th>Truck</th><th>Sauda</th><th class="n">Bags</th><th class="n">Weight (qtl)</th><th class="n">Grand total (₹)</th><th>Verification</th><th>Tally</th><th class="r">Actions</th>',
   items:()=>S.dispatches.slice().reverse().map(x=>({f:{party:x.party,ver:x.draft.checker?'Checked':'Unchecked',tally:x.draft.tally?'Posted':'Not posted',date:x.date},text:[x.id,dt(x.date),C(x.party).name,x.truck,x.sauda,x.sch||''].join(' '),
    html:`<tr><td><b>${x.id}</b></td><td>${dt(x.date)}</td><td>${esc(C(x.party).name)}</td><td>${esc(x.truck)}</td><td>${x.sauda}</td><td class="n">${f0(x.bags)}</td><td class="n">${f2(x.weight)}</td><td class="n">${f2(x.grand)}</td><td>${x.draft.checker?tag('Checked','o')+` <span class="note">by ${esc(x.draft.checker)}</span>`:tag('Unchecked','a')}</td><td>${x.draft.tally?tag('Posted','o'):tag('Not posted','a')}</td><td class="r"><button class="sm ghost" data-view="${x.id}">${ico('eye')}View</button></td></tr>`})),
-  bind:box=>box.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>dispView(S.dispatches.find(x=>x.id===b.dataset.view)))});
+  bind:box=>box.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>location.hash='dispatch-view/'+b.dataset.view)});
  document.getElementById('d-new').onclick=()=>{D=defaultDraft();dispDialog()};
  document.getElementById('d-sample').onclick=()=>{D=sample();dispDialog()};
  bindIO({name:'dispatches',what:'dispatches',head:['Dispatch','Dispatch date','Party','Bill to','Truck','Sauda','Schedule','Bags','Weight (qtl)','Freight to pay','Bill amount','Grand total','WhatsApp','Tally','Maker','Checked by'],
@@ -1147,29 +1147,20 @@ VIEWS.approvals=()=>{setTitle('Approvals');
  view.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>act(b.dataset.ok,true));view.querySelectorAll('[data-no]').forEach(b=>b.onclick=()=>act(b.dataset.no,false));};
 
 /* ---------- Reports ---------- */
-let RP={tab:'sheet',id:''};
-VIEWS.reports=()=>{setTitle('Reports');
- const tabs=[['sheet','Dispatch summary sheet'],['sauda','Sauda register'],['load','Loading register'],['log','Approvals & sauda changes'],['tally','Tally connector']];
- view.innerHTML=`<div class="tabs radio">${tabs.map(([k,l])=>`<label><input type="radio" name="rt" value="${k}"${RP.tab===k?' checked':''}>${l}</label>`).join('')}</div><div id="rep"></div>`;
- view.querySelectorAll('[name=rt]').forEach(r=>r.onchange=()=>{RP.tab=r.value;route()});
- const box=document.getElementById('rep');
- if(RP.tab==='sheet'){const id=RP.id||S.dispatches[0]?.id;const x=S.dispatches.find(d=>d.id===id);
-  box.innerHTML=`<div class="row" style="margin-bottom:12px"><label style="max-width:320px">Dispatch<select data-combo="dispatch" id="rp-d">${S.dispatches.map(d=>`<option value="${d.id}"${d.id===id?' selected':''}>${d.id} · ${esc(C(d.party).name)} · ${esc(d.truck)}</option>`).join('')}</select></label><span class="note">Same layout as the client's Excel sheet.</span>${x?'<button class="sm" id="rp-print">Print / save as PDF</button>':''}</div><div class="scroll">${x?sheetHtml(x):'<p class="note">No dispatches yet.</p>'}</div>`;
-  const sel=document.getElementById('rp-d');if(sel)sel.onchange=()=>{RP.id=sel.value;route()};
-  const pr=document.getElementById('rp-print');if(pr)pr.onclick=()=>window.print();}
- else if(RP.tab==='sauda')box.innerHTML=`<div class="card"><h3>Sauda register (in tons)</h3>${saudaTable(true)}</div>`;
- else if(RP.tab==='load')box.innerHTML=`<div class="card"><h3>Loading register</h3><div class="scroll"><table class="stack"><thead><tr><th>Loading date</th><th>Schedule</th><th>Party</th><th>Sauda</th><th class="n">Bags</th><th class="n">Weight (t)</th><th>Status</th><th>Instruction</th></tr></thead><tbody>${S.schedules.slice().sort((a,b)=>a.date<b.date?-1:1).map(l=>{const w=l.items.reduce((a,i)=>a+i.q*(V(i.v).unit==='ton'?10:V(i.v).qtl),0);const bg=l.items.reduce((a,i)=>a+(V(i.v).unit==='bag'?i.q:0),0);return `<tr><td>${dt(l.date)}</td><td><b>${l.id}</b></td><td>${esc(C(l.party).name)}</td><td>${l.sauda||'—'}</td><td class="n">${f0(bg)}</td><td class="n">${f2(w/10)}</td><td>${tag(l.status,l.status==='Approved'||l.status==='Dispatched'?'o':l.status==='Rejected'?'w':'a')}</td><td class="wrap">${esc(l.instr)}</td></tr>`}).join('')||emptyRow(8,'No loading schedules yet.')}</tbody></table></div></div>`;
- else if(RP.tab==='log')box.innerHTML=S.saudas.map(s=>`<div class="card"><h3>${s.id} · ${esc(C(s.party).name)}</h3><div style="margin-top:8px">${histHtml(s)}</div></div>`).join('');
- else box.innerHTML=`<div class="card"><h3>Tally connector</h3><p class="note" style="margin:0 0 10px">After a dispatch is saved and checked, its bill goes to Tally through the Tally connector. In this prototype the connector is shown as a status only.</p><div class="scroll"><table class="stack"><thead><tr><th>Dispatch</th><th>Party</th><th class="n">Grand total (₹)</th><th>Checked</th><th>Tally</th><th></th></tr></thead><tbody>${S.dispatches.map(x=>`<tr><td><b>${x.id}</b></td><td>${esc(C(x.party).name)}</td><td class="n">${f2(x.grand)}</td><td>${x.draft.checker?tag('Yes','o'):tag('No','a')}</td><td>${x.draft.tally?tag('Posted','o'):tag('Not posted','a')}</td><td>${x.draft.tally?'':`<button class="sm" data-post="${x.id}">Post to Tally</button>`}</td></tr>`).join('')}</tbody></table></div></div>`;
- box.querySelectorAll('[data-post]').forEach(b=>b.onclick=()=>{S.dispatches.find(x=>x.id===b.dataset.post).draft.tally=true;route();toast(`Dispatch ${b.dataset.post} posted to Tally (simulated)`)});};
-/* View dispatch (read-only), like the reference's Dispatch Orders: the sheet in a dialog, with print and Tally. */
-function dispView(x){const d=openDialog({title:`Dispatch ${x.id}`,desc:`${C(x.party).name} · ${x.truck} · ${dt(x.date)} · read-only`,size:'xl'});
- const draw=()=>{d.main.innerHTML=`<div class="dlg-body"><div class="scroll">${sheetHtml(x)}</div><p class="note" style="margin:12px 0 0">Verification: ${x.draft.checker?`checked by ${esc(x.draft.checker)}`:'not checked yet'} · Tally: ${x.draft.tally?'posted':'not posted'}</p></div>
-  <div class="dlg-foot"><button class="ghost" data-cancel>Close</button><button class="ghost" data-rep>Open in Reports</button>${x.draft.tally?'':'<button data-post>Post to Tally</button>'}</div>`;
-  d.main.querySelector('[data-cancel]').onclick=()=>d.close();
-  d.main.querySelector('[data-rep]').onclick=()=>{RP={tab:'sheet',id:x.id};location.hash='reports'};
-  const p=d.main.querySelector('[data-post]');if(p)p.onclick=()=>{x.draft.tally=true;draw();route();toast(`Dispatch ${x.id} posted to Tally (simulated)`)};d.focus()};
- draw();return d}
+/* View dispatch: a full page (not a pop-up) with the summary, the sheet in the client's format, print and Tally. */
+VIEWS['dispatch-view']=id=>{const x=S.dispatches.find(d=>d.id===id);if(!x){location.hash='dispatch';return}
+ const d=x.draft,c=calc(d);
+ setTitle('Dispatch summary');document.getElementById('title').textContent=`Dispatch ${x.id}`;document.getElementById('lead').textContent=`${C(x.party).name} · ${x.truck} · ${dt(x.date)} · read-only`;
+ actions(`<button class="ghost" id="dv-back">${ico('left')}Back to dispatches</button><button class="ghost" id="dv-print">Print / save as PDF</button>${d.tally?'':`<button id="dv-post">Post to Tally</button>`}`);
+ const row=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
+ view.innerHTML=`<div class="card noprint"><h3 class="ih">${ico('dispatch')}Dispatch details</h3><dl class="dl">
+  ${row('Dispatch',`<b>${x.id}</b>`)}${row('Dispatch date',dt(x.date))}${row('Party',esc(C(x.party).name))}${row('Bill to',esc(C(d.billTo).name))}${row('Ship to',d.shipTo==='SAME'?'Same as bill to':esc(C(d.shipTo).name))}${row('Truck',esc(x.truck))}
+  ${row('Sauda',x.sauda||'—')}${row('Schedule',x.sch||'—')}${row('Bags',f0(x.bags))}${row('Weight (qtl)',f2(x.weight))}${row('Freight to pay (₹)',f2(c.toPay))}${row('Grand total (₹)',`<b>${f2(x.grand)}</b>`)}
+  ${row('Verification',d.checker?tag('Checked','o')+` <span class="note">by ${esc(d.checker)}</span>`:tag('Unchecked','a'))}${row('Tally',d.tally?tag('Posted','o'):tag('Not posted','a'))}${row('Made by',esc(d.maker)||'—')}${row('WhatsApp',d.wa?'Sent':'Not sent')}</dl></div>
+ <div class="card"><div class="hd noprint"><div><h3 class="ih" style="margin:0">${ico('reports')}Dispatch summary sheet</h3><span class="note">Same layout as the client's Excel sheet.</span></div></div><div class="scroll">${sheetHtml(x)}</div></div>`;
+ document.getElementById('dv-back').onclick=()=>location.hash='dispatch';
+ document.getElementById('dv-print').onclick=()=>window.print();
+ const p=document.getElementById('dv-post');if(p)p.onclick=()=>{d.tally=true;route();toast(`Dispatch ${x.id} posted to Tally (simulated)`)}};
 const sheetHtml=x=>{const d=x.draft,c=calc(d),p=C(d.party);const k10=p.katte?.['0.1']??V('V2').katte,k5=p.katte?.['0.05']??V('V11').katte;
  return `<div class="sheet"><table><tbody>
  <tr class="h"><td><b>Party name</b></td><td colspan="3">${esc(p.name)}</td><td><b>Truck no.</b></td><td colspan="2">${esc(d.truck)}</td><td><b>Date</b></td><td>${dt(d.date)}</td><td><b>Freight total rate</b></td><td>${f0(d.frRate)}</td><td><b>Weight</b></td><td>${f0(d.weight)}</td></tr>
@@ -1187,8 +1178,8 @@ const sheetHtml=x=>{const d=x.draft,c=calc(d),p=C(d.party);const k10=p.katte?.['
  <tr><td><b>Maker sign</b></td><td>${esc(d.maker)}</td><td><b>Checked by sign</b></td><td colspan="3">${esc(d.checker)}</td></tr></tbody></table></div>`};
 
 /* ---------- boot ---------- */
-function init(){S=seed();LS=null;NEWS=null;sMode={edit:null,hist:null};addV=null;RP={tab:'sheet',id:''};saveDispatch(sample());D=null;closeAll()}
-function route(){const [k,arg]=(location.hash||'#dashboard').slice(1).split('/');const v=VIEWS[k]?k:'dashboard';keep(()=>{nav(v==='sauda-new'?'sauda':v==='schedule-view'?'schedule':v);VIEWS[v](arg)});}
+function init(){S=seed();LS=null;NEWS=null;sMode={edit:null,hist:null};addV=null;saveDispatch(sample());D=null;closeAll()}
+function route(){const [k,arg]=(location.hash||'#dashboard').slice(1).split('/');const v=VIEWS[k]?k:'dashboard';keep(()=>{nav(v==='sauda-new'?'sauda':v==='schedule-view'?'schedule':v==='dispatch-view'?'dispatch':v);VIEWS[v](arg)});}
 window.addEventListener('hashchange',()=>{closeAll();route();scrollTo(0,0)});
 init();route();
 }
