@@ -392,8 +392,8 @@ aside .brand{position:relative}
 
 /* Phones: buttons inside cards (list rows, card headers) show only their icon; the text stays as the button's name for screen readers */
 @media (max-width:640px){
- .stack td button:has(svg),.card>.hd .row button:has(svg){font-size:0;gap:0;width:40px;min-width:40px;height:40px;padding:0;flex:none}
- .stack td button:has(svg) svg,.card>.hd .row button:has(svg) svg{width:18px;height:18px}
+ .stack td button:has(svg):not(.combo-btn),.card>.hd .row button:has(svg){font-size:0;gap:0;width:40px;min-width:40px;height:40px;padding:0;flex:none}
+ .stack td button:has(svg):not(.combo-btn) svg,.card>.hd .row button:has(svg) svg{width:18px;height:18px}
  .stack td .row,.card>.hd .row{gap:8px}
  /* filters fold away behind the Filters button */
  .fbar:not(.fopen)>:not(.fq){display:none}
@@ -405,3 +405,74 @@ aside .brand{position:relative}
 .ftoggle .pill{margin-left:2px}
 .ftoggle.on{border-color:#3b82f6;color:#2563eb}
 .fq>label{display:flex;flex-direction:column;gap:6px}
+
+/* Phones: each table row is its own small card */
+@media (max-width:640px){
+ .stack,.stack tbody{display:block;width:100%}
+ .stack tbody tr{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:10px;background:var(--bg)}
+ .stack tbody tr:last-child{margin-bottom:0;border-bottom:1px solid var(--line)}
+ .stack tbody tr:hover{background:var(--bg)}
+ .stack tbody tr:has(td[colspan]:only-child){border:0;padding:4px 0}
+ .stack td[colspan]:only-child{padding-inline-start:0}
+ .stack td[colspan]:only-child::before{display:none}
+ .stack td:first-child{font-size:15px}
+ .stack td::before{font-size:13px}
+ .stack .bar{margin-top:9px}
+}
+@media (max-width:640px){
+ .stack td{padding-inline-start:116px}
+ .stack td::before{width:108px;margin-inline-start:-116px;padding-right:8px}
+}
+@media (max-width:640px){
+ .fbar{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:640px){
+ /* pickers (type of sauda, registered or not) sit as a bottom sheet sized to their content */
+ .dlg.md:has(.choice),.dlg.sm:has(.choice){height:auto;max-height:94dvh;border-radius:14px 14px 0 0}
+}
+/* card headings with an icon keep the gap between icon and text */
+.card>h3.ih:first-child{display:flex}
+@media (max-width:640px){
+ /* card rows that hold a field: label left, field fills the rest */
+ .stack td:has(.combo,input,select){display:grid;grid-template-columns:108px minmax(0,1fr);column-gap:8px;align-items:center;padding-inline-start:0}
+ .stack td:has(.combo,input,select)::before{float:none;width:auto;margin:0;padding:0}
+ .stack td:has(.combo,input,select) .num{max-width:none;width:100%}
+ .stack td:has(.combo,input,select) .fld{width:100%}
+ .radio label{flex:1 1 auto;justify-content:center}
+}
+@media (max-width:640px){
+ .addrow{flex-wrap:nowrap}
+ .addrow .combo{flex:1 1 auto;max-width:none!important}
+ .addrow>button{flex:none}
+}
+.dsec h3.sub{margin-top:24px}
+@media (max-width:640px){
+ .wide-only{display:none}
+ .stack tr.total{background:var(--soft)}
+ .stack tr.total td:first-child{padding-inline-start:0}
+ .stack tr.total td:first-child::before{display:none}
+}
+@media (max-width:1023px){
+ /* the closed menu is hidden from keyboard and screen readers too */
+ aside{visibility:hidden;transition:transform .2s ease,visibility 0s linear .2s}
+ .menu-open aside{visibility:visible;transition:transform .2s ease}
+}
+@media (max-width:640px){
+ .linkrow>button{flex:1 1 100%}
+ .linkrow>.note{flex:1 1 100%;text-align:center}
+}
+.phone-only{display:none}
+@media (max-width:640px){.card .hd .note.phone-only{display:block}}
+@media (max-width:640px){
+ .stack .tag{white-space:normal;text-align:left}
+}
+@media (max-width:360px){
+ .stack td{padding-inline-start:100px}
+ .stack td::before{width:92px;margin-inline-start:-100px}
+ .stack td:has(.combo,input,select){grid-template-columns:92px minmax(0,1fr);padding-inline-start:0}
+ .addrow{flex-wrap:wrap}
+ .addrow .combo,.addrow>button{flex:1 1 100%}
+}
+@media (max-width:360px){
+ .stack td:has(.combo,input,select){grid-template-columns:minmax(0,1fr);row-gap:4px;padding-block:4px}
+}

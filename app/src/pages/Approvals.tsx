@@ -39,7 +39,7 @@ export default function Approvals() {
         <h3>Approval requests</h3>
         <div className="scroll">
           <table className="stack">
-            <thead><tr><th>Approval</th><th>Type</th><th>Sauda / schedule</th><th>Raised from</th><th>Change</th><th>Raised on</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Approval</th><th>Type</th><th>Sauda / schedule</th><th>Raised from</th><th>Change</th><th>Raised on</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
               {S.approvals.length ? S.approvals.slice().reverse().map((a) => (
                 <tr key={a.id}>

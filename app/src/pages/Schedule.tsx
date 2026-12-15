@@ -186,7 +186,7 @@ function SchedForm({ close }: { close: () => void }) {
                 );
               }) : <tr><td colSpan={5} className="note">No items yet.</td></tr>}
               {L.items.length ? (
-                <tr className="total"><td><b>Total</b></td><td className="n"><b>{f0(bg)}</b>{tn ? <span className="unitnote">+ {f2(tn)} t loose</span> : null}</td><td className="n"><b>{f2(wq)}</b></td><td></td><td></td></tr>
+                <tr className="total"><td data-l=""><b>Total</b></td><td className="n"><b>{f0(bg)}</b>{tn ? <span className="unitnote">+ {f2(tn)} t loose</span> : null}</td><td className="n"><b>{f2(wq)}</b></td><td></td><td></td></tr>
               ) : null}
             </tbody>
           </table>

@@ -177,8 +177,8 @@ function DispForm({ init, close }: { init: DispatchDraft; close: () => void }) {
                     </tr>
                   );
                 })}
-                <tr className="total"><td><b>Total</b></td><td></td><td className="n">{f0(c.lines.reduce((a, l) => a + (+(l.sch ?? 0) || 0), 0))}</td><td className="n"><b>{f0(c.bags)}</b></td>
-                  <td colSpan={6} className="n">Total weight <b>{f2(c.totWt)} qtl</b> ({f2(c.totWt / 10)} t)</td><td className="n"><b>{f2(c.total)}</b></td><td></td></tr>
+                <tr className="total"><td data-l=""><b>Total</b></td><td></td><td className="n">{f0(c.lines.reduce((a, l) => a + (+(l.sch ?? 0) || 0), 0))}</td><td className="n"><b>{f0(c.bags)}</b></td>
+                  <td colSpan={6} className="n" data-l="Total weight"><span className="wide-only">Total weight </span><b>{f2(c.totWt)} qtl</b> ({f2(c.totWt / 10)} t)</td><td className="n"><b>{f2(c.total)}</b></td><td></td></tr>
               </tbody>
             </table>
           </div>
@@ -268,7 +268,7 @@ export function DispatchView({ id }: { id: string }) {
         ]} />
       </div>
       <div className="card">
-        <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch summary sheet</h3><span className="note">Same layout as the client's Excel sheet.</span></div></div>
+        <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch summary sheet</h3><span className="note">Same layout as the client's Excel sheet.</span><span className="note phone-only">Swipe sideways to see the whole sheet.</span></div></div>
         <div className="scroll"><Sheet x={x} /></div>
       </div>
     </>

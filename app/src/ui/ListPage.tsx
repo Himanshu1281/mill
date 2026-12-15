@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Combo } from './Combo';
 import { Icon, toast } from './kit';
 import { nOf, today } from '../lib/format';
@@ -13,6 +13,9 @@ export type Filter =
   | { k: string; label: string; type: 'range' };
 
 const PER = 10;
+/* phones get a short search hint, so it is not cut off */
+const narrowMq = typeof matchMedia === 'function' ? matchMedia('(max-width: 640px)') : null;
+const useNarrow = () => useSyncExternalStore((f) => { narrowMq?.addEventListener('change', f); return () => narrowMq?.removeEventListener('change', f); }, () => !!narrowMq?.matches);
 interface LState { q: string; page: number; f: Record<string, string> }
 const LST: Record<string, LState> = {};
 const lst = (k: string) => LST[k] || (LST[k] = { q: '', page: 1, f: {} });
@@ -28,6 +31,7 @@ export function ListPage(p: {
   const [, force] = useState(0);
   /* on phones the filters stay folded away behind a Filters button */
   const [fOpen, setFOpen] = useState(false);
+  const narrow = useNarrow();
   const set = (fn: (s: LState) => void) => { fn(st); force((n) => n + 1); };
   const filters = p.filters || [];
   const pass = (i: Item) => filters.every((fl) => {
@@ -55,7 +59,7 @@ export function ListPage(p: {
 
   const search = (
     <div className="srch"><Icon n="search" />
-      <input type="search" placeholder={p.ph} aria-label={p.ph} value={st.q} onChange={(e) => set((s) => { s.q = e.target.value; s.page = 1; })} />
+      <input type="search" placeholder={narrow ? 'Search…' : p.ph} aria-label={p.ph} value={st.q} onChange={(e) => set((s) => { s.q = e.target.value; s.page = 1; })} />
     </div>
   );
   return (

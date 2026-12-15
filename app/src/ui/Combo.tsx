@@ -67,13 +67,16 @@ function ComboPop(p: Parameters<typeof Combo>[0] & { anchor: HTMLButtonElement; 
 
   // place it under (or above) the button
   const [pos, setPos] = useState<CSSProperties>({ visibility: 'hidden' });
-  useLayoutEffect(() => {
+  const place = () => {
     const r = p.anchor.getBoundingClientRect();
+    const vh = window.visualViewport?.height ?? innerHeight; // excludes the phone keyboard
     const wid = Math.max(r.width, Math.min(260, innerWidth - 16));
     const left = Math.max(8, Math.min(r.left, innerWidth - wid - 8));
-    const below = innerHeight - r.bottom;
+    const below = vh - r.bottom;
     setPos(below < 330 && r.top > below ? { width: wid, left, bottom: innerHeight - r.top + 4 } : { width: wid, left, top: r.bottom + 4 });
-  }, [p.anchor]);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(place, [p.anchor]);
 
   // close on outside click, resize and page scroll
   useEffect(() => {
@@ -81,8 +84,11 @@ function ComboPop(p: Parameters<typeof Combo>[0] & { anchor: HTMLButtonElement; 
       const t = e.target as Node;
       if (!pop.current?.contains(t) && !p.anchor.contains(t)) p.onClose();
     };
-    const scroll = (e: Event) => { if (!pop.current?.contains(e.target as Node)) p.onClose(); };
-    const resize = () => p.onClose();
+    /* scrolling moves the list with its box; only a width change (turning the phone) closes it.
+       Height changes are the on-screen keyboard opening, which must not close the list. */
+    const w0 = innerWidth;
+    const scroll = (e: Event) => { if (!pop.current?.contains(e.target as Node)) place(); };
+    const resize = () => { if (innerWidth !== w0) p.onClose(); else place(); };
     document.addEventListener('mousedown', down, true);
     document.addEventListener('touchstart', down, true);
     document.addEventListener('scroll', scroll, true);
