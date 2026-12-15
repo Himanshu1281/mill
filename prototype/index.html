@@ -887,17 +887,47 @@ function schedForm(d,redraw){const s=SD(LS.sauda);
  info();rows();}
 const schStatus=l=>tag(l.status,l.status==='Approved'||l.status==='Dispatched'?'o':l.status==='Rejected'?'w':'a');
 const schBags=l=>l.items.reduce((a,i)=>a+(V(i.v).unit==='bag'?i.q:0),0),schWt=l=>l.items.reduce((a,i)=>a+i.q*(V(i.v).unit==='ton'?10:V(i.v).qtl),0);
+/* Same three buttons on every schedule row: View · Dispatch · Delete. A button that can't be used yet is greyed out, with the reason on hover. */
+const schWhyNoDispatch=l=>l.status==='Dispatched'?'Already dispatched':!l.sauda?'Link a sauda first (open View)':l.status!=='Approved'?`Waiting: ${l.status.toLowerCase()}`:'';
+const schActions=l=>{const nd=schWhyNoDispatch(l),ndel=l.status==='Dispatched'?'A dispatched schedule cannot be deleted':'';
+ return `<div class="row"><button class="sm ghost" data-sview="${l.id}">${ico('eye')}View</button><button class="sm" data-go="${l.id}"${nd?` disabled title="${esc(nd)}"`:''}>${ico('dispatch')}Dispatch</button><button class="sm danger" data-del="${l.id}"${ndel?` disabled title="${esc(ndel)}"`:''}>${ico('trash')}Delete</button></div>`};
+const delSched=(id,after)=>confirmDialog({title:'Delete Schedule',text:`Are you sure you want to delete loading schedule ${id}? This action cannot be undone.`,onOk:()=>{S.schedules=S.schedules.filter(x=>x.id!==id);toast(`Schedule ${id} deleted`);after()}});
+const bindSchActions=(box,after=()=>route())=>{
+ box.querySelectorAll('[data-sview]').forEach(b=>b.onclick=()=>location.hash='schedule-view/'+b.dataset.sview);
+ /* Dispatch opens the dispatch dialog for this schedule, right here. */
+ box.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{D=newDraft(b.dataset.go);dispDialog()});
+ box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>delSched(b.dataset.del,after))};
+/* View schedule: a full page with the schedule, its items, the party, and the sauda — link one here if it has none. */
+VIEWS['schedule-view']=id=>{const l=S.schedules.find(x=>x.id===id);if(!l){location.hash='schedule';return}
+ setTitle('Loading schedule');document.getElementById('title').textContent=`Schedule ${l.id}`;document.getElementById('lead').textContent=`${C(l.party).name} · loading on ${dt(l.date)}`;
+ actions(`<button class="ghost" id="sv-back">${ico('left')}Back to schedules</button>`);
+ const s=l.sauda?SD(l.sauda):null,open=S.saudas.filter(x=>x.party===l.party&&x.status==='Open'&&bal(x).u>0);
+ const row=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
+ const saudaCard=s?(()=>{const lf=lifted(s),b=bal(s);return `<div class="card"><div class="hd"><h3 class="ih" style="margin:0">${ico('sauda')}Sauda ${s.id}</h3><button class="sm ghost" id="sv-sauda">${ico('history')}Change history</button></div>
+  <dl class="dl">${row('Status',saudaStatus(s))}${row('Type',TYPE[s.type])}${row('Booked',`${f0(s.qty)} ${unitOf(s)}${s.type==='truck'?` × ${s.truckWt} ${s.truckUnit}`:''}`)}${row('Booked (t)',(s.type==='bags'?'≈ ':'')+f0(toTons(s,s.qty)))}${row('Lifted (t)',f0(lf.t))}${row('Balance (t)',(s.type==='bags'?'≈ ':'')+f0(Math.max(0,b.t)))}${row('Lift-by date',dt(s.loadBy)+(saudaOverdue(s)?' '+tag('Overdue','w'):''))}${row('Freight terms',esc(s.terms))}${row('Broker',esc(B(s.broker).name||'Direct'))}</dl>
+  <h4 style="margin:20px 0 8px;font-size:14px">Sauda rates</h4><div class="scroll"><table class="stack"><thead><tr><th>Item (base product)</th><th class="n">Rate (₹)</th><th>Rate basis</th></tr></thead><tbody>${s.items.map(i=>`<tr><td>${esc(P(i.p).name)}</td><td class="n">${f2(i.rate)}</td><td>${BASIS[i.basis][0]}</td></tr>`).join('')}</tbody></table></div>
+  ${s.remark?`<p class="note" style="margin:12px 0 0">Remark: ${esc(s.remark)}</p>`:''}</div>`})()
+  :`<div class="card"><h3 class="ih">${ico('sauda')}Link a sauda</h3><div class="alert a" style="margin-bottom:16px">This schedule has no sauda yet. Link one of ${esc(C(l.party).name)}'s open saudas to approve it for dispatch.</div>
+  ${open.length?`<div class="row" style="align-items:flex-end"><label style="min-width:280px">Open sauda *<select id="sv-pick">${opt(open,'',x=>`${x.id} · ${TYPE[x.type]} · balance ${x.type==='bags'?'≈':''}${f0(Math.max(0,bal(x).t))} t · lift by ${dt(x.loadBy)}`,'Select sauda')}</select></label><button id="sv-link">${ico('plus')}Link sauda</button></div>`
+  :`<p class="note" style="margin:0">${esc(C(l.party).name)} has no open sauda with balance. Book one first, then link it here.</p>`}</div>`;
+ view.innerHTML=`<div class="card"><h3 class="ih">${ico('schedule')}Schedule details</h3><dl class="dl">${row('Schedule',`<b>${l.id}</b>`)}${row('Status',schStatus(l))}${row('Loading date',dt(l.date))}${row('Party',esc(C(l.party).name))}${row('Sauda',l.sauda||tag('Not linked','a'))}${row('Broker',esc(B(l.broker).name||'Direct'))}${row('Total bags',f0(schBags(l)))}${row('Total weight (qtl)',f2(schWt(l)))}</dl>${l.instr?`<p class="note" style="margin:12px 0 0">Instruction: ${esc(l.instr)}</p>`:''}</div>
+ <div class="card"><h3 class="ih">${ico('products')}Items to load</h3><div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">Quantity</th><th>Unit</th><th class="n">Weight (qtl)</th></tr></thead><tbody>${l.items.map(i=>{const v=V(i.v);return `<tr><td>${esc(v.name)}</td><td class="n">${f0(i.q)}</td><td>${v.unit==='ton'?'t':'bags'}</td><td class="n">${f2(i.q*(v.unit==='ton'?10:v.qtl))}</td></tr>`}).join('')}</tbody></table></div></div>
+ <div class="card">${partyBox(l.party)}</div>
+ ${saudaCard}
+ <div class="pfoot">${schActions(l).replace(/<button class="sm ghost" data-sview="[^"]*">.*?<\/button>/,'')}</div>`;
+ document.getElementById('sv-back').onclick=()=>location.hash='schedule';
+ const lk=document.getElementById('sv-link');if(lk)lk.onclick=()=>{const v=document.getElementById('sv-pick').value;if(!v)return toast('Select a sauda');
+  l.sauda=v;l.broker=SD(v).broker;l.status='Approved';route();toast(`Sauda ${v} linked to schedule ${l.id}`)};
+ const hs=document.getElementById('sv-sauda');if(hs)hs.onclick=()=>histDialog(s);
+ bindSchActions(view,()=>location.hash='schedule')};
 VIEWS.schedule=()=>{setTitle('Loading schedule');actions(ioActions(false)+createBtn('l-new','Create New Schedule'));
  listPage({key:'schedule',ph:'Search schedules by number, party, sauda, item or status…',title:'Loading schedules',what:'schedules',ncol:7,empty:'No loading schedules yet.',
   filters:[{k:'party',label:'Party',all:'All parties',opts:S.parties.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>[c.id,c.name])},{k:'status',label:'Status',all:'All statuses',opts:['Sauda not linked','Waiting for approval','Approved','Rejected','Dispatched'].map(v=>[v,v])},{k:'date',label:'Loading date',type:'range'}],
   cols:'<th>Schedule</th><th>Loading date</th><th>Party</th><th>Sauda</th><th>Items</th><th>Status</th><th class="r">Actions</th>',
   items:()=>S.schedules.slice().reverse().map(l=>({f:{party:l.party,status:l.status,date:l.date},text:[l.id,dt(l.date),C(l.party).name,l.sauda||'not linked',l.status,...l.items.map(i=>V(i.v).name)].join(' '),
    html:`<tr><td><b>${l.id}</b></td><td>${dt(l.date)}</td><td>${esc(C(l.party).name)}</td><td>${l.sauda||tag('Not linked','a')}</td><td>${l.items.map(i=>`${esc(V(i.v).name)}: ${f0(i.q)} ${V(i.v).unit==='ton'?'t':'bags'}`).join('<br>')}</td><td>${schStatus(l)}</td>
-   <td class="r"><div class="row">${!l.sauda?`<select data-link="${l.id}" style="min-width:150px" aria-label="Link a sauda to ${l.id}">${opt(S.saudas.filter(x=>x.party===l.party&&x.status==='Open'),'','id','Link sauda…')}</select>`:l.status==='Approved'?`<button class="sm" data-go="${l.id}">${ico('dispatch')}Dispatch</button>`:''}${l.status!=='Dispatched'?delBtn('data-del',l.id):''}</div></td></tr>`})),
-  bind:box=>{box.querySelectorAll('[data-link]').forEach(sel=>sel.onchange=()=>{const l=S.schedules.find(x=>x.id===sel.dataset.link);l.sauda=sel.value;l.broker=SD(sel.value).broker;l.status='Approved';route();toast(`Sauda ${l.sauda} linked to schedule ${l.id}`)});
-   /* Dispatch opens the dispatch dialog for this schedule, right here. */
-   box.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{D=newDraft(b.dataset.go);dispDialog()});
-   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;confirmDialog({title:'Delete Schedule',text:`Are you sure you want to delete loading schedule ${id}? This action cannot be undone.`,onOk:()=>{S.schedules=S.schedules.filter(x=>x.id!==id);route();toast(`Schedule ${id} deleted`)}})})}});
+   <td class="r">${schActions(l)}</td></tr>`})),
+  bind:box=>bindSchActions(box)});
  document.getElementById('l-new').onclick=()=>{LS=newLS();schedDialog()};
  bindIO({name:'loading_schedules',what:'schedules',head:['Schedule','Loading date','Party','Sauda','Broker','Items','Bags','Weight (qtl)','Status','Instruction'],
   rows:()=>S.schedules.map(l=>[l.id,dt(l.date),C(l.party).name,l.sauda||'Not linked',B(l.broker).name||'Direct',l.items.map(i=>`${V(i.v).name}: ${i.q} ${V(i.v).unit==='ton'?'t':'bags'}`).join('; '),schBags(l),r2(schWt(l)),l.status,l.instr||''])});};
@@ -1062,7 +1092,7 @@ const sheetHtml=x=>{const d=x.draft,c=calc(d),p=C(d.party);const k10=p.katte?.['
 
 /* ---------- boot ---------- */
 function init(){S=seed();LS=null;NEWS=null;sMode={edit:null,hist:null};addV=null;RP={tab:'sheet',id:''};saveDispatch(sample());D=null;closeAll()}
-function route(){const [k,arg]=(location.hash||'#dashboard').slice(1).split('/');const v=VIEWS[k]?k:'dashboard';keep(()=>{nav(v==='sauda-new'?'sauda':v);VIEWS[v](arg)});}
+function route(){const [k,arg]=(location.hash||'#dashboard').slice(1).split('/');const v=VIEWS[k]?k:'dashboard';keep(()=>{nav(v==='sauda-new'?'sauda':v==='schedule-view'?'schedule':v);VIEWS[v](arg)});}
 window.addEventListener('hashchange',()=>{closeAll();route();scrollTo(0,0)});
 init();route();
 }
