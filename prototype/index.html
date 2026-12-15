@@ -268,6 +268,13 @@ tbody tr:hover td:first-child{background:light-dark(#f8fafc,#0f172a)}
 .pbox{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
 .pbox h4,.vsec h4{margin:0 0 12px;font-size:14px;font-weight:600}
 .vsec{margin-top:24px}.vsec:first-child{margin-top:0}
+/* Create Sauda page (reference SO Booking): card titles with icons, type badge, page footer */
+.ih{display:flex;align-items:center;gap:8px;margin:0 0 16px;font-size:18px;font-weight:600}.ih svg{width:20px;height:20px}
+.card .hd .ih{margin-bottom:4px}
+.grid.g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px 24px;align-items:start}
+.pill{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;padding:6px 14px;border-radius:999px;background:rgb(34 197 94 / .12);color:light-dark(#15803d,#4ade80)}
+.pfoot{display:flex;justify-content:flex-end;gap:8px;margin:8px 0 24px}
+.card[data-pbox] h4{display:none}
 /* paging bar */
 .card.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 24px}
 .card.pager .row{gap:8px}
@@ -568,29 +575,44 @@ document.addEventListener('focusin',e=>{const t=e.target;if(t.matches&&t.matches
 const keep=fn=>{const e=window.event;if(e&&(e.type==='change'||e.type==='input'))setTimeout(()=>keepNow(fn),0);else keepNow(fn)};
 
 /* ---------- sauda form (new and edit) ---------- */
-const blankSauda=()=>({type:'ton',party:'C1',broker:'',qty:'',truckWt:17,truckUnit:'ton',terms:'Ex-Mill',items:[{p:'P1',rate:'',basis:'50kg'}],loadBy:addDays(10),remark:''});
-function saudaForm(box,base,ctx){ // ctx:{edit:bool,from,onDone()}
- const F=clone(base);let reason='';
+const blankSauda=()=>({type:'ton',party:'',broker:'',qty:'',truckWt:17,truckUnit:'ton',terms:'Ex-Mill',items:[{p:'P1',rate:'',basis:'50kg'}],loadBy:addDays(10),remark:''});
+function saudaForm(box,base,ctx){ // ctx:{edit:bool,page:bool,from,onDone(),back}
+ const F=ctx.page?base:clone(base);let reason='';const PG=!!ctx.page;
  const basisOpt=b=>Object.entries(BASIS).map(([k,[l]])=>`<option value="${k}"${k===b?' selected':''}>${l}</option>`).join('');
  const est=()=>{const q=+F.qty||0;return F.type==='ton'?'':F.type==='truck'?`≈ ${f0(q*perTruckT(F))} t`:`≈ ${f0(q*BAG_EST)} t (estimate at 50 kg/bag)`};
  const draw=()=>keep(draw0);const draw0=()=>{const uid='f'+Math.random().toString(36).slice(2,7);
-  box.innerHTML=`<div class="dlg-body">${ctx.edit?'<div class="alert a" style="margin-bottom:16px">Saving sends this change for approval. It takes effect only once approved.</div>':''}
-  <span class="note">Sauda type *</span><div class="radio" style="margin:4px 0 16px">${['truck','ton','bags'].map(t=>`<label><input type="radio" name="${uid}" data-f="type" value="${t}"${F.type===t?' checked':''}>${TYPE[t]}</label>`).join('')}</div>
-  <div class="grid"><label>Party *<select data-f="party"${ctx.edit?' disabled':''}>${opt(S.parties,F.party)}</select></label>
-  <label>Broker<select data-f="broker">${opt(S.brokers,F.broker,'name','Direct, no broker')}</select></label>
+  /* the type is chosen before a new sauda opens, so the form asks for it only when editing */
+  const typeH=ctx.edit?`<span class="note">Sauda type *</span><div class="radio" style="margin:4px 0 16px">${['truck','ton','bags'].map(t=>`<label><input type="radio" name="${uid}" data-f="type" value="${t}"${F.type===t?' checked':''}>${TYPE[t]}</label>`).join('')}</div>`:'';
+  const top=`<label>Select party *<select data-f="party"${ctx.edit?' disabled':''}>${opt(S.parties,F.party,'name',F.party?null:'Select party')}</select></label>
+  <label>Location<input data-loc disabled value="${esc(C(F.party).loc||'')}" placeholder="Comes from the party"></label>
+  <label>Lift-by date *<input data-f="loadBy" type="date" value="${esc(F.loadBy)}"><span class="note">Saudas past this date go to the top of the sauda list until lifted or closed.</span></label>`;
+  const deal=`<label>Broker<select data-f="broker">${opt(S.brokers,F.broker,'name','Direct, no broker')}</select></label>
   <label>${F.type==='bags'?'Total bags (all items)':F.type==='ton'?'Quantity (t)':'Number of trucks'} *<input data-f="qty" type="number" value="${esc(F.qty)}"><span class="note" data-est>${est()}</span></label>
-  ${F.type==='truck'?`<label>Approx. weight per truck *<div class="row" style="flex-wrap:nowrap"><input data-f="truckWt" type="number" value="${esc(F.truckWt)}"><select data-f="truckUnit" style="width:120px"><option${F.truckUnit==='ton'?' selected':''}>ton</option><option${F.truckUnit==='quintal'?' selected':''}>quintal</option></select></div></label>`:''}
-  <label>Lift-by date *<input data-f="loadBy" type="date" value="${esc(F.loadBy)}"><span class="note">Saudas past this date go to the top of the list until lifted or closed.</span></label></div>
-  <div class="pbox" data-pbox>${partyBox(F.party)}</div>
-  <span class="note" style="display:block;margin-top:12px">Freight terms *</span><div class="radio" style="margin-top:4px">${[['Ex-Mill','Ex-Mill (till mill gate)'],['FOR','FOR (delivered to party)']].map(([v,l])=>`<label><input type="radio" name="${uid}t" data-f="terms" value="${v}"${F.terms===v?' checked':''}>${l}</label>`).join('')}</div>
-  <h3 class="sub">Item-wise details</h3><p class="note">Base product rates only, entered by hand. Variant rates are worked out at loading and billing.</p>
-  <div class="scroll"><table class="stack"><thead><tr><th>Item (base product)</th><th class="n">Rate (₹)</th><th>Rate basis</th><th></th></tr></thead><tbody>
-  ${F.items.map((it,i)=>`<tr><td><select data-i="${i}" data-k="p">${opt(S.products.filter(p=>p.cat!=='Services'),it.p)}</select></td><td class="n"><input class="num" data-i="${i}" data-k="rate" type="number" value="${esc(it.rate)}" placeholder="0.00"></td><td><select data-i="${i}" data-k="basis">${basisOpt(it.basis)}</select></td><td><button class="sm ghost" data-del="${i}">Remove</button></td></tr>`).join('')||emptyRow(4,'No items yet.')}
-  </tbody></table></div>${(()=>{const free=S.products.filter(p=>p.cat!=='Services'&&!F.items.some(i=>i.p===p.id));return free.length?`<div class="addrow"><select data-addp style="max-width:260px">${opt(free,'')}</select><button class="sm ghost" data-add>Add item</button></div>`:''})()}
-  <label style="margin-top:14px">Remark (other conditions)<textarea data-f="remark">${esc(F.remark)}</textarea></label>
+  ${F.type==='truck'?`<label>Approx. weight per truck *<div class="row" style="flex-wrap:nowrap"><input data-f="truckWt" type="number" value="${esc(F.truckWt)}"><select data-f="truckUnit" style="width:120px"><option${F.truckUnit==='ton'?' selected':''}>ton</option><option${F.truckUnit==='quintal'?' selected':''}>quintal</option></select></div></label>`:''}`;
+  const terms=`<span class="note" style="display:block;margin-top:12px">Freight terms *</span><div class="radio" style="margin-top:4px">${[['Ex-Mill','Ex-Mill (till mill gate)'],['FOR','FOR (delivered to party)']].map(([v,l])=>`<label><input type="radio" name="${uid}t" data-f="terms" value="${v}"${F.terms===v?' checked':''}>${l}</label>`).join('')}</div>`;
+  const free=S.products.filter(p=>p.cat!=='Services'&&!F.items.some(i=>i.p===p.id));
+  const addH=free.length?`<div class="addrow"><select data-addp style="max-width:260px">${opt(free,'')}</select><button class="sm ghost" data-add>${ico('plus')}Add item</button></div>`:'';
+  const table=`<div class="scroll"><table class="stack"><thead><tr><th>Item (base product)</th><th class="n">Rate (₹)</th><th>Rate basis</th><th></th></tr></thead><tbody>
+  ${F.items.map((it,i)=>`<tr><td><select data-i="${i}" data-k="p">${opt(S.products.filter(p=>p.cat!=='Services'),it.p)}</select></td><td class="n"><input class="num" data-i="${i}" data-k="rate" type="number" value="${esc(it.rate)}" placeholder="0.00"></td><td><select data-i="${i}" data-k="basis">${basisOpt(it.basis)}</select></td><td><button class="sm ghost" data-del="${i}">Remove</button></td></tr>`).join('')||emptyRow(4,'No items added yet. Add the first item below.')}
+  </tbody></table></div>`;
+  const remark=`<label${PG?'':' style="margin-top:14px"'}>Remark (other conditions)<textarea data-f="remark" placeholder="Any specific instructions or conditions for this sauda…">${esc(F.remark)}</textarea></label>`;
+  const btns=`${ctx.back?'<button class="plain" data-back>Back</button>':''}<button class="ghost" data-cancel>Cancel</button><button data-save>${ctx.edit?'Send for approval':'Create Sauda'}</button>`;
+  box.innerHTML=PG
+  /* Full page, like the reference's SO Booking: configuration card, party details, items, remark */
+  ?`<div class="card"><h3 class="ih">${ico('sauda')}Sauda configuration</h3><div class="grid g3">${top}</div></div>
+  <div class="card" data-pbox ${F.party?'':'hidden'}>${partyBox(F.party)}</div>
+  <div class="card"><h3 class="ih">${ico('reports')}Deal</h3><div class="grid g3">${deal}</div>${terms}</div>
+  <div class="card"><div class="hd"><div><h3 class="ih">${ico('products')}Items</h3><span class="note">Base product rates only, entered by hand. Variant rates are worked out at loading and billing.</span></div></div>${table}${addH}</div>
+  <div class="card">${remark}</div>
+  <div class="pfoot">${btns}</div>`
+  :`<div class="dlg-body">${ctx.edit?'<div class="alert a" style="margin-bottom:16px">Saving sends this change for approval. It takes effect only once approved.</div>':''}
+  ${typeH}<div class="grid">${top}${deal}</div>
+  <div class="pbox" data-pbox>${partyBox(F.party)}</div>${terms}
+  <h3 class="sub">Item-wise details</h3><p class="note">Base product rates only, entered by hand. Variant rates are worked out at loading and billing.</p>${table}${addH}${remark}
   ${ctx.edit?`<label style="margin-top:12px">Reason for change<input data-reason value="${esc(reason)}" placeholder="e.g. party wants Maida in the same truck"></label>`:''}
-  </div><div class="dlg-foot">${ctx.back?'<button class="plain" data-back>Back</button>':''}<button class="ghost" data-cancel>Cancel</button><button data-save>${ctx.edit?'Send for approval':'Create Sauda'}</button></div>`;
-  box.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{if(el.type==='radio'&&!el.checked)return;F[el.dataset.f]=el.value;if(['type','truckUnit'].includes(el.dataset.f))draw();else{const e=box.querySelector('[data-est]');if(e)e.textContent=est();if(el.dataset.f==='party')box.querySelector('[data-pbox]').innerHTML=partyBox(F.party)}});
+  </div><div class="dlg-foot">${btns}</div>`;
+  box.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{if(el.type==='radio'&&!el.checked)return;F[el.dataset.f]=el.value;if(['type','truckUnit'].includes(el.dataset.f))draw();else{const e=box.querySelector('[data-est]');if(e)e.textContent=est();
+   if(el.dataset.f==='party'){const pb=box.querySelector('[data-pbox]');pb.innerHTML=partyBox(F.party);pb.hidden=!F.party;box.querySelector('[data-loc]').value=C(F.party).loc||''}}});
   const bk=box.querySelector('[data-back]');if(bk)bk.onclick=ctx.back;
   const q=box.querySelector('[data-f=qty]');q.oninput=()=>{F.qty=q.value;box.querySelector('[data-est]').textContent=est()};
   box.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{F.items[+el.dataset.i][el.dataset.k]=el.value;if(el.dataset.k==='p')draw()});
@@ -599,6 +621,7 @@ function saudaForm(box,base,ctx){ // ctx:{edit:bool,from,onDone()}
   const r=box.querySelector('[data-reason]');if(r)r.onchange=()=>reason=r.value;
   box.querySelector('[data-cancel]').onclick=()=>ctx.onDone(null);
   box.querySelector('[data-save]').onclick=()=>{
+   if(!F.party)return toast('Select a party');
    if(!+F.qty)return toast('Enter the quantity');if(F.type==='truck'&&!+F.truckWt)return toast('Enter the approx. weight per truck');
    if(!F.items.length||F.items.some(i=>!+i.rate))return toast('Enter a rate for every product');
    if(new Set(F.items.map(i=>i.p)).size!==F.items.length)return toast('The same product is listed twice');
@@ -613,11 +636,18 @@ function saudaForm(box,base,ctx){ // ctx:{edit:bool,from,onDone()}
 function saudaDialog(s,ctx={}){
  const d=openDialog({title:s?`Edit Sauda ${s.id}`:'Create New Sauda',desc:s?'Update the sauda. Any edit after booking needs approval.':'',size:s?'lg':'md'});
  const done=id=>{d.close();if(id||!ctx.onDone)(ctx.onDone||(()=>route()))(id)};
- const form=type=>{d.size('lg');d.head('Create New Sauda',`${TYPE[type]}: book the deal with base product rates.`);saudaForm(d.main,{...blankSauda(),type},{edit:false,from:ctx.from||'Sauda list',back:pick,onDone:done});d.focus()};
+ /* After the type is chosen, the sauda opens as its own page (not a pop-up), like the reference's SO Booking. */
+ const form=type=>{NEWS={...blankSauda(),type};NEWS_BACK=(location.hash||'#dashboard').slice(1);location.hash='sauda-new/'+type};
  const pick=()=>{d.size('md');d.head('Create New Sauda','Choose the type of sauda you want to book');
   d.main.innerHTML=`<div class="dlg-body"><div class="choice c3">${[['truck','truck','Number of trucks × approx. weight'],['ton','scale','A quantity in tons'],['bags','bag','Total bags across items']].map(([k,i,t])=>`<button class="ghost" data-type="${k}"><span class="ring">${ico(i)}</span><b>${TYPE[k].toUpperCase()}</b><small>${t}</small></button>`).join('')}</div></div><div class="dlg-foot"><button class="ghost" data-cancel>Cancel</button></div>`;
   d.main.querySelector('[data-cancel]').onclick=()=>d.close();d.main.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>form(b.dataset.type));d.focus()};
  if(s){saudaForm(d.main,s,{edit:true,from:ctx.from||'Sauda list',onDone:done});d.focus()}else pick();return d}
+let NEWS=null,NEWS_BACK='sauda';
+VIEWS['sauda-new']=type=>{if(!TYPE[type])type='ton';if(!NEWS||NEWS.type!==type)NEWS={...blankSauda(),type};
+ setTitle('Create Sauda');document.getElementById('lead').textContent=`Create a new sauda ${TYPE[type].toLowerCase()}.`;
+ actions(`<span class="pill">${TYPE[type].toUpperCase()}</span>`);
+ const leave=()=>{NEWS=null;location.hash=NEWS_BACK==='sauda-new'||NEWS_BACK.startsWith('sauda-new/')?'sauda':NEWS_BACK};
+ saudaForm(view,NEWS,{page:true,edit:false,from:'Sauda list',onDone:id=>{if(id){NEWS=null;location.hash='sauda'}else leave()}})};
 /* Read-only party details, as the reference shows them under "Select Party". */
 const partyBox=id=>{const c=C(id);if(!c||!c.name)return '<p class="note" style="margin:0">Choose a party to see its details.</p>';
  return `<h4>Party details</h4><dl class="dl">${[['Party name',c.name],['Address',c.addr],['State',partyState(c)],['Location',c.loc],['Registration type',c.gstin?'Registered':'Unregistered'],['GSTIN',c.gstin],['PAN/IT No',partyPan(c)],['GST on taxable items',c.gst+'%']].map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)||'—'}</dd></div>`).join('')}</dl>`};
@@ -1031,8 +1061,8 @@ const sheetHtml=x=>{const d=x.draft,c=calc(d),p=C(d.party);const k10=p.katte?.['
  <tr><td><b>Maker sign</b></td><td>${esc(d.maker)}</td><td><b>Checked by sign</b></td><td colspan="3">${esc(d.checker)}</td></tr></tbody></table></div>`};
 
 /* ---------- boot ---------- */
-function init(){S=seed();LS=null;sMode={edit:null,hist:null};addV=null;RP={tab:'sheet',id:''};saveDispatch(sample());D=null;closeAll()}
-function route(){const k=(location.hash||'#dashboard').slice(1);const v=VIEWS[k]?k:'dashboard';keep(()=>{nav(v);VIEWS[v]()});}
+function init(){S=seed();LS=null;NEWS=null;sMode={edit:null,hist:null};addV=null;RP={tab:'sheet',id:''};saveDispatch(sample());D=null;closeAll()}
+function route(){const [k,arg]=(location.hash||'#dashboard').slice(1).split('/');const v=VIEWS[k]?k:'dashboard';keep(()=>{nav(v==='sauda-new'?'sauda':v);VIEWS[v](arg)});}
 window.addEventListener('hashchange',()=>{closeAll();route();scrollTo(0,0)});
 init();route();
 }
