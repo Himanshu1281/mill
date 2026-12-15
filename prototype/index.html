@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mill sales prototype</title>
+<meta name="claude:search" content="A clickable front-end prototype of a flour mill sales module with no backend. Users keep product, party and broker masters, book a sauda in trucks, tons or bags, edit it through approvals, make a loading schedule from it, and build a dispatch summary that works out freight, GST and net rates, with reports in a printable sheet format. It looks like a Zryth-branded business web app with a white sidebar of pill links, white cards with navy header bands, forms, tables and an approvals queue. Also called an order booking, dispatch or ERP mock-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#111,#eaeaea);--mut:light-dark(#5b5f5c,#9aa09c);--line:light-dark(#e3e5e4,#262826);--soft:light-dark(#f4f6f5,#151615);--mint:#b8f5d0;--side:light-dark(#b8f5d0,#000);--sideink:light-dark(#0b0b0b,#b8f5d0);--warn:light-dark(#b42318,#ff8a80);--ok:light-dark(#0b6b3a,#7be3a4);--amber:light-dark(#8a5a00,#ffd37a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(26px,3.4vw,36px)}h3{font-size:17px}
+p{margin:6px 0}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100%}
+aside{background:var(--side);color:var(--sideink);padding:22px 14px;position:sticky;top:0;height:100vh;overflow:auto;border-right:1px solid var(--line)}
+aside .brand{font:700 20px "Space Grotesk",sans-serif;padding:0 10px 18px}
+aside .grp{font-size:13px;opacity:.7;padding:14px 10px 4px}
+aside a{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;border-radius:8px;color:inherit;text-decoration:none;font-weight:500;min-height:40px}
+aside a:hover{background:light-dark(#9fe8bd,#111)}
+aside a.on{background:var(--sideink);color:var(--side)}
+.pill{font-size:12px;background:var(--warn);color:#fff;border-radius:99px;padding:1px 8px}
+main{padding:24px clamp(16px,3vw,36px) 60px;max-width:1240px;width:100%}
+.flow{display:flex;margin:16px 0 22px;flex-wrap:wrap}
+.flow a{flex:1 1 140px;text-decoration:none;color:var(--ink);border:2px solid var(--ink);padding:10px 14px;margin-right:-2px;margin-bottom:-2px;background:var(--bg);font-weight:600;display:flex;flex-direction:column}
+.flow a small{font-weight:400;color:var(--mut);font-size:13px}
+.flow a.on{background:var(--mint);color:#0b0b0b}.flow a.on small{color:#2a3a30}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.note{font-size:13px;color:var(--mut)}
+.card{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--bg);margin-bottom:18px}
+.card.mint{background:light-dark(#effcf4,#0f1a14);border-color:light-dark(#9fe8bd,#1f3a2a)}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);font-weight:500}
+input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid light-dark(#c9ccca,#333);border-radius:8px;padding:9px 10px;min-height:42px;width:100%}
+input:disabled,select:disabled{background:var(--soft);color:var(--mut)}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #0b6b3a;outline-offset:2px}
+textarea{min-height:64px}
+.radio{display:flex;gap:8px;flex-wrap:wrap}
+.radio label{flex-direction:row;align-items:center;border:1px solid light-dark(#c9ccca,#333);border-radius:8px;padding:0 12px;min-height:42px;color:var(--ink);cursor:pointer}
+.radio input{width:auto;min-height:0}
+.radio label:has(input:checked){background:var(--mint);color:#0b0b0b;border-color:#0b0b0b}
+button{font:600 15px Inter,sans-serif;border-radius:8px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);padding:9px 16px;min-height:44px;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+button.sm{min-height:36px;padding:4px 10px;font-size:13px}
+button.danger{border-color:var(--warn);color:var(--warn);background:transparent}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-weight:600;text-align:left;color:var(--mut);font-size:13px;border-bottom:2px solid var(--ink);padding:8px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td input,td select{min-height:36px;padding:5px 8px}
+input.num{width:96px;text-align:right}
+.tag{display:inline-block;font-size:12px;border-radius:99px;padding:1px 9px;border:1px solid currentColor;white-space:nowrap}
+.tag.w{color:var(--warn)}.tag.o{color:var(--ok)}.tag.a{color:var(--amber)}.tag.m{color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border:2px solid var(--ink);margin-bottom:22px}
+.kpis div{padding:16px;border-right:2px solid var(--ink)}
+.kpis div:last-child{border-right:0}
+.kpis b{display:block;font:700 34px "Space Grotesk",sans-serif}
+.kpis div.hi{background:var(--mint);color:#0b0b0b}
+.bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;min-width:70px}
+.bar i{display:block;height:100%;background:var(--ink)}
+.alert{border-left:4px solid var(--warn);padding:10px 14px;background:var(--soft);margin-bottom:8px;border-radius:0 8px 8px 0}
+.alert.a{border-color:var(--amber)}.alert.o{border-color:var(--ok)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:10px 0}
+.facts div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.facts b{display:block;font:700 18px "Space Grotesk",sans-serif}
+.sum{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.tot div{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.tot div.big{font:700 20px "Space Grotesk",sans-serif;border-bottom:2px solid var(--ink)}
+.formula{font-size:13px;color:var(--mut)}
+.edited{color:var(--amber);font-size:12px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.sheet{background:#fff;color:#111;border:1px solid #999;padding:14px;font-size:13px;min-width:820px}
+.sheet table{font-size:12.5px}.sheet td,.sheet th{border:1px solid #888;padding:4px 6px;color:#111}
+.sheet th{border-bottom:1px solid #888;background:#eef2ef}
+.sheet .h td{background:#fafafa}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;display:none;max-width:380px;z-index:9}
+.mobnav{display:none}
+@media(max-width:860px){.app{grid-template-columns:1fr}aside{display:none}.mobnav{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;background:var(--side);position:sticky;top:0;z-index:5}.mobnav a{flex:none;color:var(--sideink);text-decoration:none;padding:8px 12px;border-radius:8px;font-weight:500}.mobnav a.on{background:var(--sideink);color:var(--side)}.sum{grid-template-columns:1fr}.kpis div{border-right:0;border-bottom:2px solid var(--ink)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+/* ---- Zryth theme: colours, type and layout style from zryth.com ---- */
+:root{--bg:light-dark(#fff,#0b1020);--ink:light-dark(#0b1020,#e6e9f0);--mut:light-dark(#667085,#98a2b3);--line:light-dark(#e6e9f0,#1e2740);--soft:light-dark(#f7f8fb,#111831);--mint:light-dark(#eef3fc,#16203d);--blue:light-dark(#1b49a4,#7fa6ee);--navy:light-dark(#122f69,#d8e4f8);--edge:light-dark(#d8e4f8,#24345e);--grad:linear-gradient(104deg,#163b84 0,#1b49a4 45%,#215ac8 100%);--band:linear-gradient(104deg,#0f2a5f 0,#163b84 55%,#1b49a4 100%);--ok:light-dark(#1f7a45,#7be3a4);--shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px rgba(16,24,40,.06)}
+body{background:linear-gradient(180deg,light-dark(#eaf0fb,#0f1730) 0,var(--bg) 420px) no-repeat,var(--bg)}
+body,input,select,textarea,button{font-family:"Work Sans",ui-sans-serif,system-ui,sans-serif}
+h1,h2,h3,.kpis b,.tot div.big,.facts b{font-family:"Work Sans",ui-sans-serif,system-ui,sans-serif;font-weight:600;letter-spacing:-.01em}
+h1{font-weight:400;letter-spacing:-.02em;font-size:clamp(28px,3.6vw,40px)}
+/* sidebar in Zryth style */
+aside{background:light-dark(#fff,#0e152b);color:var(--ink);border-right:1px solid var(--line);box-shadow:1px 0 0 var(--line)}
+aside .brand{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:2px 10px 18px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+aside .brand img{height:24px;width:auto;display:block}
+aside .brand span{font-size:14px;font-weight:500;color:var(--mut)}
+aside .grp{color:var(--mut);opacity:1;font-size:12px;font-weight:500}
+aside a{border-radius:999px;padding:8px 14px;font-size:14px;font-weight:500;color:var(--ink)}
+aside a:hover{background:var(--mint)}
+aside a.on{background:var(--grad);color:#fff}
+aside #reset{color:var(--mut)}
+@media(min-width:861px){aside{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+ aside .brand{flex:none}
+ aside .navscroll{flex:1 1 auto;overflow-y:auto;margin:0 -14px;padding:0 14px 22px;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}}
+.mobnav{background:light-dark(#fff,#0e152b);border-bottom:1px solid var(--line)}
+.mobnav a{color:var(--ink);border-radius:999px}
+.mobnav a.on{background:var(--grad);color:#fff}
+.top .note{border:1px solid var(--edge);background:var(--bg);border-radius:999px;padding:4px 12px}
+.flow a{border:1px solid var(--edge);margin-right:-1px;margin-bottom:-1px;color:var(--ink);background:var(--bg)}
+.flow a:first-child{border-radius:14px 0 0 14px}.flow a:last-child{border-radius:0 14px 14px 0}
+.flow a.on{background:var(--band);color:#fff;border-color:transparent;position:relative;z-index:1}.flow a.on small{color:#c9d8f5}
+/* cards with the navy header band */
+.card{border-radius:16px;border-color:var(--line);box-shadow:var(--shadow);overflow:hidden}
+.card>.hd:first-child,.card>h3:first-child{margin:-18px -18px 16px;padding:14px 18px;background:var(--band);color:#fff;background-image:radial-gradient(rgba(255,255,255,.09) 1px,transparent 1px),var(--band);background-size:14px 14px,auto}
+.card>h3:first-child{display:block}
+.card>.hd:first-child h3,.card>.hd:first-child .note{color:#fff}
+.card>.hd:first-child button{background:#fff;color:#122f69;border-color:#fff}
+.card>.hd:first-child button.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
+.card>.hd:first-child .tag{background:rgba(255,255,255,.15);color:#fff;border-color:transparent}
+.card.mint{background:light-dark(#f5f8fe,#111a33);border-color:var(--edge)}
+.card.tot>h3:first-child{margin-bottom:10px}
+/* controls */
+button{background:var(--grad);border:1.5px solid transparent;color:#fff;border-radius:999px;font-weight:500}
+button.ghost{background:var(--bg);color:var(--navy);border-color:var(--edge)}
+button.ghost:hover{background:var(--mint)}
+button.danger{background:transparent;color:var(--warn);border-color:currentColor}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{border-color:light-dark(#d0d5dd,#2a3555);border-radius:10px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline-color:#215ac8}
+.radio label{border-color:light-dark(#d0d5dd,#2a3555);border-radius:999px;padding:0 16px}
+.radio label:has(input:checked){background:var(--mint);color:var(--navy);border-color:var(--blue)}
+th{border-bottom:1px solid light-dark(#c9d1e0,#2a3555)}
+.tag{border-radius:999px;font-weight:500;padding:2px 10px}
+.tag.o{background:light-dark(#1f7a45,#1f7a45);color:#fff;border-color:transparent}
+.tag.a{background:light-dark(#fdf3dc,#2a2110);border-color:transparent}
+.tag.w{background:light-dark(#fde7e5,#2e1412);border-color:transparent}
+.tag.m{background:var(--soft);border-color:transparent}
+.kpis{border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);background:var(--bg)}
+.kpis div{border-right:1px solid var(--line)}
+.kpis div.hi{background:var(--band);color:#fff}
+.kpis b{font-weight:500}
+.bar i,:root[data-theme=dark] .bar i{background:var(--grad)}
+.alert{border-radius:0 10px 10px 0}
+.tot div.big{border-bottom-color:var(--blue)}
+.sheet th{background:#eef3fc}
+.pill{background:#fff;color:#122f69}
+aside a:not(.on) .pill{background:#b42318;color:#fff}
+.byline{text-align:center;color:var(--mut);font-size:13px;padding:8px 0 0}
+.byline img{height:14px;vertical-align:-2px;margin-left:4px}
+@media(max-width:860px){.kpis div{border-right:0;border-bottom:1px solid var(--line)}}
+.themebtn{display:inline-flex;align-items:center;gap:6px}
+.lead{margin:6px 0 0;max-width:80ch}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.addrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.card>.note:last-child,.card>.scroll+.note{margin-top:10px}
+.themebtn .i-sun{display:none}
+.isdark .themebtn .i-sun{display:inline}.isdark .themebtn .i-moon{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) :is(aside .brand img,.byline img){filter:brightness(0) invert(1)}}
+:root[data-theme=dark] :is(aside .brand img,.byline img){filter:brightness(0) invert(1)}
+@media print{aside,.mobnav,.top,#lead,.tabs,#rep>.row,.byline,#toast,.toast{display:none!important}main{padding:0!important;margin:0!important}body{background:#fff!important}.scroll{overflow:visible!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="mobnav" id="mobnav"></nav>
+<div class="app">
+<aside id="side"></aside>
+<main>
+<div class="top"><h1 id="title">Mill sales</h1><div class="row"><span class="note">Prototype · sample data · resets on refresh</span><button class="ghost sm themebtn" id="themebtn" type="button" aria-pressed="false"><svg class="i-moon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="i-sun" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg><span id="themelab">Dark mode</span></button></div></div>
+<p class="note lead" id="lead"></p>
+<div class="flow" id="flow"></div>
+<div id="view"></div>
+<p class="byline">Mill sales prototype · built by <img id="bylogo" alt="Zryth"></p>
+</main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const LOGO='data:image/webp;base64,UklGRo4IAABXRUJQVlA4WAoAAAAYAAAA/wAAQgAAQUxQSCMGAAABoIVt2xlJ+hpj27ZdNWs7vbZt27Zt27Ztjm27e6z3OUgq+ZNUVV/XHkXEBGwzkbRP3tGK+wlIqZIYXbu4QyLdYmG7Yo/Uzy/28uD//xZU88T8ltU6wTNWnZP4uXGxp1RJzOxuRZ9SxertrNifRULlRnCsFf0HLJA2xw/IheAGc90ym3GfbRlQNjCbCT+ke7NwJYOymUwmk+3nouvIjH9ELbPuIzNxZhv4ag7JZDKZbO9oJQOymUwmM8zabbHFyPi3vGMTiiZ41ZyfRpxnBjSaRNRV07+8YkAIu4fAVcOiNZ9C4GflZm8R7/a+zkvwf1UaqdZ4/GssqU8SXeKnhnnFv/aVvrlazQzgnWjXE7g+Y2ZvxrRdwOKALx2MC1idmGNcMKObuT81CRMdSLDs6Bx2CgjBblG6L0VIPGRJ6eRubMCq9IhV21oaBGe5AwlOz1HjRwTix/IITyAQc9sXmmMjCY6xOM90IgUs6R9K4SQkNu4aZDttRgiOCZdZjxCcbf73wwlQuB3zmeB6i3XETddHvvJFAMEpFoqFt153vf/u92aCBOLfekH2IgIxvlGo9xGIP2oHHHLz9TmveWQj/lFXX5/7ps55TPCiJf5dQOINizCq3HI2OX4OEoJjc/RchhBcGsYDIdjTondfF/CcRc5PEj81SNwlIMTMDlFG189l1nsaAvF5DrsahFjQIVfNXxESb5jDfkEvFgSJ6V0t6dnVCMFBFocdRODi9jkajUMg7s11Ij4q+xc6qra2pNf7HUniUYun3lgEsE0OOxSEWD0wqMlkhOAmK2yCIy3xd+BjdJOY7FUCD8tV8ikC8VrQlQBicrMC0bDckeA6S/zumxFiw44W1wNBJ+ey7HqE2LyTr/MihOAYKwilt8/4Ywcnghcs8S0nIQQ3WmyPBh0fwh5CIL4tNbOHkO/b0sJwCzC5kQOJ7+sn71kkiR9rx/dp0D5h2s9FCA43G7oGITZsawXhRBCr+0eTmNbJEn8ECFE5xGLrtAQBmwaFsXNAiDH17G2ExJOWjs8s+ph4dl6DYNVAB1RubYnvOh8hOMfiexhATGoYqs6fCODM7fGxqEtKRh9+yKHhDzlqTiw95yDBygGRBIdb4ks+QL4PStyMqhWi/u0g3yMW3gMh5k9GCC62dAiXiqHJ70i4EFxlyT8XhJjf1dxMHt67j3/w7jeMB4FYNyyCveETyDeqXiEoexMJF4LnLflDqhCCI83RpqrKqqqqqsq1AALB/Ra1fyUiUHCApSRGN7eDcCHxXf3k1f4JIfGMORIhBSD4oWEkuxnkk3jf0iIncnYSiGjHgJjS0ZJ/Ez4mtXAVVYKvW1v0ZlNzsHpoIdhlDcLBgCqoHGnJ32kDQmzaw1wphHwsv6GOuTweFHC3pYZxJx53fPjjTpmLoz5zkBPzvvxsR0t+07EIwR2WEKb0NrdlXwcwvVWKPrPoYxw1+QsJJyl9DEni93ruWPLIfffff/+9L2xCwLptHNmRBN5sKfqyNFKtsW7K3kQifxwEQqzOWgyjyizwI5/4utTRgUGXF4A7QeSPTrMRgkssjtH1g7baiBAc7OigoCvz36kg8sjbyPd5WSLsRQTinzoFbde1KJ+cBkIs7m3JGLAKITijkPWdhwifsgHLEYLjLSH2IAgxvXnhav43yic1v0UgXrHEdF2MAK4vWGXvIpFHrgEhJjRNjt3gE4u7Fqq7QOSRbdYhgDePP/20qGdnnbWchUA8XKBOB5FHmvyHAITLW53ZeSDEmqEFaY91KK9UECA3N7prMA6BeKMQ9V2AcLi6f3r2Ic4Y7DgQQjsXnhb/ICeck569U1LzVwTi27JCU/4eEg7Fyuv33jf+fm72i+W2oJkBk8PZvgQfG+nQoGtjGUDg69G6rAz4IVrtqQGbffeBcCoSuf4MJ60qPPf79Aoo36HC87yK7crCle1U4Xmet8+wSG0qPM/z9ukRS4M9Pc/z9h4Src6uFZ7n7T3SIpduV+F5nreHmZ0BwpESwYxGLorrPdchUiwWtCvyBi5EqYL5RV7LUUhU515Dolq3EVG9Q1T38uD/vlTtQykTC4u8P0n/HzWKu8HfzZ6V7tk/jLDiHgBWUDggggEAAJANAJ0BKgABQwA+kUihSqWko6GnPjhgsBIJY27dXyaW35XUnu2cUl1GQw8QHqA2wHmA/WbJNvQA6WwBpU+y4eFlVLGpLD2pC2YLL6aZTVLKj6r+BEiasPVn4ESi9CTkAG/qbo7R38xCkBv7IANyicLKqWVFQAD+7U7/5Z/lFvKOztp0wQRsFg837+zZ//xAr8Sb54fAMAbXaCiW+dqlTV8KiJA2dE4B4+3Ko99/hcaKRDd/s02913hQMXQDzE0r4+VAn4+Dn2sLGXx/ySEGrpqhkTRPTRwUpg79bUPi7vyaD0kDB2K7IOrCl+H3//xsWuHJdAvzudIXAQ31LFbEjJ8BRO+w+CfPdXf/BjI6oirzfIajPKVKu1b/+p/n8kk9ar/MG52fHYTdbARiqmzJWNdksz7+dmKrN9/U1o1odtzQAyv6AJKPSRp60FMTCLJHbFgXpTo7zdyRuTkytB38nJlEWVxYT2Wkfx//iBXVB+J75qyKlr0nc71f88oAAAAAAAAARVhJRroAAABFeGlmAABJSSoACAAAAAYAEgEDAAEAAAABAAAAGgEFAAEAAABWAAAAGwEFAAEAAABeAAAAKAEDAAEAAAACAAAAEwIDAAEAAAABAAAAaYcEAAEAAABmAAAAAAAAAN+TBADoAwAA35MEAOgDAAAGAACQBwAEAAAAMDIxMAGRBwAEAAAAAQIDAACgBwAEAAAAMDEwMAGgAwABAAAA//8AAAKgBAABAAAAAAEAAAOgBAABAAAAQwAAAAAAAAA=';
+document.getElementById('bylogo').src=LOGO;
+/* light / dark toggle: remembered in this browser only */
+{const root=document.documentElement,btn=document.getElementById('themebtn'),mq=matchMedia('(prefers-color-scheme: dark)');
+ let saved=null;try{saved=localStorage.getItem('mill-theme')}catch(e){}
+ if(saved==='dark'||saved==='light')root.dataset.theme=saved;
+ const isDark=()=>root.dataset.theme?root.dataset.theme==='dark':mq.matches;
+ const sync=()=>{const d=isDark();root.classList.toggle('isdark',d);btn.setAttribute('aria-pressed',String(d));document.getElementById('themelab').textContent=d?'Light mode':'Dark mode';btn.title=d?'Switch to light theme':'Switch to dark theme'};
+ btn.onclick=()=>{const next=isDark()?'light':'dark';root.dataset.theme=next;try{localStorage.setItem('mill-theme',next)}catch(e){}sync()};
+ mq.addEventListener?.('change',sync);new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['data-theme']});sync();}
+const r2=x=>Math.round(+(x*100).toFixed(6))/100;
+const f2=x=>(+x||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const f0=x=>(+x||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const BASIS={qtl:['per quintal',100],'50kg':['per 50 kg',50],'88kg':['per 88 kg',88],'89kg':['per 89 kg',89],qtl1:['per qtl + 1 kg',101],qtl2:['per qtl + 2 kg',102],bag:['per bag',0]};
+const TYPE={truck:'By truck',ton:'By ton',bags:'By bags'};
+const BAG_EST=0.05; // tons per bag, estimate until loaded
+
+let S;
+const seed=()=>({
+ cats:['Atta','Maida','Suji / Rawa','Dalia','Chokar','Services'],
+ products:[
+  {id:'P1',name:'Chakki Atta',hsn:'1101',cat:'Atta'},{id:'P2',name:'Mill Atta',hsn:'1101',cat:'Atta'},{id:'P3',name:'Tandoori Atta',hsn:'1101',cat:'Atta'},
+  {id:'P4',name:'Maida',hsn:'1101',cat:'Maida'},{id:'P5',name:'Rawa',hsn:'1103',cat:'Suji / Rawa'},{id:'P6',name:'Suji',hsn:'1103',cat:'Suji / Rawa'},
+  {id:'P7',name:'Dalia',hsn:'1104',cat:'Dalia'},{id:'P8',name:'Chokar',hsn:'2302',cat:'Chokar'},{id:'P9',name:'Grinding',hsn:'9988',cat:'Services'}],
+ variants:[
+  {id:'V1',p:'P1',name:'Chakki Atta 49 kg',qtl:0.49,colour:'Orange',bardana:0.15,tax:false,katte:0,unit:'bag'},
+  {id:'V2',p:'P1',name:'Chakki Atta 10 kg',qtl:0.10,colour:'Orange',bardana:0.05,tax:true,katte:9,unit:'bag'},
+  {id:'V3',p:'P1',name:'Chakki Atta AF 49 kg',qtl:0.49,colour:'Green',bardana:0.15,tax:false,katte:0,unit:'bag'},
+  {id:'V4',p:'P2',name:'Mill Atta 49 kg',qtl:0.49,colour:'Blue',bardana:0.15,tax:false,katte:0,unit:'bag'},
+  {id:'V5',p:'P3',name:'Tandoori Atta 49 kg',qtl:0.49,colour:'Red',bardana:0.15,tax:false,katte:0,unit:'bag'},
+  {id:'V6',p:'P4',name:'Maida Ist 49 kg',qtl:0.49,colour:'White',bardana:0.15,tax:false,katte:0,unit:'bag'},
+  {id:'V7',p:'P4',name:'MPM 49 kg',qtl:0.49,colour:'Yellow',bardana:0.15,tax:false,katte:0,unit:'bag'},
+  {id:'V8',p:'P4',name:'Maida Loose',qtl:10,colour:'—',bardana:0,tax:false,katte:0,unit:'ton'},
+  {id:'V9',p:'P5',name:'Rawa 49 kg',qtl:0.49,colour:'Brown',bardana:0.15,tax:false,katte:0,unit:'bag'},
+  {id:'V10',p:'P6',name:'Suji 49 kg',qtl:0.49,colour:'Brown',bardana:0.15,tax:false,katte:0,unit:'bag'},
+  {id:'V11',p:'P7',name:'Dalia 5 kg',qtl:0.05,colour:'Pink',bardana:0.03,tax:true,katte:7,unit:'bag'},
+  {id:'V12',p:'P8',name:'Chokar 49 kg',qtl:0.49,colour:'Jute',bardana:0.15,tax:false,katte:0,unit:'bag'}],
+ parties:[
+  {id:'C1',name:'Goyal Store Loni',addr:'Loni, Ghaziabad',gstin:'09ABCDE1234F1Z5',loc:'Delhi NCR',gst:2.5,katte:{'0.1':10,'0.05':8}},
+  {id:'C2',name:'Sharma Foods',addr:'Rajpur Road, Dehradun',gstin:'05FGHIJ5678K1Z2',loc:'Dehradun',gst:2.5,katte:{}},
+  {id:'C3',name:'Bansal Traders',addr:'Kichha Road, Rudrapur',gstin:'05KLMNO9012P1Z8',loc:'Rudrapur',gst:2.5,katte:{'0.1':7}}],
+ brokers:[{id:'B1',name:'R.K. Brokers',phone:'98xxxxxx10',comm:'₹2 / bag'},{id:'B2',name:'Mehta & Sons',phone:'98xxxxxx22',comm:'₹1.5 / qtl'}],
+ saudas:[
+  {id:'S-1043',date:addDays(-12),party:'C1',broker:'B1',type:'bags',qty:1000,truckWt:'',truckUnit:'ton',terms:'FOR',status:'Open',
+   items:[{p:'P5',rate:1691,basis:'50kg'},{p:'P6',rate:1691,basis:'50kg'},{p:'P1',rate:1571,basis:'50kg'},{p:'P2',rate:1611,basis:'50kg'},{p:'P3',rate:1651,basis:'50kg'},{p:'P7',rate:1643,basis:'50kg'}],
+   loadBy:addDays(5),remark:'Rates fixed till loading date.',history:[]},
+  {id:'S-1044',date:addDays(-20),party:'C2',broker:'B2',type:'truck',qty:5,truckWt:17,truckUnit:'ton',terms:'Ex-Mill',status:'Open',
+   items:[{p:'P1',rate:2980,basis:'88kg'},{p:'P4',rate:3150,basis:'qtl'}],loadBy:addDays(-2),remark:'',history:[]},
+  {id:'S-1045',date:addDays(-3),party:'C3',broker:'',type:'ton',qty:25,truckWt:'',truckUnit:'ton',terms:'FOR',status:'Open',
+   items:[{p:'P4',rate:3120,basis:'qtl'},{p:'P8',rate:2150,basis:'qtl1'}],loadBy:addDays(10),remark:'Direct party sauda, no broker.',history:[]}],
+ schedules:[
+  {id:'L-0412',party:'C1',sauda:'S-1043',broker:'B1',date:addDays(-1),instr:'Load Chakki Atta first, then Suji and Rawa. Dalia packs on top.',status:'Approved',approvals:[],
+   items:[{v:'V9',q:20},{v:'V10',q:5},{v:'V1',q:170},{v:'V2',q:400},{v:'V11',q:200},{v:'V4',q:30},{v:'V5',q:20}]},
+  {id:'L-0413',party:'C3',sauda:'',broker:'',date:addDays(1),instr:'Phone order this morning; sauda to be linked.',status:'Sauda not linked',approvals:[],items:[{v:'V8',q:12}]},
+  {id:'L-0414',party:'C1',sauda:'S-1043',broker:'B1',date:today(),instr:'',status:'Approved',approvals:[],items:[{v:'V1',q:100},{v:'V4',q:50}]}],
+ dispatches:[],
+ approvals:[{id:'A-07',kind:'Sauda edit',sauda:'S-1044',from:'Sauda list',at:addDays(-1),status:'Pending',changes:null,lines:['Rate: Chakki Atta ₹2,980 → ₹2,950 per 88 kg']}],
+ seq:{s:1046,l:415,d:101,a:8}
+});
+const P=id=>S.products.find(x=>x.id===id)||{};
+const V=id=>S.variants.find(x=>x.id===id)||{};
+const C=id=>S.parties.find(x=>x.id===id)||{};
+const B=id=>S.brokers.find(x=>x.id===id)||{};
+const SD=id=>S.saudas.find(x=>x.id===id);
+const opt=(arr,sel,lab='name',blank)=>(blank!=null?`<option value="">${esc(blank)}</option>`:'')+arr.map(o=>`<option value="${esc(o.id)}"${o.id===sel?' selected':''}>${esc(typeof lab==='function'?lab(o):o[lab])}</option>`).join('');
+const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3500)};
+const unitOf=s=>s.type==='bags'?'bags':s.type==='ton'?'t':'trucks';
+const tag=(t,c)=>`<span class="tag ${c}">${esc(t)}</span>`;
+
+/* ---------- quantities, always also in tons ---------- */
+const perTruckT=s=>s.truckUnit==='quintal'?(+s.truckWt||0)/10:(+s.truckWt||0);
+const toTons=(s,q)=>s.type==='ton'?+q:s.type==='truck'?q*perTruckT(s):q*BAG_EST;
+const dispOf=s=>S.dispatches.filter(d=>d.sauda===s.id);
+const lifted=s=>{const ds=dispOf(s);const t=ds.reduce((a,d)=>a+d.weight/10,0);
+ const u=s.type==='truck'?ds.length:s.type==='ton'?t:ds.reduce((a,d)=>a+d.bags,0);return {u,t}};
+const bal=s=>{const l=lifted(s);return {u:s.qty-l.u,t:toTons(s,s.qty)-l.t}};
+const pendSched=s=>S.schedules.filter(l=>l.sauda===s.id&&l.status!=='Dispatched');
+const schQty=(s,items)=>items.reduce((a,it)=>{const v=V(it.v),q=+it.q||0;return a+(s.type==='bags'?(v.unit==='bag'?q:0):s.type==='ton'?(v.unit==='ton'?q:q*v.qtl/10):0)},0);
+const pendingEdit=sid=>S.approvals.find(a=>a.kind==='Sauda edit'&&a.sauda===sid&&a.status==='Pending');
+const pend=()=>S.approvals.filter(a=>a.status==='Pending').length;
+
+const alerts=()=>{const a=[];for(const s of S.saudas.filter(x=>x.status==='Open')){const b=bal(s);if(b.u<=0)continue;const d=Math.round((new Date(s.loadBy)-new Date(today()))/864e5);
+ if(d<0)a.push(['w',`Sauda ${s.id} · ${C(s.party).name}: lift-by date passed ${-d} day(s) ago; ${f0(b.u)} ${unitOf(s)} (≈${f0(b.t)} t) not lifted. Ask the party to lift, or cancel the sauda.`]);
+ else if(d<=5)a.push(['a',`Sauda ${s.id} · ${C(s.party).name}: ${d} day(s) left to lift ${f0(b.u)} ${unitOf(s)} (≈${f0(b.t)} t).`]);}
+ for(const l of S.schedules)if(!l.sauda)a.push(['a',`Schedule ${l.id} · ${C(l.party).name}: no sauda linked. Link one before dispatch.`]);
+ for(const p of S.approvals.filter(x=>x.status==='Pending'))a.push(['w',`Approval ${p.id} · ${p.kind}, ${p.sauda||p.ref}: ${p.lines.join('; ')}`]);return a};
+
+/* ---------- navigation ---------- */
+const NAV=[['Overview',[['dashboard','Booking dashboard']]],['Masters',[['products','Products & variants'],['parties','Parties'],['brokers','Brokers']]],['Sales',[['sauda','Sauda booking'],['schedule','Loading schedule'],['dispatch','Dispatch summary']]],['Control',[['approvals','Approvals'],['reports','Reports']]]];
+const FLOW=[['sauda','1  Sauda booking','Party, quantity, base rates'],['schedule','2  Loading schedule','Items in bags, loading date'],['dispatch','3  Dispatch summary','Truck, freight, bill'],['reports','4  Reports','Sheet, registers, Tally']];
+function nav(cur){const pc=pend();
+ document.getElementById('side').innerHTML=`<div class="brand"><img src="${LOGO}" alt="Zryth"><span>Mill sales</span></div><div class="navscroll">`+NAV.map(([g,ls])=>`<div class="grp">${g}</div>`+ls.map(([k,l])=>`<a href="#${k}" class="${k===cur?'on':''}">${l}${k==='approvals'&&pc?`<span class="pill">${pc}</span>`:''}</a>`).join('')).join('')+'<div class="grp">Prototype</div><a href="#" id="reset">Reset sample data</a></div>';
+ document.getElementById('mobnav').innerHTML=NAV.flatMap(x=>x[1]).map(([k,l])=>`<a href="#${k}" class="${k===cur?'on':''}">${l}${k==='approvals'&&pc?' ('+pc+')':''}</a>`).join('');
+ document.getElementById('flow').innerHTML=FLOW.map(([k,l,s])=>`<a href="#${k}" class="${k===cur?'on':''}">${l}<small>${s}</small></a>`).join('');
+ document.getElementById('reset').onclick=e=>{e.preventDefault();init();route();toast('Sample data restored')};}
+const VIEWS={};const view=document.getElementById('view');
+const LEAD={'Booking dashboard':'What is left to lift, what is loading today and what needs approval.',
+ 'Products & variants':'Base product (primary) → variants (the packing). Bag weight, GST and katte rate flow into dispatch automatically.',
+ 'Parties':'Customers, their GST rate and any katte rate override.',
+ 'Brokers':'Brokers who book saudas, and their commission.',
+ 'Sauda booking':'Book a deal by truck, ton or bags with base product rates. Any edit after booking needs approval.',
+ 'Loading schedule':'Plan a truck against a sauda: items in bags, loading date and instructions.',
+ 'Dispatch summary':'Actual loading, freight and bill for one truck. This is the last step before Tally.',
+ 'Approvals':'Sauda edits and loadings more than 5% over the sauda wait here. A change takes effect only once approved; in the live system the approver also gets a WhatsApp alert.',
+ 'Reports':'Dispatch sheet in the client\'s format, registers, change log and Tally status.'};
+const setTitle=t=>{document.getElementById('title').textContent=t;document.getElementById('lead').textContent=LEAD[t]||''};
+const dt=s=>s?String(s).split('-').reverse().join('-'):'';
+const emptyRow=(n,t)=>`<tr><td colspan="${n}" class="note">${t}</td></tr>`;
+
+/* ---------- sauda form (new and edit) ---------- */
+const blankSauda=()=>({type:'ton',party:'C1',broker:'',qty:'',truckWt:17,truckUnit:'ton',terms:'Ex-Mill',items:[{p:'P1',rate:'',basis:'50kg'}],loadBy:addDays(10),remark:''});
+function saudaForm(box,base,ctx){ // ctx:{edit:bool,from,onDone()}
+ const F=clone(base);let reason='';
+ const basisOpt=b=>Object.entries(BASIS).map(([k,[l]])=>`<option value="${k}"${k===b?' selected':''}>${l}</option>`).join('');
+ const est=()=>{const q=+F.qty||0;return F.type==='ton'?'':F.type==='truck'?`≈ ${f0(q*perTruckT(F))} t`:`≈ ${f0(q*BAG_EST)} t (estimate at 50 kg/bag)`};
+ const draw=()=>{const uid='f'+Math.random().toString(36).slice(2,7);
+  box.innerHTML=`<div class="card ${ctx.edit?'mint':''}"><div class="hd"><h3>${ctx.edit?'Edit sauda '+esc(base.id):'New sauda'}</h3>${ctx.edit?tag('Saving sends this for approval','a'):''}</div>
+  <span class="note">Sauda type</span><div class="radio" style="margin:4px 0 12px">${['truck','ton','bags'].map(t=>`<label><input type="radio" name="${uid}" data-f="type" value="${t}"${F.type===t?' checked':''}>${TYPE[t]}</label>`).join('')}</div>
+  <div class="grid"><label>Party<select data-f="party"${ctx.edit?' disabled':''}>${opt(S.parties,F.party)}</select></label>
+  <label>Broker<select data-f="broker">${opt(S.brokers,F.broker,'name','Direct, no broker')}</select></label>
+  <label>${F.type==='bags'?'Total bags (all items)':F.type==='ton'?'Quantity (t)':'Number of trucks'}<input data-f="qty" type="number" value="${esc(F.qty)}"><span class="note" data-est>${est()}</span></label>
+  ${F.type==='truck'?`<label>Approx. weight per truck<div class="row" style="flex-wrap:nowrap"><input data-f="truckWt" type="number" value="${esc(F.truckWt)}"><select data-f="truckUnit" style="width:120px"><option${F.truckUnit==='ton'?' selected':''}>ton</option><option${F.truckUnit==='quintal'?' selected':''}>quintal</option></select></div></label>`:''}
+  <label>Lift-by date<input data-f="loadBy" type="date" value="${esc(F.loadBy)}"></label></div>
+  <span class="note" style="display:block;margin-top:12px">Freight terms</span><div class="radio" style="margin-top:4px">${[['Ex-Mill','Ex-Mill (till mill gate)'],['FOR','FOR (delivered to party)']].map(([v,l])=>`<label><input type="radio" name="${uid}t" data-f="terms" value="${v}"${F.terms===v?' checked':''}>${l}</label>`).join('')}</div>
+  <h3 style="margin-top:18px">Base product rates</h3><p class="note">Entered by hand, base product only. Variant rates are worked out at loading and billing.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Base product</th><th>Rate (₹)</th><th>Rate basis</th><th></th></tr></thead><tbody>
+  ${F.items.map((it,i)=>`<tr><td><select data-i="${i}" data-k="p">${opt(S.products.filter(p=>p.cat!=='Services'),it.p)}</select></td><td><input data-i="${i}" data-k="rate" type="number" value="${esc(it.rate)}" placeholder="0.00"></td><td><select data-i="${i}" data-k="basis">${basisOpt(it.basis)}</select></td><td><button class="sm ghost" data-del="${i}">Remove</button></td></tr>`).join('')}
+  </tbody></table></div><div class="addrow"><button class="sm ghost" data-add>Add product</button></div>
+  <label style="margin-top:14px">Remark (other conditions)<textarea data-f="remark">${esc(F.remark)}</textarea></label>
+  ${ctx.edit?`<label style="margin-top:12px">Reason for change<input data-reason value="${esc(reason)}" placeholder="e.g. party wants Maida in the same truck"></label>`:''}
+  <div class="actions"><button data-save>${ctx.edit?'Send for approval':'Save sauda'}</button><button class="ghost" data-cancel>${ctx.edit?'Cancel':'Clear'}</button></div></div>`;
+  box.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{if(el.type==='radio'&&!el.checked)return;F[el.dataset.f]=el.value;if(['type','truckUnit'].includes(el.dataset.f))draw();else{const e=box.querySelector('[data-est]');if(e)e.textContent=est()}});
+  const q=box.querySelector('[data-f=qty]');q.oninput=()=>{F.qty=q.value;box.querySelector('[data-est]').textContent=est()};
+  box.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{F.items[+el.dataset.i][el.dataset.k]=el.value});
+  box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{F.items.splice(+b.dataset.del,1);draw()});
+  box.querySelector('[data-add]').onclick=()=>{const used=new Set(F.items.map(i=>i.p));const nx=S.products.find(p=>p.cat!=='Services'&&!used.has(p.id));F.items.push({p:nx?nx.id:'P1',rate:'',basis:F.items[0]?.basis||'50kg'});draw()};
+  const r=box.querySelector('[data-reason]');if(r)r.onchange=()=>reason=r.value;
+  box.querySelector('[data-cancel]').onclick=()=>ctx.onDone(null);
+  box.querySelector('[data-save]').onclick=()=>{
+   if(!+F.qty)return toast('Enter the quantity');if(F.type==='truck'&&!+F.truckWt)return toast('Enter the approx. weight per truck');
+   if(!F.items.length||F.items.some(i=>!+i.rate))return toast('Enter a rate for every product');
+   if(new Set(F.items.map(i=>i.p)).size!==F.items.length)return toast('The same product is listed twice');
+   F.qty=+F.qty;F.truckWt=F.type==='truck'?+F.truckWt:'';F.items=F.items.map(i=>({...i,rate:+i.rate}));
+   if(!ctx.edit){const id='S-'+S.seq.s++;S.saudas.push({...F,id,date:today(),status:'Open',history:[{at:today(),by:'Booked',lines:['Sauda booked']}]});ctx.onDone(id);toast('Sauda '+id+' saved');return}
+   const lines=diffSauda(base,F);if(!lines.length)return toast('Nothing changed');
+   if(pendingEdit(base.id))return toast(`An edit of ${base.id} is already waiting for approval`);
+   const id='A-'+String(S.seq.a++).padStart(2,'0');S.approvals.push({id,kind:'Sauda edit',sauda:base.id,from:ctx.from,reason:r?r.value:'',at:today(),status:'Pending',changes:clone(F),lines});
+   ctx.onDone(id);toast(`Edit of ${base.id} sent for approval (${id})`)};};
+ draw();}
+const diffSauda=(a,b)=>{const L=[],uu=s=>unitOf(s);
+ if(a.type!==b.type)L.push(`Type: ${TYPE[a.type]} → ${TYPE[b.type]}`);
+ if(+a.qty!==+b.qty)L.push(`Quantity: ${f0(a.qty)} ${uu(a)} → ${f0(b.qty)} ${uu(b)}`);
+ if(b.type==='truck'&&(+a.truckWt!==+b.truckWt||a.truckUnit!==b.truckUnit))L.push(`Weight per truck: ${a.truckWt||'—'} ${a.truckUnit} → ${b.truckWt} ${b.truckUnit}`);
+ if(a.broker!==b.broker)L.push(`Broker: ${B(a.broker).name||'Direct'} → ${B(b.broker).name||'Direct'}`);
+ if(a.terms!==b.terms)L.push(`Terms: ${a.terms} → ${b.terms}`);
+ if(a.loadBy!==b.loadBy)L.push(`Lift-by date: ${dt(a.loadBy)} → ${dt(b.loadBy)}`);
+ for(const it of b.items){const o=a.items.find(x=>x.p===it.p);if(!o)L.push(`Added ${P(it.p).name} at ₹${f0(it.rate)} ${BASIS[it.basis][0]}`);else if(+o.rate!==+it.rate||o.basis!==it.basis)L.push(`Rate: ${P(it.p).name} ₹${f0(o.rate)} ${BASIS[o.basis][0]} → ₹${f0(it.rate)} ${BASIS[it.basis][0]}`)}
+ for(const o of a.items)if(!b.items.find(x=>x.p===o.p))L.push(`Removed ${P(o.p).name}`);
+ if((a.remark||'')!==(b.remark||''))L.push(`Remark changed`);return L};
+
+/* ---------- Dashboard ---------- */
+VIEWS.dashboard=()=>{setTitle('Booking dashboard');
+ const open=S.saudas.filter(s=>s.status==='Open'&&bal(s).u>0);const balT=open.reduce((a,s)=>a+Math.max(0,bal(s).t),0);
+ view.innerHTML=`<div class="kpis"><div class="hi"><b>${f0(balT)} t</b>Balance to lift on ${open.length} open saudas</div><div><b>${S.schedules.filter(l=>l.date===today()&&l.status!=='Dispatched').length}</b>Loadings today</div><div><b>${S.dispatches.length}</b>Dispatches</div><div><b>${pend()}</b>Pending approvals</div></div>
+ <div class="card"><h3>Alerts</h3><div style="margin-top:10px">${alerts().map(([c,t])=>`<div class="alert ${c}">${esc(t)}</div>`).join('')||'<p class="note">No alerts right now.</p>'}</div></div>
+ <div class="card"><div class="hd"><h3>Saudas (in tons)</h3><a href="#sauda"><button class="sm">New sauda</button></a></div>${saudaTable(true)}</div>`;};
+const saudaTable=(short)=>`<div class="scroll"><table class="stack"><thead><tr><th>Sauda</th><th>Party</th><th>Type</th><th>Booked</th><th class="n">Booked (t)</th><th class="n">Lifted (t)</th><th class="n">Balance (t)</th><th>Progress</th><th>Lift-by date</th><th>Status</th>${short?'':'<th></th>'}</tr></thead><tbody>
+ ${S.saudas.map(s=>{const l=lifted(s),b=bal(s),bt=toTons(s,s.qty),pc=Math.min(100,l.t/bt*100||0),pe=pendingEdit(s.id);
+  return `<tr><td><b>${s.id}</b></td><td>${esc(C(s.party).name)}</td><td>${TYPE[s.type]}</td><td>${f0(s.qty)} ${unitOf(s)}${s.type==='truck'?` × ${s.truckWt} ${s.truckUnit}`:''}</td><td class="n">${s.type==='bags'?'≈':''}${f0(bt)}</td><td class="n">${f0(l.t)}</td><td class="n"><b>${s.type==='bags'?'≈':''}${f0(Math.max(0,b.t))}</b></td><td><div class="bar"><i style="width:${pc}%"></i></div></td><td>${dt(s.loadBy)}</td><td>${s.status!=='Open'?tag(s.status,'m'):b.u<=0?tag('Completed','o'):pe?tag('Edit waiting for approval','a'):tag('Open','o')}</td>
+  ${short?'':`<td><div class="row" style="flex-wrap:nowrap">${s.status==='Open'?`<button class="sm ghost" data-edit="${s.id}">Edit</button>`:''}<button class="sm ghost" data-hist="${s.id}">History</button>${s.status==='Open'&&lifted(s).u===0&&!pendSched(s).length?`<button class="sm danger" data-cancel="${s.id}">Cancel sauda</button>`:''}</div></td>`}</tr>`}).join('')||emptyRow(short?10:11,'No saudas yet.')}
+ </tbody></table></div><p class="note">Bag saudas are estimated in tons at 50 kg a bag until loaded; lifted tons come from the actual loaded weight.</p>`;
+
+/* ---------- Products ---------- */
+let addV=null;
+VIEWS.products=()=>{setTitle('Products & variants');
+ const usedV=id=>S.schedules.some(l=>l.items.some(i=>i.v===id))||S.dispatches.some(d=>d.draft.lines.some(i=>i.v===id));
+ view.innerHTML=`<div class="card"><h3>New base product</h3><div class="grid"><label>Name<input id="np-name"></label><label>HSN<input id="np-hsn"></label><label>Category<select id="np-cat">${S.cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label><label>Or new category<input id="np-newcat" placeholder="Optional"></label></div><div class="actions"><button id="np-save">Save product</button><button class="ghost" id="np-x">Clear</button></div></div>
+ ${S.products.map(p=>{const vs=S.variants.filter(v=>v.p===p.id);return `<div class="card"><div class="hd"><div><h3>${esc(p.name)}</h3><span class="note">HSN ${esc(p.hsn)} · ${esc(p.cat)}</span></div>${p.cat!=='Services'?`<button class="sm ghost" data-addv="${p.id}">New variant</button>`:''}</div>
+ ${vs.length?`<div class="scroll"><table class="stack"><thead><tr><th>Variant</th><th>Sold as</th><th class="n">Bag weight (qtl)</th><th>Bag colour</th><th class="n">Bardana (kg)</th><th>Tax</th><th class="n">Katte rate (₹)</th><th></th></tr></thead><tbody>
+ ${vs.map(v=>`<tr><td>${esc(v.name)}</td><td>${v.unit==='ton'?'Loose, by ton':'Bag'}</td><td class="n">${v.qtl}</td><td>${esc(v.colour)}</td><td class="n">${f0(v.bardana*100)}</td><td>${v.tax?tag('Taxable','a'):tag('Exempt','o')}</td><td class="n">${v.katte||'—'}</td><td>${usedV(v.id)?'<span class="note">In use</span>':`<button class="sm danger" data-delv="${v.id}">Delete</button>`}</td></tr>`).join('')}</tbody></table></div>`:`<p class="note">${p.cat==='Services'?'Service item, added at billing.':'No variants yet.'}</p>`}
+ ${addV===p.id?`<h3 style="margin-top:16px">New variant</h3><div class="grid" style="margin-top:10px" id="vf"><label>Variant name<input id="vn"></label><label>Bag weight (qtl)<input id="vq" type="number" step="0.01" value="0.49"></label><label>Bag colour<input id="vc"></label><label>Bardana (kg)<input id="vb" type="number" value="0.15"></label><label>Tax<select id="vt"><option value="0">Exempt</option><option value="1">Taxable</option></select></label><label>Katte rate (₹)<input id="vk" type="number" value="0"></label></div><div class="actions"><button id="vs">Save variant</button><button class="ghost" id="vx">Cancel</button></div>`:''}</div>`}).join('')}<p class="note">Waiting on the client: variant price formula (offset, multiplier, divisor) and location-wise prices.</p>`;
+ const $=i=>document.getElementById(i);
+ $('np-save').onclick=()=>{const n=$('np-name').value.trim();if(!n)return toast('Enter a product name');const c=$('np-newcat').value.trim();if(c&&!S.cats.includes(c))S.cats.push(c);S.products.push({id:'P'+Date.now(),name:n,hsn:$('np-hsn').value,cat:c||$('np-cat').value});route();toast(`Product ${n} saved`)};
+ $('np-x').onclick=()=>route();
+ view.querySelectorAll('[data-addv]').forEach(b=>b.onclick=()=>{addV=b.dataset.addv;route();$('vn').focus()});
+ if($('vx'))$('vx').onclick=()=>{addV=null;route()};
+ if($('vs'))$('vs').onclick=()=>{if(!$('vn').value.trim())return toast('Enter a variant name');S.variants.push({id:'V'+Date.now(),p:addV,name:$('vn').value.trim(),qtl:+$('vq').value,colour:$('vc').value,bardana:+$('vb').value/100,tax:$('vt').value==='1',katte:+$('vk').value,unit:'bag'});const vname=$('vn').value.trim();addV=null;route();toast(`Variant ${vname} saved`)};
+ view.querySelectorAll('[data-delv]').forEach(b=>b.onclick=()=>{const n=V(b.dataset.delv).name;S.variants=S.variants.filter(v=>v.id!==b.dataset.delv);route();toast(`Variant ${n} deleted`)});};
+
+/* ---------- Parties ---------- */
+VIEWS.parties=()=>{setTitle('Parties');
+ const used=id=>S.saudas.some(s=>s.party===id)||S.schedules.some(s=>s.party===id);
+ view.innerHTML=`<div class="card"><h3>New party</h3><div class="grid"><label>Name<input id="pa-n"></label><label>Address<input id="pa-a"></label><label>GSTIN<input id="pa-gi" maxlength="15" placeholder="15 characters"></label><label>Location<input id="pa-l"></label><label>GST on taxable items (%)<input id="pa-g" type="number" step="0.5" value="2.5"></label><label>Katte rate, 10 kg (₹)<input id="pa-k10" type="number" placeholder="Product default"></label><label>Katte rate, 5 kg (₹)<input id="pa-k5" type="number" placeholder="Product default"></label></div><div class="actions"><button id="pa-s">Save party</button><button class="ghost" id="pa-x">Clear</button></div></div>
+ <div class="card"><h3>Parties</h3><div class="scroll"><table class="stack"><thead><tr><th>Party</th><th>Address</th><th>GSTIN</th><th>Location</th><th class="n">GST (%)</th><th>Katte rate override</th><th></th></tr></thead><tbody>
+ ${S.parties.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.addr)}</td><td>${esc(c.gstin||'—')}</td><td>${esc(c.loc)}</td><td class="n">${c.gst}</td><td>${Object.keys(c.katte).length?Object.entries(c.katte).map(([w,r])=>`${f0(w*100)} kg: ₹${r}`).join(', '):'<span class="note">Product default</span>'}</td><td>${used(c.id)?'<span class="note">In use</span>':`<button class="sm danger" data-del="${c.id}">Delete</button>`}</td></tr>`).join('')||emptyRow(7,'No parties yet.')}</tbody></table></div>
+ <p class="note">GST % is applied only to taxable items. Party katte rate wins over the product default; not kept at broker level.</p></div>`;
+ const g=i=>document.getElementById(i).value;
+ document.getElementById('pa-s').onclick=()=>{if(!g('pa-n').trim())return toast('Enter a party name');const k={};if(g('pa-k10'))k['0.1']=+g('pa-k10');if(g('pa-k5'))k['0.05']=+g('pa-k5');S.parties.push({id:'C'+Date.now(),name:g('pa-n').trim(),addr:g('pa-a'),gstin:g('pa-gi').trim().toUpperCase(),loc:g('pa-l'),gst:+g('pa-g'),katte:k});const n=g('pa-n').trim();route();toast(`Party ${n} saved`)};
+ document.getElementById('pa-x').onclick=()=>route();
+ view.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const n=C(b.dataset.del).name;S.parties=S.parties.filter(c=>c.id!==b.dataset.del);route();toast(`Party ${n} deleted`)});};
+
+/* ---------- Brokers ---------- */
+VIEWS.brokers=()=>{setTitle('Brokers');
+ view.innerHTML=`<div class="card"><h3>New broker</h3><div class="grid"><label>Name<input id="br-n"></label><label>Phone<input id="br-p"></label><label>Commission<input id="br-c" placeholder="e.g. ₹2 / bag"></label></div><div class="actions"><button id="br-s">Save broker</button><button class="ghost" id="br-x">Clear</button></div></div>
+ <div class="card"><h3>Brokers</h3><div class="scroll"><table class="stack"><thead><tr><th>Broker</th><th>Phone</th><th>Commission</th><th class="n">Saudas</th><th></th></tr></thead><tbody>
+ ${S.brokers.map(b=>{const n=S.saudas.filter(s=>s.broker===b.id).length;return `<tr><td><b>${esc(b.name)}</b></td><td>${esc(b.phone)}</td><td>${esc(b.comm)}</td><td class="n">${n}</td><td>${n?'<span class="note">In use</span>':`<button class="sm danger" data-del="${b.id}">Delete</button>`}</td></tr>`}).join('')||emptyRow(5,'No brokers yet.')}</tbody></table></div><p class="note">More broker fields will come from the client's sheet.</p></div>`;
+ const g=i=>document.getElementById(i).value;
+ document.getElementById('br-s').onclick=()=>{if(!g('br-n').trim())return toast('Enter a broker name');const n=g('br-n').trim();S.brokers.push({id:'B'+Date.now(),name:n,phone:g('br-p'),comm:g('br-c')});route();toast(`Broker ${n} saved`)};
+ document.getElementById('br-x').onclick=()=>route();
+ view.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const n=B(b.dataset.del).name;S.brokers=S.brokers.filter(x=>x.id!==b.dataset.del);route();toast(`Broker ${n} deleted`)});};
+
+/* ---------- Sauda ---------- */
+let sMode={edit:null,hist:null};
+VIEWS.sauda=()=>{setTitle('Sauda booking');
+ view.innerHTML=`<div id="sf"></div><div class="card"><div class="hd"><h3>Saudas (in tons)</h3>${sMode.edit?`<button class="sm" id="newS">New sauda</button>`:''}</div>${saudaTable(false)}<div id="hist"></div></div>`;
+ const s=sMode.edit&&SD(sMode.edit);
+ saudaForm(document.getElementById('sf'),s?s:blankSauda(),{edit:!!s,from:'Sauda list',onDone:()=>{sMode.edit=null;route()}});
+ if(document.getElementById('newS'))document.getElementById('newS').onclick=()=>{sMode.edit=null;route()};
+ view.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{if(pendingEdit(b.dataset.edit))return toast(`An edit of ${b.dataset.edit} is already waiting for approval`);sMode.edit=b.dataset.edit;route();scrollTo(0,0)});
+ view.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{const x=SD(b.dataset.cancel);x.status='Cancelled';x.history.push({at:today(),by:'User',lines:['Sauda cancelled (nothing lifted)']});route();toast(`Sauda ${x.id} cancelled`)});
+ view.querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>{const x=SD(b.dataset.hist);document.getElementById('hist').innerHTML=`<div class="card mint" style="margin-top:14px"><div class="hd"><h3>Change history · ${x.id}</h3><button class="sm ghost" id="hx">Close</button></div>${histHtml(x)}</div>`;document.getElementById('hx').onclick=()=>document.getElementById('hist').innerHTML=''});};
+const histHtml=x=>{const pe=pendingEdit(x.id);return (x.history.length?x.history.map(h=>`<div class="alert o"><b>${dt(h.at)}</b> · ${esc(h.by)}<br>${h.lines.map(esc).join('<br>')}</div>`).join(''):'<p class="note">No changes since booking.</p>')+(pe?`<div class="alert a"><b>Edit waiting for approval (${pe.id})</b><br>${pe.lines.map(esc).join('<br>')}</div>`:'')};
+
+/* ---------- Loading schedule ---------- */
+let LS=null;
+const newLS=()=>({party:'C1',sauda:'',broker:'',date:addDays(1),instr:'',items:[{v:'V1',q:'',rate:''}],editOpen:false});
+const firstVar=p=>S.variants.find(v=>v.p===p)?.id;
+const saudaProducts=s=>{const pe=pendingEdit(s.id);const cur=s.items.map(i=>i.p);const pen=pe&&pe.changes?pe.changes.items.map(i=>i.p).filter(p=>!cur.includes(p)):[];return {cur,pen}};
+VIEWS.schedule=()=>{setTitle('Loading schedule');if(!LS)LS=newLS();
+ const s=SD(LS.sauda);
+ view.innerHTML=`<div class="card"><h3>New loading schedule</h3>
+ <div class="grid" style="margin-top:12px"><label>Party<select id="l-party">${opt(S.parties,LS.party)}</select></label>
+ <label>Sauda (optional)<select id="l-sauda"><option value="">No sauda yet, link later</option>${S.saudas.filter(x=>x.party===LS.party&&x.status==='Open'&&bal(x).u>0).map(x=>`<option value="${x.id}"${x.id===LS.sauda?' selected':''}>${x.id} · ${TYPE[x.type]} · ${f0(bal(x).u)} ${unitOf(x)} left</option>`).join('')}</select></label>
+ <label>Broker<select id="l-broker"${s?' disabled':''}>${opt(S.brokers,s?s.broker:LS.broker,'name','Direct, no broker')}</select></label>
+ <label>Loading date<input id="l-date" type="date" value="${esc(LS.date)}"></label></div>
+ <div id="l-sinfo" style="margin-top:12px"></div>
+ <div id="l-edit"></div>
+ <h3 style="margin-top:18px">Item-wise details</h3><p class="note">Always bag-wise; Maida Loose in tons. ${s?'Items come from the sauda; for any other item, edit the sauda first (needs approval).':'No sauda: any item can be added.'} Rate is optional.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Variant</th><th>Quantity</th><th class="n">Weight (qtl)</th><th>Rate (₹, optional)</th><th></th></tr></thead><tbody id="l-rows"></tbody></table></div>
+ <div class="addrow"><button class="sm ghost" id="l-add">Add item</button></div>
+ <label style="margin-top:14px">Loading instruction<textarea id="l-instr" placeholder="e.g. load Atta first, then Suji">${esc(LS.instr)}</textarea></label>
+ <div id="l-check" style="margin-top:12px"></div>
+ <div class="actions"><button id="l-save">Save schedule</button><button class="ghost" id="l-x">Clear</button></div></div>
+ <div class="card"><h3>Loading schedules</h3><div class="scroll"><table class="stack"><thead><tr><th>Schedule</th><th>Loading date</th><th>Party</th><th>Sauda</th><th>Items</th><th>Status</th><th></th></tr></thead><tbody>
+ ${S.schedules.slice().reverse().map(l=>`<tr><td><b>${l.id}</b></td><td>${dt(l.date)}</td><td>${esc(C(l.party).name)}</td><td>${l.sauda||tag('Not linked','a')}</td><td>${l.items.map(i=>`${esc(V(i.v).name)}: ${f0(i.q)} ${V(i.v).unit==='ton'?'t':'bags'}`).join('<br>')}</td><td>${tag(l.status,l.status==='Approved'||l.status==='Dispatched'?'o':l.status==='Rejected'?'w':'a')}</td>
+ <td><div class="row" style="flex-wrap:nowrap">${!l.sauda?`<select data-link="${l.id}" style="min-width:150px">${opt(S.saudas.filter(x=>x.party===l.party&&x.status==='Open'),'','id','Link sauda…')}</select>`:l.status==='Approved'?`<a href="#dispatch" data-go="${l.id}"><button class="sm">Dispatch</button></a>`:''}${l.status!=='Dispatched'?`<button class="sm danger" data-del="${l.id}">Delete</button>`:''}</div></td></tr>`).join('')}</tbody></table></div></div>`;
+ const $=i=>document.getElementById(i);
+ const allowed=()=>{if(!s)return S.variants;const {cur,pen}=saudaProducts(s);return S.variants.filter(v=>cur.includes(v.p)||pen.includes(v.p))};
+ const info=()=>{if(!s){$('l-sinfo').innerHTML='<div class="alert a">No sauda: the broker can be entered here. This schedule cannot be dispatched until a sauda is linked.</div>';return}
+  const l=lifted(s),b=bal(s),pe=pendingEdit(s.id),ps=pendSched(s);
+  $('l-sinfo').innerHTML=`<div class="card mint" style="margin:0"><div class="hd"><h3>Sauda ${s.id} · ${TYPE[s.type]} · ${s.terms}</h3><div class="row">${pe?tag('Edit waiting for approval','a'):''}<button class="sm" id="l-editbtn"${pe?' disabled':''}>Edit sauda</button></div></div>
+  <div class="facts"><div><span class="note">Booked</span><b>${f0(s.qty)} ${unitOf(s)}</b><span class="note">${s.type==='bags'?'≈':''}${f0(toTons(s,s.qty))} t</span></div><div><span class="note">Lifted</span><b>${f0(l.u)} ${unitOf(s)}</b><span class="note">${f0(l.t)} t</span></div><div><span class="note">Balance</span><b>${f0(b.u)} ${unitOf(s)}</b><span class="note">${s.type==='bags'?'≈':''}${f0(Math.max(0,b.t))} t</span></div><div><span class="note">Other open schedules</span><b>${ps.length}</b><span class="note">${ps.map(x=>x.id).join(', ')||'none'}</span></div><div><span class="note">Lift-by date</span><b>${dt(s.loadBy)}</b><span class="note">${esc(B(s.broker).name||'Direct')}, locked</span></div></div>
+  <div class="note">Rates: ${s.items.map(i=>`${esc(P(i.p).name)} ₹${f0(i.rate)} ${BASIS[i.basis][0]}`).join(' · ')}</div></div>`;
+  $('l-editbtn').onclick=()=>{LS.editOpen=true;edit()}};
+ const edit=()=>{if(!LS.editOpen||!s){$('l-edit').innerHTML='';return}
+  saudaForm($('l-edit'),s,{edit:true,from:'Loading schedule',onDone:id=>{LS.editOpen=false;if(id)LS.waitEdit=id;route()}});$('l-edit').scrollIntoView({block:'start'})};
+ const rows=()=>{const al=allowed();const {pen}=s?saudaProducts(s):{pen:[]};
+  $('l-rows').innerHTML=LS.items.map((it,i)=>{const v=V(it.v);return `<tr><td><select data-i="${i}" data-k="v">${opt(al,it.v,o=>o.name+(pen.includes(o.p)?' (sauda edit waiting for approval)':''))}</select></td><td><div class="row" style="flex-wrap:nowrap"><input class="num" data-i="${i}" data-k="q" type="number" value="${esc(it.q)}"><span class="note">${v.unit==='ton'?'t':'bags'}</span></div></td><td class="n">${f2((+it.q||0)*(v.unit==='ton'?10:v.qtl))}</td><td><input class="num" data-i="${i}" data-k="rate" type="number" value="${esc(it.rate)}"></td><td><button class="sm ghost" data-rm="${i}">Remove</button></td></tr>`}).join('')||emptyRow(5,'No items yet.');
+  $('l-rows').querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{LS.items[+el.dataset.i][el.dataset.k]=el.value;rows()});
+  $('l-rows').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{LS.items.splice(+b.dataset.rm,1);rows()});check()};
+ const issues=()=>{if(!s)return[];const out=[];const {cur,pen}=saudaProducts(s);const pe=pendingEdit(s.id);
+  const usesPen=LS.items.some(it=>pen.includes(V(it.v).p));if(usesPen)out.push({k:'pen',t:`Uses item(s) from the sauda edit waiting for approval (${pe.id}). The schedule will be waiting for approval.`});
+  if(s.type!=='truck'){const effQty=pe&&pe.changes?pe.changes.qty:s.qty;const reserved=pendSched(s).reduce((a,l)=>a+schQty(s,l.items),0);const left=Math.max(0,effQty-lifted(s).u-reserved);const q=schQty(s,LS.items);
+   const why=reserved?` (balance after ${f0(reserved)} ${unitOf(s)} already scheduled)`:'';
+   if(q>left*1.05)out.push({k:'var',t:`Total ${f0(q)} ${unitOf(s)} is over the ${f0(left)} ${unitOf(s)} left on the sauda${why} by more than 5%. Needs approval, or edit the sauda quantity.`});
+   else if(q>left)out.push({k:'ok',t:`${f0((q/left-1)*100)}% over the sauda balance${why}, within the 5% allowance.`});}
+  return out};
+ const check=()=>{$('l-check').innerHTML=issues().map(x=>`<div class="alert ${x.k==='ok'?'o':x.k==='pen'?'a':''}">${esc(x.t)}</div>`).join('')};
+ $('l-party').onchange=e=>{LS.party=e.target.value;LS.sauda='';LS.broker='';LS.items=[{v:'V1',q:'',rate:''}];route()};
+ $('l-sauda').onchange=e=>{LS.sauda=e.target.value;const x=SD(LS.sauda);LS.editOpen=false;if(x){LS.broker=x.broker;LS.items=x.items.map(i=>({v:firstVar(i.p),q:'',rate:''})).filter(i=>i.v)}route()};
+ $('l-broker').onchange=e=>LS.broker=e.target.value;$('l-date').onchange=e=>LS.date=e.target.value;$('l-instr').onchange=e=>LS.instr=e.target.value;
+ $('l-add').onclick=()=>{const al=allowed();const inRows=new Set(LS.items.map(i=>V(i.v).p));const nx=al.find(v=>!inRows.has(v.p))||al.find(v=>!LS.items.some(i=>i.v===v.id))||al[0];LS.items.push({v:nx.id,q:'',rate:''});rows()};
+ $('l-x').onclick=()=>{LS=newLS();route()};
+ $('l-save').onclick=()=>{if(!LS.items.length||LS.items.some(i=>!+i.q))return toast('Enter a quantity for every item');
+  const iss=issues();const id='L-0'+S.seq.l++;const aps=[];
+  for(const x of iss.filter(x=>x.k==='var')){const aid='A-'+String(S.seq.a++).padStart(2,'0');S.approvals.push({id:aid,kind:'Quantity variance',ref:id,sauda:LS.sauda,from:'Loading schedule',at:today(),status:'Pending',lines:[x.t]});aps.push(aid)}
+  if(s&&pendingEdit(s.id)&&iss.some(x=>x.k==='pen'))aps.push(pendingEdit(s.id).id);
+  S.schedules.push({id,party:LS.party,sauda:LS.sauda,broker:s?s.broker:LS.broker,date:LS.date,instr:LS.instr,status:!LS.sauda?'Sauda not linked':aps.length?'Waiting for approval':'Approved',approvals:aps,items:LS.items.map(i=>({v:i.v,q:+i.q,rate:i.rate===''?'':+i.rate}))});
+  LS=newLS();route();toast(aps.length?`Schedule ${id} saved, waiting for approval`:`Schedule ${id} saved`)};
+ view.querySelectorAll('[data-link]').forEach(sel=>sel.onchange=()=>{const l=S.schedules.find(x=>x.id===sel.dataset.link);l.sauda=sel.value;l.broker=SD(sel.value).broker;l.status='Approved';route();toast(`Sauda ${l.sauda} linked to schedule ${l.id}`)});
+ view.querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>{D=newDraft(a.dataset.go)});
+ view.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{S.schedules=S.schedules.filter(x=>x.id!==b.dataset.del);route();toast(`Schedule ${b.dataset.del} deleted`)});
+ info();edit();rows();};
+
+/* ---------- Dispatch ---------- */
+let D=null;
+const newDraft=schId=>{const l=S.schedules.find(x=>x.id===schId);const p=l?l.party:'C1';
+ return {party:p,sch:l?l.id:'',sauda:l?l.sauda:'',billTo:p,shipTo:'SAME',truck:'',date:today(),weight:'',frRate:'',adv:0,bal:0,gst:C(p).gst,tcs:0,other:0,wa:false,tally:false,maker:'',checker:'',own:!!l&&l.items.some(i=>V(i.v).unit==='ton'),svc:[],
+  lines:l?l.items.map(i=>({v:i.v,sch:i.q,act:i.q,ov:i.rate===''||i.rate==null?'':i.rate})):[]}};
+const sample=()=>{const d=newDraft('L-0412');Object.assign(d,{truck:'UP14 CT 2206',weight:170,frRate:95,adv:0,bal:1500,maker:'Dispatch desk',checker:'Accounts',wa:true,tally:true});d.date=addDays(-1);d.lines.find(x=>x.v==='V1').act=172;d.lines.find(x=>x.v==='V2').ov=1611;return d};
+const calc=d=>{const s=SD(d.sauda),party=C(d.party),exmill=!!s&&s.terms==='Ex-Mill';
+ const lines=d.lines.map(l=>{const v=V(l.v);const si=s&&s.items.find(i=>i.p===v.p);const base=l.ov!==''?+l.ov:si?si.rate:0;const basis=si?si.basis:'50kg';
+  const katte=v.unit==='bag'?(party.katte?.[String(v.qtl)]??v.katte??0):0;const kg=v.qtl*100;const bk=BASIS[basis][1]||kg;
+  const rpu=r2((base+katte)/bk*kg);const g=v.tax?+d.gst:0;const rg=rpu*(1+g/100);
+  return {...l,v,si,base,basis,katte,rpu,rg:v.tax?r2(rg):null,rgRaw:v.tax?rg:rpu,wt:(+l.act||0)*v.qtl}});
+ const totWt=lines.reduce((a,l)=>a+l.wt,0);
+ const frTotal=exmill?0:(+d.weight||0)*(+d.frRate||0);const toPay=exmill||d.own?0:Math.max(0,frTotal-(+d.adv||0)-(+d.bal||0));const perQ=totWt?toPay/totWt:0;
+ for(const l of lines){l.fpb=r2(perQ*l.v.qtl);const nr=l.rgRaw-l.fpb;l.net=r2(nr);l.amt=r2((+l.act||0)*nr)}
+ const svc=(d.svc||[]).map(x=>({...x,name:P(x.p).name,amt:+x.amt||0}));const svcT=svc.reduce((a,x)=>a+x.amt,0);
+ const gross=lines.reduce((a,l)=>a+(+l.act||0)*l.rgRaw,0)+svcT;const total=r2(lines.reduce((a,l)=>a+l.amt,0)+svcT);
+ const pre=total+(+d.tcs||0)+(+d.other||0);const grand=Math.round(pre);
+ return {s,exmill,lines,totWt,frTotal,toPay,perQ,gross:r2(gross),bill:r2(gross-toPay),total,round:r2(grand-pre),grand,svc,svcT,bags:lines.reduce((a,l)=>a+(l.v.unit==='bag'?+l.act||0:0),0)}};
+const defaultDraft=()=>{const l=S.schedules.find(x=>x.status==='Approved'&&x.sauda);return l?newDraft(l.id):newDraft('')};
+
+VIEWS.dispatch=()=>{setTitle('Dispatch summary');if(!D)D=defaultDraft();const d=D;
+ const schs=S.schedules.filter(l=>l.party===d.party&&(l.status!=='Dispatched'||l.id===d.sch));const sch=S.schedules.find(x=>x.id===d.sch);
+ view.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:12px"><span class="note">${d.sch?`From schedule ${d.sch}`:'Entered directly'}</span><div class="row"><button class="sm ghost" id="d-sample">Check against sample sheet (CT 2206)</button><button class="sm ghost" id="d-blank">Blank dispatch</button></div></div>
+ ${sch&&sch.status==='Dispatched'?`<div class="alert a">Schedule ${sch.id} is already dispatched (${S.dispatches.find(x=>x.sch===sch.id)?.id||''}). This copy is for checking the formulas and can't be saved again.</div>`:''}
+ ${sch&&sch.status==='Waiting for approval'?`<div class="alert">Schedule ${sch.id} is waiting for approval. It can be dispatched once approved.</div>`:''}
+ <div class="card"><h3>Dispatch details</h3><div class="grid">
+ <label>Party<select id="d-party">${opt(S.parties,d.party)}</select></label>
+ <label>Loading schedule (optional)<select id="d-sch"><option value="">None, enter directly</option>${schs.map(l=>`<option value="${l.id}"${l.id===d.sch?' selected':''}>${l.id} · ${dt(l.date)} · ${l.status}</option>`).join('')}</select></label>
+ <label>Sauda<select id="d-sauda"${sch&&sch.sauda?' disabled':''}>${opt(S.saudas.filter(s=>s.party===d.party&&(s.status==='Open'||s.id===d.sauda)),d.sauda,'id','Select sauda (required)')}</select></label>
+ <label>Broker<select disabled>${opt(S.brokers,SD(d.sauda)?.broker||'','name','Direct, no broker')}</select></label>
+ <label>Bill to<select id="d-bill">${opt(S.parties,d.billTo)}</select></label>
+ <label>Ship to<select id="d-ship"><option value="SAME">Same as bill to</option>${opt(S.parties,d.shipTo)}</select></label>
+ <label>Truck number (our truck)<input id="d-truck" value="${esc(d.truck)}" placeholder="e.g. UP14 AB 1234"></label>
+ <label>Dispatch date<input id="d-date" type="date" value="${esc(d.date)}"></label></div>
+ <div id="d-sinfo" class="note" style="margin-top:10px"></div></div>
+ <div class="card"><h3>Freight</h3><div class="grid">
+ <label>Truck weight (qtl)<input id="d-weight" type="number" value="${esc(d.weight)}"></label>
+ <label>Freight rate (₹/qtl)<input id="d-fr" type="number" value="${esc(d.frRate)}"></label>
+ <label>Advance (₹)<input id="d-adv" type="number" value="${esc(d.adv)}"></label>
+ <label>Balance held till delivery (₹)<input id="d-bal" type="number" value="${esc(d.bal)}"></label>
+ <label>GST on taxable items (%)<input id="d-gst" type="number" step="0.5" value="${esc(d.gst)}"></label></div>
+ <div class="radio" style="margin-top:12px"><label><input type="checkbox" id="d-own"${d.own?' checked':''}>We pay the freight ourselves (e.g. Maida Loose in bulkers)</label></div>
+ <div id="d-frout" style="margin-top:12px"></div></div>
+ <div class="card"><h3>Item-wise details</h3><div class="scroll"><table id="d-tab" class="stack"></table></div>
+ <div class="addrow"><select id="d-addv" style="max-width:260px">${opt(S.variants,'')}</select><button class="sm ghost" id="d-add">Add item</button></div>
+ <h3 style="margin-top:18px">Services (added at billing)</h3><div id="d-svc"></div>
+ <div class="addrow"><select id="d-addsvc" style="max-width:260px">${opt(S.products.filter(p=>p.cat==='Services'),'')}</select><button class="sm ghost" id="d-svcadd">Add service</button></div>
+ <p class="formula">Rate/unit = (sauda rate + katte rate) ÷ rate-basis kg × bag kg. Rate + GST only for taxable items. Freight/bag = to-pay ÷ loaded weight × bag weight. Net = rate − freight/bag. Amount = actual bags × net.</p></div>
+ <div class="sum"><div class="card"><h3>Checks</h3><div id="d-flags" style="margin-top:10px"></div>
+ <div class="grid" style="margin-top:12px"><label>Maker<input id="d-maker" value="${esc(d.maker)}"></label><label>Checked by<input id="d-chk" value="${esc(d.checker)}"></label></div>
+ <div class="radio" style="margin-top:12px"><label><input type="checkbox" id="d-wa"${d.wa?' checked':''}>WhatsApp sent</label><label><input type="checkbox" id="d-tally"${d.tally?' checked':''}>Posted to Tally</label></div></div>
+ <div class="card tot" id="d-tot"></div></div>
+ <div class="card"><p class="note" style="margin:0">Saving deducts the loaded bags and weight from the sauda.</p><div class="actions"><button id="d-save">Save dispatch</button><button class="ghost" id="d-x">Clear</button></div></div>
+ <div class="card"><h3>Saved dispatches</h3><div class="scroll"><table class="stack"><thead><tr><th>Dispatch</th><th>Dispatch date</th><th>Party</th><th>Truck</th><th>Sauda</th><th class="n">Bags</th><th class="n">Weight (qtl)</th><th class="n">Grand total (₹)</th><th>Tally</th><th></th></tr></thead><tbody>${S.dispatches.map(x=>`<tr><td><b>${x.id}</b></td><td>${dt(x.date)}</td><td>${esc(C(x.party).name)}</td><td>${esc(x.truck)}</td><td>${x.sauda}</td><td class="n">${f0(x.bags)}</td><td class="n">${f2(x.weight)}</td><td class="n">${f2(x.grand)}</td><td>${x.draft.tally?tag('Posted','o'):tag('Not posted','a')}</td><td><a href="#reports" data-rep="${x.id}"><button class="sm ghost">View sheet</button></a></td></tr>`).join('')||emptyRow(10,'No dispatches yet.')}</tbody></table></div></div>`;
+ const $=i=>document.getElementById(i);
+ const draw=()=>{const c=calc(d);
+  $('d-sinfo').innerHTML=c.s?`Sauda ${c.s.id} · ${TYPE[c.s.type]} · ${c.s.terms} · balance ${f0(bal(c.s).u)} ${unitOf(c.s)} (${c.s.type==='bags'?'≈':''}${f0(Math.max(0,bal(c.s).t))} t) · ${esc(B(c.s.broker).name||'Direct')}`:tag('Select a sauda: dispatch is the last step and needs one','w');
+  ['d-weight','d-fr','d-adv','d-bal','d-own'].forEach(i=>$(i).disabled=c.exmill);
+  $('d-frout').innerHTML=c.exmill?'<div class="alert a">Ex-Mill sauda: freight is locked, so it can\'t be entered by mistake.</div>':d.own?
+   `<div class="facts"><div><span class="note">Freight total (we pay)</span><b>₹${f2(c.frTotal)}</b></div><div><span class="note">Advance + balance</span><b>₹${f2((+d.adv||0)+(+d.bal||0))}</b></div><div><span class="note">To pay by party</span><b>₹0.00</b></div></div><div class="formula">We pay the trucker, so nothing is deducted from the bill.</div>`:
+   `<div class="facts"><div><span class="note">Freight total</span><b>₹${f2(c.frTotal)}</b></div><div><span class="note">To pay (party pays trucker)</span><b>₹${f2(c.toPay)}</b></div><div><span class="note">To pay per qtl</span><b>₹${f2(c.perQ)}</b></div></div><div class="formula">To pay = weight × rate − advance − balance = ${f0(d.weight)} × ${f0(d.frRate)} − ${f0(d.adv)} − ${f0(d.bal)}</div>`;
+  $('d-tab').innerHTML=`<thead><tr><th>Particulars</th><th class="n">Bag weight (qtl)</th><th class="n">Scheduled</th><th class="n">Actual</th><th class="n">Sauda rate</th><th class="n">Katte</th><th class="n">Rate/unit</th><th class="n">Rate + GST</th><th class="n">Freight/bag</th><th class="n">Net rate</th><th class="n">Amount</th><th></th></tr></thead><tbody>
+  ${c.lines.map((l,i)=>{const diff=l.sch?(l.act-l.sch)/l.sch*100:0;return `<tr><td>${esc(l.v.name)}${!l.si&&c.s?' '+tag('Not in sauda','w'):''}</td><td class="n">${l.v.qtl}</td><td class="n">${l.sch??'—'}</td><td class="n"><input class="num" data-a="${i}" type="number" value="${esc(l.act)}">${l.sch&&diff?`<div class="${Math.abs(diff)>5?'tag w':'note'}">${diff>0?'+':''}${f0(diff)}%</div>`:''}</td><td class="n"><input class="num" data-o="${i}" type="number" value="${esc(l.ov!==''?l.ov:l.base)}">${l.ov!==''?'<div class="edited">edited</div>':`<div class="note">${l.si?BASIS[l.basis][0]:''}</div>`}</td><td class="n">${l.katte||''}</td><td class="n">${f2(l.rpu)}</td><td class="n">${l.rg!=null?f2(l.rg):''}</td><td class="n">${f2(l.fpb)}</td><td class="n"><b>${f2(l.net)}</b></td><td class="n">${f2(l.amt)}</td><td><button class="sm ghost" data-x="${i}" aria-label="Remove item">Remove</button></td></tr>`}).join('')}
+  <tr><td><b>Total</b></td><td></td><td class="n">${f0(c.lines.reduce((a,l)=>a+(+l.sch||0),0))}</td><td class="n"><b>${f0(c.bags)}</b></td><td colspan="6" class="n">Total weight <b>${f2(c.totWt)} qtl</b> (${f2(c.totWt/10)} t)</td><td class="n"><b>${f2(c.total)}</b></td><td></td></tr></tbody>`;
+  $('d-tab').querySelectorAll('[data-a]').forEach(el=>el.onchange=()=>{d.lines[+el.dataset.a].act=+el.value;draw()});
+  $('d-tab').querySelectorAll('[data-o]').forEach(el=>el.onchange=()=>{const l=c.lines[+el.dataset.o];d.lines[+el.dataset.o].ov=(l.si&&+el.value===l.si.rate)?'':+el.value;draw()});
+  $('d-tab').querySelectorAll('[data-x]').forEach(el=>el.onclick=()=>{d.lines.splice(+el.dataset.x,1);draw()});
+  $('d-svc').innerHTML=c.svc.length?`<div class="scroll"><table class="stack"><thead><tr><th>Service</th><th class="n">Amount (₹)</th><th></th></tr></thead><tbody>${c.svc.map((x,i)=>`<tr><td>${esc(x.name)}</td><td class="n"><input class="num" data-sa="${i}" type="number" value="${esc(x.amt)}"></td><td><button class="sm danger" data-sx="${i}">Remove</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="note">No services on this bill.</p>';
+  $('d-svc').querySelectorAll('[data-sa]').forEach(el=>el.onchange=()=>{d.svc[+el.dataset.sa].amt=+el.value;draw()});
+  $('d-svc').querySelectorAll('[data-sx]').forEach(el=>el.onclick=()=>{d.svc.splice(+el.dataset.sx,1);draw()});
+  const diff=r2(c.bill-c.grand);
+  $('d-tot').innerHTML=`<h3>Totals</h3><div><span>Total amount (before freight)</span><b>${f2(c.gross)}</b></div><div><span>Less freight to pay</span><span>− ${f2(c.toPay)}</span></div><div class="big"><span>Bill amount</span><span>${f2(c.bill)}</span></div>
+   <div><span>Total of item amounts</span><span>${f2(c.total)}</span></div><div><span>TCS</span><input id="d-tcs" class="num" type="number" value="${esc(d.tcs)}"></div><div><span>Other</span><input id="d-oth" class="num" type="number" value="${esc(d.other)}"></div><div><span>Round off</span><span>${f2(c.round)}</span></div><div class="big"><span>Grand total</span><span>${f2(c.grand)}</span></div>
+   <p>${Math.abs(diff)<1?tag(`Bill amount matches grand total (₹${f2(diff)} rounding)`,'o'):tag(`Bill amount and grand total differ by ₹${f2(diff)}`,'w')}</p>`;
+  $('d-tcs').onchange=e=>{d.tcs=+e.target.value;draw()};$('d-oth').onchange=e=>{d.other=+e.target.value;draw()};
+  const over=c.lines.filter(l=>l.sch&&Math.abs((l.act-l.sch)/l.sch)>.05);
+  $('d-flags').innerHTML=[[!!c.s,'Sauda linked'],[!c.s||!c.lines.some(l=>!l.si),'All items are in the sauda'],[!over.length,'Actual within 5% of schedule'],[Math.abs(diff)<1,'Bill amount reconciles'],[!!d.truck,'Truck number entered'],[!!(d.maker&&d.checker),'Maker and checker signed']].map(([ok,t])=>`<div style="margin-bottom:4px">${tag(ok?'OK':'Check',ok?'o':'w')} ${t}</div>`).join('');};
+ const bind=(id,k,num)=>$(id).onchange=e=>{d[k]=num?+e.target.value:e.target.value;draw()};
+ bind('d-truck','truck');bind('d-date','date');bind('d-weight','weight',1);bind('d-fr','frRate',1);bind('d-adv','adv',1);bind('d-bal','bal',1);bind('d-gst','gst',1);bind('d-bill','billTo');bind('d-ship','shipTo');bind('d-maker','maker');bind('d-chk','checker');
+ $('d-wa').onchange=e=>d.wa=e.target.checked;$('d-tally').onchange=e=>d.tally=e.target.checked;
+ $('d-party').onchange=e=>{D=Object.assign(newDraft(''),{party:e.target.value,billTo:e.target.value,gst:C(e.target.value).gst});route()};
+ $('d-sch').onchange=e=>{const p=d.party;D=e.target.value?newDraft(e.target.value):Object.assign(newDraft(''),{party:p,billTo:p,gst:C(p).gst});route()};
+ $('d-sauda').onchange=e=>{d.sauda=e.target.value;route()};
+ $('d-add').onclick=()=>{d.lines.push({v:$('d-addv').value,sch:null,act:0,ov:''});draw()};
+ $('d-svcadd').onclick=()=>{(d.svc=d.svc||[]).push({p:$('d-addsvc').value,amt:0});draw()};
+ $('d-own').onchange=e=>{d.own=e.target.checked;draw()};
+ $('d-sample').onclick=()=>{D=sample();route()};$('d-blank').onclick=()=>{D=newDraft('');route()};$('d-x').onclick=()=>{D=defaultDraft();route()};
+ view.querySelectorAll('[data-rep]').forEach(a=>a.onclick=()=>{RP={tab:'sheet',id:a.dataset.rep}});
+ $('d-save').onclick=()=>{const c=calc(d);if(!c.s)return toast('Select a sauda first');if(!d.truck)return toast('Enter the truck number');if(!c.lines.length)return toast('Add at least one item');
+  if(sch&&sch.status==='Dispatched')return toast(`${sch.id} is already dispatched`);if(sch&&sch.status!=='Approved')return toast(`${sch.id} is waiting for approval`);
+  const id=saveDispatch(clone(d));D=defaultDraft();route();toast(`Dispatch ${id} saved · ₹${f2(c.grand)}`)};
+ draw();};
+const saveDispatch=d=>{const c=calc(d);const id='D-'+S.seq.d++;S.dispatches.push({id,date:d.date,party:d.party,sch:d.sch,truck:d.truck,sauda:d.sauda,bags:c.bags,weight:r2(c.totWt),grand:c.grand,draft:d});const l=S.schedules.find(x=>x.id===d.sch);if(l)l.status='Dispatched';return id};
+
+/* ---------- Approvals ---------- */
+VIEWS.approvals=()=>{setTitle('Approvals');
+ view.innerHTML=`
+ <div class="card"><h3>Approval requests</h3><div class="scroll"><table class="stack"><thead><tr><th>Approval</th><th>Type</th><th>Sauda / schedule</th><th>Raised from</th><th>Change</th><th>Raised on</th><th>Status</th><th></th></tr></thead><tbody>
+ ${S.approvals.slice().reverse().map(a=>`<tr><td><b>${a.id}</b></td><td>${a.kind}</td><td>${a.sauda||''}${a.ref?' · '+a.ref:''}</td><td>${esc(a.from||'')}</td><td>${a.lines.map(esc).join('<br>')}${a.reason?`<div class="note">Reason: ${esc(a.reason)}</div>`:''}</td><td>${dt(a.at)}</td><td>${tag(a.status,a.status==='Pending'?'a':a.status==='Approved'?'o':'w')}</td><td>${a.status==='Pending'?`<div class="row" style="flex-wrap:nowrap"><button class="sm" data-ok="${a.id}">Approve</button><button class="sm danger" data-no="${a.id}">Reject</button></div>`:''}</td></tr>`).join('')||emptyRow(8,'No approval requests yet.')}</tbody></table></div></div>`;
+ const act=(id,ok)=>{const a=S.approvals.find(x=>x.id===id);a.status=ok?'Approved':'Rejected';
+  if(a.kind==='Sauda edit'){const s=SD(a.sauda);if(ok){if(a.changes){const {type,broker,qty,truckWt,truckUnit,terms,items,loadBy,remark}=a.changes;Object.assign(s,{type,broker,qty,truckWt,truckUnit,terms,items,loadBy,remark})}else if(a.lines[0]?.startsWith('Rate: Chakki Atta')){s.items.find(i=>i.p==='P1').rate=2950}}
+   s.history.push({at:today(),by:ok?`Approved (${a.id}, from ${a.from})`:`Rejected (${a.id})`,lines:a.lines});}
+  for(const l of S.schedules.filter(x=>x.approvals?.includes(id))){const st=l.approvals.map(i=>S.approvals.find(x=>x.id===i)?.status);l.status=st.includes('Rejected')?'Rejected':st.every(x=>x==='Approved')?'Approved':'Waiting for approval'}
+  route();toast(`Approval ${a.id} ${a.status.toLowerCase()}`)};
+ view.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>act(b.dataset.ok,true));view.querySelectorAll('[data-no]').forEach(b=>b.onclick=()=>act(b.dataset.no,false));};
+
+/* ---------- Reports ---------- */
+let RP={tab:'sheet',id:''};
+VIEWS.reports=()=>{setTitle('Reports');
+ const tabs=[['sheet','Dispatch summary sheet'],['sauda','Sauda register'],['load','Loading register'],['log','Approvals & sauda changes'],['tally','Tally connector']];
+ view.innerHTML=`<div class="tabs radio">${tabs.map(([k,l])=>`<label><input type="radio" name="rt" value="${k}"${RP.tab===k?' checked':''}>${l}</label>`).join('')}</div><div id="rep"></div>`;
+ view.querySelectorAll('[name=rt]').forEach(r=>r.onchange=()=>{RP.tab=r.value;route()});
+ const box=document.getElementById('rep');
+ if(RP.tab==='sheet'){const id=RP.id||S.dispatches[0]?.id;const x=S.dispatches.find(d=>d.id===id);
+  box.innerHTML=`<div class="row" style="margin-bottom:12px"><label style="max-width:320px">Dispatch<select id="rp-d">${S.dispatches.map(d=>`<option value="${d.id}"${d.id===id?' selected':''}>${d.id} · ${esc(C(d.party).name)} · ${esc(d.truck)}</option>`).join('')}</select></label><span class="note">Same layout as the client's Excel sheet.</span>${x?'<button class="sm" id="rp-print">Print / save as PDF</button>':''}</div><div class="scroll">${x?sheetHtml(x):'<p class="note">No dispatches yet.</p>'}</div>`;
+  const sel=document.getElementById('rp-d');if(sel)sel.onchange=()=>{RP.id=sel.value;route()};
+  const pr=document.getElementById('rp-print');if(pr)pr.onclick=()=>window.print();}
+ else if(RP.tab==='sauda')box.innerHTML=`<div class="card"><h3>Sauda register (in tons)</h3>${saudaTable(true)}</div>`;
+ else if(RP.tab==='load')box.innerHTML=`<div class="card"><h3>Loading register</h3><div class="scroll"><table class="stack"><thead><tr><th>Loading date</th><th>Schedule</th><th>Party</th><th>Sauda</th><th class="n">Bags</th><th class="n">Weight (t)</th><th>Status</th><th>Instruction</th></tr></thead><tbody>${S.schedules.slice().sort((a,b)=>a.date<b.date?-1:1).map(l=>{const w=l.items.reduce((a,i)=>a+i.q*(V(i.v).unit==='ton'?10:V(i.v).qtl),0);const bg=l.items.reduce((a,i)=>a+(V(i.v).unit==='bag'?i.q:0),0);return `<tr><td>${dt(l.date)}</td><td><b>${l.id}</b></td><td>${esc(C(l.party).name)}</td><td>${l.sauda||'—'}</td><td class="n">${f0(bg)}</td><td class="n">${f2(w/10)}</td><td>${tag(l.status,l.status==='Approved'||l.status==='Dispatched'?'o':l.status==='Rejected'?'w':'a')}</td><td>${esc(l.instr)}</td></tr>`}).join('')||emptyRow(8,'No loading schedules yet.')}</tbody></table></div></div>`;
+ else if(RP.tab==='log')box.innerHTML=S.saudas.map(s=>`<div class="card"><h3>${s.id} · ${esc(C(s.party).name)}</h3><div style="margin-top:8px">${histHtml(s)}</div></div>`).join('');
+ else box.innerHTML=`<div class="card"><h3>Tally connector</h3><p class="note" style="margin:0 0 10px">After a dispatch is saved and checked, its bill goes to Tally through the Tally connector. In this prototype the connector is shown as a status only.</p><div class="scroll"><table class="stack"><thead><tr><th>Dispatch</th><th>Party</th><th class="n">Grand total (₹)</th><th>Checked</th><th>Tally</th><th></th></tr></thead><tbody>${S.dispatches.map(x=>`<tr><td><b>${x.id}</b></td><td>${esc(C(x.party).name)}</td><td class="n">${f2(x.grand)}</td><td>${x.draft.checker?tag('Yes','o'):tag('No','a')}</td><td>${x.draft.tally?tag('Posted','o'):tag('Not posted','a')}</td><td>${x.draft.tally?'':`<button class="sm" data-post="${x.id}">Post to Tally</button>`}</td></tr>`).join('')}</tbody></table></div></div>`;
+ box.querySelectorAll('[data-post]').forEach(b=>b.onclick=()=>{S.dispatches.find(x=>x.id===b.dataset.post).draft.tally=true;route();toast(`Dispatch ${b.dataset.post} posted to Tally (simulated)`)});};
+const sheetHtml=x=>{const d=x.draft,c=calc(d),p=C(d.party);const k10=p.katte?.['0.1']??V('V2').katte,k5=p.katte?.['0.05']??V('V11').katte;
+ return `<div class="sheet"><table><tbody>
+ <tr class="h"><td><b>Party name</b></td><td colspan="3">${esc(p.name)}</td><td><b>Truck no.</b></td><td colspan="2">${esc(d.truck)}</td><td><b>Date</b></td><td>${dt(d.date)}</td><td><b>Freight total rate</b></td><td>${f0(d.frRate)}</td><td><b>Weight</b></td><td>${f0(d.weight)}</td></tr>
+ <tr class="h"><td><b>Bill to</b></td><td colspan="3">${esc(C(d.billTo).name)}</td><td><b>Ship to</b></td><td colspan="2">${d.shipTo==='SAME'?'SAME':esc(C(d.shipTo).name)}</td><td><b>Freight rate</b></td><td>${f2(c.perQ)}</td><td><b>Advance</b></td><td>${f0(d.adv)}</td><td><b>Freight to pay</b></td><td>${f0(c.toPay)}</td></tr>
+ <tr class="h"><td><b>A10 rate</b></td><td>${k10}</td><td><b>A5 rate</b></td><td>${k5}</td><td><b>Balance</b></td><td>${f0(d.bal)}</td><td><b>GST rate</b></td><td>${d.gst}</td><td><b>Broker</b></td><td colspan="4">${esc(B(c.s?.broker).name||'Direct')}</td></tr>
+ </tbody></table>
+ <table style="margin-top:8px"><thead><tr><th>Particulars</th><th>Bag weight</th><th>Katte</th><th>Sauda rate</th><th>Rate / unit</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead><tbody>
+ ${c.lines.map(l=>`<tr><td>${esc(l.v.name)}</td><td class="n">${f2(l.v.qtl)}</td><td class="n">${f2(l.act)}</td><td class="n">${f2(l.base)}</td><td class="n">${f2(l.rpu)}</td><td class="n">${l.rg!=null?f2(l.rg):''}</td><td class="n">${f2(l.fpb)}</td><td class="n">${f2(l.net)}</td><td class="n">${f2(l.amt)}</td></tr>`).join('')}
+ ${c.svc.map(x=>`<tr><td>${esc(x.name)} (service)</td><td colspan="7"></td><td class="n">${f2(x.amt)}</td></tr>`).join('')}
+ <tr><td><b>Total weight</b></td><td class="n"><b>${f2(c.totWt)}</b></td><td class="n">${f0(c.bags)}</td><td colspan="5"></td><td class="n"><b>${f2(c.total)}</b></td></tr></tbody></table>
+ <table style="margin-top:8px"><tbody>
+ <tr><td><b>Sauda no.</b></td><td>${esc(d.sauda)}</td><td><b>Total amount</b></td><td class="n">${f2(c.gross)}</td><td><b>Total</b></td><td class="n">${f2(c.total)}</td></tr>
+ <tr><td><b>WhatsApp</b></td><td>${d.wa?'Sent':'—'}</td><td><b>Freight to pay</b></td><td class="n">${f2(c.toPay)}</td><td><b>TCS / Other</b></td><td class="n">${f2(d.tcs)} / ${f2(d.other)}</td></tr>
+ <tr><td><b>Tally entry</b></td><td>${d.tally?'Done':'—'}</td><td><b>Bill amount</b></td><td class="n"><b>${f2(c.bill)}</b></td><td><b>Round off · Grand total</b></td><td class="n">${f2(c.round)} · <b>${f2(c.grand)}</b></td></tr>
+ <tr><td><b>Maker sign</b></td><td>${esc(d.maker)}</td><td><b>Checked by sign</b></td><td colspan="3">${esc(d.checker)}</td></tr></tbody></table></div>`};
+
+/* ---------- boot ---------- */
+function init(){S=seed();LS=null;sMode={edit:null,hist:null};addV=null;RP={tab:'sheet',id:''};saveDispatch(sample());D=defaultDraft()}
+function route(){const k=(location.hash||'#dashboard').slice(1);const v=VIEWS[k]?k:'dashboard';nav(v);VIEWS[v]();}
+window.addEventListener('hashchange',()=>{route();scrollTo(0,0)});
+init();route();
+}
+</script>
+</body>
+</html>
