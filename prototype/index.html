@@ -256,6 +256,18 @@ body.modal-open{overflow:hidden}
 /* list card: first column stays put when the table scrolls sideways (like the reference) */
 .sticky1 th:first-child,.sticky1 td:first-child{position:sticky;left:0;z-index:1;background:var(--bg);box-shadow:1px 0 0 var(--line)}
 tbody tr:hover td:first-child{background:light-dark(#f8fafc,#0f172a)}
+/* filter bar (reference Sales Register / Dispatch Orders): search + filters + Clear filters */
+.fbar{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px 16px;align-items:end}
+.fbar .fq{grid-column:span 2}.fbar .fq .srch{max-width:none}
+.fbar .fclr{justify-self:start}
+@media(max-width:700px){.fbar .fq{grid-column:auto}}
+.choice.c3{grid-template-columns:repeat(3,1fr)}@media(max-width:700px){.choice.c3{grid-template-columns:1fr}}
+/* read-only details (View dialogs, party details in forms) */
+.dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px 24px;margin:0}
+.dl div{min-width:0}.dl dt{font-size:12px;color:var(--mut);font-weight:500}.dl dd{margin:2px 0 0;font-size:14px;overflow-wrap:anywhere}
+.pbox{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.pbox h4,.vsec h4{margin:0 0 12px;font-size:14px;font-weight:600}
+.vsec{margin-top:24px}.vsec:first-child{margin-top:0}
 /* paging bar */
 .card.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 24px}
 .card.pager .row{gap:8px}
@@ -393,6 +405,11 @@ const IC={dashboard:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14"
  upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/>',
  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
  trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+ eye:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+ lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+ truck:'<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+ scale:'<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+ bag:'<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0"/>',
  plus:'<path d="M5 12h14M12 5v14"/>',
  pencil:'<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
@@ -427,29 +444,48 @@ const listHead=(t,n,what)=>`<div class="hd"><div><h3>${t}</h3><span class="note"
    Search card · list card with total · 10 rows a page with "Showing 1 to 10 of N" and Previous / Next ·
    first column stays put when the table scrolls sideways · Import / Export · Delete asks first. */
 const one=w=>w==="parties"?"party":w==="dispatches"?"dispatch":w.replace(/s$/,"");const nOf=(n,w)=>`${n} ${n===1?one(w):w}`;
-const PER=10,LST={};const lst=k=>LST[k]||(LST[k]={q:'',page:1});
-const clearSearches=()=>Object.values(LST).forEach(s=>{s.q='';s.page=1});
-function listPage({key,ph,title,what,cols,ncol,items,empty,note,cards,bind}){
+const PER=10,LST={};const lst=k=>LST[k]||(LST[k]={q:'',page:1,f:{}});
+const clearSearches=()=>Object.values(LST).forEach(s=>{s.q='';s.page=1;s.f={}});
+/* filters (like the reference's Sales Register): [{k,label,all,opts:[[value,label]]}] matches item.f[k] (a value or a list);
+   {k,label,type:'range'} keeps items whose item.f[k] (yyyy-mm-dd) is between From and To. */
+const fOpts=(list,all)=>`<option value="">${all}</option>`+list.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('');
+const uniqOpts=a=>[...new Set(a.filter(Boolean))].sort().map(v=>[v,v]);
+function listPage({key,ph,title,what,cols,ncol,items,empty,note,cards,bind,filters=[]}){
  const st=lst(key);
- view.innerHTML=`<div class="card search"><div class="srch">${ico('search')}<input id="q-${key}" type="search" placeholder="${esc(ph)}" aria-label="${esc(ph)}" value="${esc(st.q)}"></div></div><div id="lst-${key}"></div>`;
+ const fHtml=filters.map(fl=>fl.type==='range'
+  ?`<label>${fl.label} from<input type="date" data-fl="${fl.k}From" value="${esc(st.f[fl.k+'From']||'')}"></label><label>${fl.label} to<input type="date" data-fl="${fl.k}To" value="${esc(st.f[fl.k+'To']||'')}"></label>`
+  :`<label>${fl.label}<select data-fl="${fl.k}">${fOpts(fl.opts,fl.all||'All')}</select></label>`).join('');
+ const sHtml=`<div class="srch">${ico('search')}<input id="q-${key}" type="search" placeholder="${esc(ph)}" aria-label="${esc(ph)}" value="${esc(st.q)}"></div>`;
+ view.innerHTML=`<div class="card search">${filters.length?`<div class="fbar"><label class="fq">Search${sHtml}</label>${fHtml}<button class="ghost fclr" id="fc-${key}">${ico('x')}Clear filters</button></div>`:sHtml}</div><div id="lst-${key}"></div>`;
+ view.querySelectorAll('select[data-fl]').forEach(s=>s.value=st.f[s.dataset.fl]||'');
  const box=document.getElementById('lst-'+key);
- const draw=()=>{const all=items(),q=st.q.trim().toLowerCase(),f=q?all.filter(i=>i.text.toLowerCase().includes(q)):all;
+ const pass=i=>filters.every(fl=>{const v=i.f?.[fl.k];if(fl.type==='range'){const a=st.f[fl.k+'From'],b=st.f[fl.k+'To'];return (!a||(v&&v>=a))&&(!b||(v&&v<=b))}
+  const s=st.f[fl.k];return !s||[].concat(v).map(String).includes(s)});
+ const draw=()=>{const all=items(),q=st.q.trim().toLowerCase(),fOn=Object.values(st.f).some(Boolean);
+  const f=all.filter(i=>(!q||i.text.toLowerCase().includes(q))&&pass(i));
   const pages=Math.max(1,Math.ceil(f.length/PER));st.page=Math.min(Math.max(1,st.page),pages);const from=(st.page-1)*PER,sl=f.slice(from,from+PER);
-  const none=q?`No ${what} match “${esc(st.q.trim())}”.`:empty;
+  const none=q&&!fOn?`No ${what} match “${esc(st.q.trim())}”.`:q||fOn?`No ${what} match the search and filters. <button class="sm plain" data-clr>Clear filters</button>`:empty;
   box.innerHTML=(cards?(sl.map(i=>i.html).join('')||`<div class="card"><p class="note" style="margin:0">${none}</p></div>`)
    :`<div class="card">${listHead(title,all.length,what)}<div class="scroll"><table class="stack sticky1"><thead><tr>${cols}</tr></thead><tbody>${sl.map(i=>i.html).join('')||emptyRow(ncol,none)}</tbody></table></div>${note?`<p class="note">${note}</p>`:''}</div>`)
-   +(f.length?`<div class="card pager"><span class="note">Showing ${from+1} to ${from+sl.length} of ${nOf(f.length,what)}${q?` (search, out of ${all.length})`:''}</span><div class="row"><button class="sm ghost" data-pg="-1"${st.page===1?' disabled':''}>${ico('left')}Previous</button><span class="note">Page ${st.page} of ${pages}</span><button class="sm ghost" data-pg="1"${st.page===pages?' disabled':''}>Next${ico('right')}</button></div></div>`:'');
+   +(f.length?`<div class="card pager"><span class="note">Showing ${from+1} to ${from+sl.length} of ${nOf(f.length,what)}${q||fOn?` (filtered, out of ${all.length})`:''}</span><div class="row"><button class="sm ghost" data-pg="-1"${st.page===1?' disabled':''}>${ico('left')}Previous</button><span class="note">Page ${st.page} of ${pages}</span><button class="sm ghost" data-pg="1"${st.page===pages?' disabled':''}>Next${ico('right')}</button></div></div>`:'');
   box.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{st.page+=+b.dataset.pg;keep(draw)});
+  box.querySelectorAll('[data-clr]').forEach(b=>b.onclick=clear);
   if(bind)bind(box)};
+ const clear=()=>{st.q='';st.f={};st.page=1;keep(route)};
  const qi=document.getElementById('q-'+key);qi.oninput=()=>{st.q=qi.value;st.page=1;draw()};
+ view.querySelectorAll('[data-fl]').forEach(el=>el.onchange=()=>{st.f[el.dataset.fl]=el.value;st.page=1;draw()});
+ const cb=document.getElementById('fc-'+key);if(cb)cb.onclick=clear;
  draw()}
-/* Delete (or cancel) asks first, like the reference: "Are you sure…? This action cannot be undone." */
-function confirmDialog({title,text,ok='Delete',cancel='Cancel',onOk}){
+/* Delete (or cancel) asks first, like the reference: "Are you sure…? This action cannot be undone."
+   reason: ask why (required). match: the user types this (e.g. the sauda number) to enable the button. */
+function confirmDialog({title,text,ok='Delete',cancel='Cancel',onOk,reason,match}){
  const d=openDialog({title,desc:text,size:'sm'});
- d.main.innerHTML=`<div class="dlg-foot"><button class="ghost" data-cancel>${cancel}</button><button class="danger" data-ok>${ok}</button></div>`;
+ d.main.innerHTML=`${reason||match?`<div class="dlg-body"><div class="fgrid">${reason?`<label class="span2">${reason} *<textarea data-reason rows="2" placeholder="Enter reason…"></textarea></label>`:''}${match?`<label class="span2">Type <b style="color:var(--ink)">${esc(match)}</b> to confirm<input data-match autocomplete="off" placeholder="${esc(match)}"></label>`:''}</div></div>`:''}<div class="dlg-foot"><button class="ghost" data-cancel>${cancel}</button><button class="danger" data-ok${match?' disabled':''}>${ok}</button></div>`;
+ const okB=d.main.querySelector('[data-ok]'),m=d.main.querySelector('[data-match]'),r=d.main.querySelector('[data-reason]');
+ if(m)m.oninput=()=>okB.disabled=m.value.trim().toUpperCase()!==match.toUpperCase();
  d.main.querySelector('[data-cancel]').onclick=()=>d.close();
- d.main.querySelector('[data-ok]').onclick=()=>{d.close();onOk()};
- d.main.querySelector('[data-cancel]').focus();return d}
+ okB.onclick=()=>{const why=r?r.value.trim():'';if(r&&!why){r.focus();return toast('Enter the reason')}d.close();onOk(why)};
+ (r||m||d.main.querySelector('[data-cancel]')).focus();return d}
 const delBtn=(attr,id,t='Delete')=>`<button class="sm danger" ${attr}="${id}">${ico('trash')}${t}</button>`;
 /* Export: a CSV that opens in Excel. Import: the same columns back in (masters only). */
 const csvCell=v=>{v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -544,7 +580,8 @@ function saudaForm(box,base,ctx){ // ctx:{edit:bool,from,onDone()}
   <label>Broker<select data-f="broker">${opt(S.brokers,F.broker,'name','Direct, no broker')}</select></label>
   <label>${F.type==='bags'?'Total bags (all items)':F.type==='ton'?'Quantity (t)':'Number of trucks'} *<input data-f="qty" type="number" value="${esc(F.qty)}"><span class="note" data-est>${est()}</span></label>
   ${F.type==='truck'?`<label>Approx. weight per truck *<div class="row" style="flex-wrap:nowrap"><input data-f="truckWt" type="number" value="${esc(F.truckWt)}"><select data-f="truckUnit" style="width:120px"><option${F.truckUnit==='ton'?' selected':''}>ton</option><option${F.truckUnit==='quintal'?' selected':''}>quintal</option></select></div></label>`:''}
-  <label>Lift-by date *<input data-f="loadBy" type="date" value="${esc(F.loadBy)}"></label></div>
+  <label>Lift-by date *<input data-f="loadBy" type="date" value="${esc(F.loadBy)}"><span class="note">Saudas past this date go to the top of the list until lifted or closed.</span></label></div>
+  <div class="pbox" data-pbox>${partyBox(F.party)}</div>
   <span class="note" style="display:block;margin-top:12px">Freight terms *</span><div class="radio" style="margin-top:4px">${[['Ex-Mill','Ex-Mill (till mill gate)'],['FOR','FOR (delivered to party)']].map(([v,l])=>`<label><input type="radio" name="${uid}t" data-f="terms" value="${v}"${F.terms===v?' checked':''}>${l}</label>`).join('')}</div>
   <h3 class="sub">Item-wise details</h3><p class="note">Base product rates only, entered by hand. Variant rates are worked out at loading and billing.</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Item (base product)</th><th class="n">Rate (₹)</th><th>Rate basis</th><th></th></tr></thead><tbody>
@@ -552,8 +589,9 @@ function saudaForm(box,base,ctx){ // ctx:{edit:bool,from,onDone()}
   </tbody></table></div>${(()=>{const free=S.products.filter(p=>p.cat!=='Services'&&!F.items.some(i=>i.p===p.id));return free.length?`<div class="addrow"><select data-addp style="max-width:260px">${opt(free,'')}</select><button class="sm ghost" data-add>Add item</button></div>`:''})()}
   <label style="margin-top:14px">Remark (other conditions)<textarea data-f="remark">${esc(F.remark)}</textarea></label>
   ${ctx.edit?`<label style="margin-top:12px">Reason for change<input data-reason value="${esc(reason)}" placeholder="e.g. party wants Maida in the same truck"></label>`:''}
-  </div><div class="dlg-foot"><button class="ghost" data-cancel>Cancel</button><button data-save>${ctx.edit?'Send for approval':'Create Sauda'}</button></div>`;
-  box.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{if(el.type==='radio'&&!el.checked)return;F[el.dataset.f]=el.value;if(['type','truckUnit'].includes(el.dataset.f))draw();else{const e=box.querySelector('[data-est]');if(e)e.textContent=est()}});
+  </div><div class="dlg-foot">${ctx.back?'<button class="plain" data-back>Back</button>':''}<button class="ghost" data-cancel>Cancel</button><button data-save>${ctx.edit?'Send for approval':'Create Sauda'}</button></div>`;
+  box.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{if(el.type==='radio'&&!el.checked)return;F[el.dataset.f]=el.value;if(['type','truckUnit'].includes(el.dataset.f))draw();else{const e=box.querySelector('[data-est]');if(e)e.textContent=est();if(el.dataset.f==='party')box.querySelector('[data-pbox]').innerHTML=partyBox(F.party)}});
+  const bk=box.querySelector('[data-back]');if(bk)bk.onclick=ctx.back;
   const q=box.querySelector('[data-f=qty]');q.oninput=()=>{F.qty=q.value;box.querySelector('[data-est]').textContent=est()};
   box.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{F.items[+el.dataset.i][el.dataset.k]=el.value;if(el.dataset.k==='p')draw()});
   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{F.items.splice(+b.dataset.del,1);draw()});
@@ -571,9 +609,32 @@ function saudaForm(box,base,ctx){ // ctx:{edit:bool,from,onDone()}
    const id='A-'+String(S.seq.a++).padStart(2,'0');S.approvals.push({id,kind:'Sauda edit',sauda:base.id,from:ctx.from,reason:r?r.value:'',at:today(),status:'Pending',changes:clone(F),lines});
    ctx.onDone(id);toast(`Edit of ${base.id} sent for approval (${id})`)};};
  draw();}
+/* Like the reference's "Create Sales Order": first choose the type of sauda, then fill the form. */
 function saudaDialog(s,ctx={}){
- const d=openDialog({title:s?`Edit Sauda ${s.id}`:'Create New Sauda',desc:s?'Update the sauda. Any edit after booking needs approval.':'Book a deal by truck, ton or bags with base product rates.',size:'lg'});
- saudaForm(d.main,s||blankSauda(),{edit:!!s,from:ctx.from||'Sauda list',onDone:id=>{d.close();if(id||!ctx.onDone)(ctx.onDone||(()=>route()))(id)}});d.focus();return d}
+ const d=openDialog({title:s?`Edit Sauda ${s.id}`:'Create New Sauda',desc:s?'Update the sauda. Any edit after booking needs approval.':'',size:s?'lg':'md'});
+ const done=id=>{d.close();if(id||!ctx.onDone)(ctx.onDone||(()=>route()))(id)};
+ const form=type=>{d.size('lg');d.head('Create New Sauda',`${TYPE[type]}: book the deal with base product rates.`);saudaForm(d.main,{...blankSauda(),type},{edit:false,from:ctx.from||'Sauda list',back:pick,onDone:done});d.focus()};
+ const pick=()=>{d.size('md');d.head('Create New Sauda','Choose the type of sauda you want to book');
+  d.main.innerHTML=`<div class="dlg-body"><div class="choice c3">${[['truck','truck','Number of trucks × approx. weight'],['ton','scale','A quantity in tons'],['bags','bag','Total bags across items']].map(([k,i,t])=>`<button class="ghost" data-type="${k}"><span class="ring">${ico(i)}</span><b>${TYPE[k].toUpperCase()}</b><small>${t}</small></button>`).join('')}</div></div><div class="dlg-foot"><button class="ghost" data-cancel>Cancel</button></div>`;
+  d.main.querySelector('[data-cancel]').onclick=()=>d.close();d.main.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>form(b.dataset.type));d.focus()};
+ if(s){saudaForm(d.main,s,{edit:true,from:ctx.from||'Sauda list',onDone:done});d.focus()}else pick();return d}
+/* Read-only party details, as the reference shows them under "Select Party". */
+const partyBox=id=>{const c=C(id);if(!c||!c.name)return '<p class="note" style="margin:0">Choose a party to see its details.</p>';
+ return `<h4>Party details</h4><dl class="dl">${[['Party name',c.name],['Address',c.addr],['State',partyState(c)],['Location',c.loc],['Registration type',c.gstin?'Registered':'Unregistered'],['GSTIN',c.gstin],['PAN/IT No',partyPan(c)],['GST on taxable items',c.gst+'%']].map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)||'—'}</dd></div>`).join('')}</dl>`};
+/* View details (read-only), like the reference's sales order view: party, items, lifting, schedules, dispatches, history. */
+function saudaView(s){const l=lifted(s),b=bal(s),bt=toTons(s,s.qty);
+ const d=openDialog({title:`Sauda ${s.id}`,desc:`Booked on ${dt(s.date)} · read-only`,size:'lg'});
+ const sch=S.schedules.filter(x=>x.sauda===s.id),ds=dispOf(s);
+ d.main.innerHTML=`<div class="dlg-body">
+ <div class="vsec"><h4>Sauda</h4><dl class="dl">${[['Status',saudaStatus(s)],['Type',TYPE[s.type]],['Booked',`${f0(s.qty)} ${unitOf(s)}${s.type==='truck'?` × ${s.truckWt} ${s.truckUnit}`:''}`],['Booked (t)',(s.type==='bags'?'≈ ':'')+f0(bt)],['Lifted (t)',f0(l.t)],['Balance (t)',(s.type==='bags'?'≈ ':'')+f0(Math.max(0,b.t))],['Lift-by date',dt(s.loadBy)+(saudaOverdue(s)?' '+tag('Overdue','w'):'')],['Freight terms',s.terms],['Broker',esc(B(s.broker).name||'Direct')]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${s.remark?`<p class="note" style="margin:12px 0 0">Remark: ${esc(s.remark)}</p>`:''}</div>
+ <div class="vsec pbox">${partyBox(s.party)}</div>
+ <div class="vsec"><h4>Item detail</h4><div class="scroll"><table class="stack"><thead><tr><th>Item (base product)</th><th>HSN</th><th class="n">Rate (₹)</th><th>Rate basis</th></tr></thead><tbody>${s.items.map(i=>`<tr><td>${esc(P(i.p).name)}</td><td>${esc(P(i.p).hsn)||'—'}</td><td class="n">${f2(i.rate)}</td><td>${BASIS[i.basis][0]}</td></tr>`).join('')}</tbody></table></div></div>
+ <div class="vsec"><h4>Loading schedules</h4>${sch.length?`<div class="scroll"><table class="stack"><thead><tr><th>Schedule</th><th>Loading date</th><th>Items</th><th>Status</th></tr></thead><tbody>${sch.map(x=>`<tr><td><b>${x.id}</b></td><td>${dt(x.date)}</td><td>${x.items.map(i=>`${esc(V(i.v).name)}: ${f0(i.q)} ${V(i.v).unit==='ton'?'t':'bags'}`).join('<br>')}</td><td>${schStatus(x)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note" style="margin:0">No loading schedules yet for this sauda.</p>'}</div>
+ <div class="vsec"><h4>Dispatched</h4>${ds.length?`<div class="scroll"><table class="stack"><thead><tr><th>Dispatch</th><th>Date</th><th>Truck</th><th class="n">Bags</th><th class="n">Weight (qtl)</th><th class="n">Grand total (₹)</th></tr></thead><tbody>${ds.map(x=>`<tr><td><b>${x.id}</b></td><td>${dt(x.date)}</td><td>${esc(x.truck)}</td><td class="n">${f0(x.bags)}</td><td class="n">${f2(x.weight)}</td><td class="n">${f2(x.grand)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note" style="margin:0">No dispatches yet for this sauda.</p>'}</div>
+ <div class="vsec"><h4>Change history</h4>${histHtml(s)}</div>
+ </div><div class="dlg-foot"><button class="ghost" data-cancel>Close</button>${s.status==='Open'&&!pendingEdit(s.id)?`<button data-ed>${ico('pencil')}Edit</button>`:''}</div>`;
+ d.main.querySelector('[data-cancel]').onclick=()=>d.close();
+ const e=d.main.querySelector('[data-ed]');if(e)e.onclick=()=>{d.close();saudaDialog(s)};d.focus();return d}
 function histDialog(x){const d=openDialog({title:`Change history · ${x.id}`,desc:`${C(x.party).name} · booked ${dt(x.date)}`,size:'md'});
  d.main.innerHTML=`<div class="dlg-body">${histHtml(x)}</div><div class="dlg-foot"><button class="ghost" data-cancel>Close</button></div>`;
  d.main.querySelector('[data-cancel]').onclick=()=>d.close();d.focus()}
@@ -596,10 +657,13 @@ VIEWS.dashboard=()=>{setTitle('Booking dashboard');actions(createBtn('dash-new',
  <div class="card">${listHead('Saudas (in tons)',S.saudas.length,'saudas')}${saudaTable(true)}</div>`;
  document.getElementById('dash-new').onclick=()=>saudaDialog(null);};
 const saudaHead=short=>`<th>Sauda</th><th>Party</th><th>Type</th><th>Booked</th><th class="n">Booked (t)</th><th class="n">Lifted (t)</th><th class="n">Balance (t)</th><th>Progress</th><th>Lift-by date</th><th>Status</th>${short?'':'<th class="r">Actions</th>'}`;
-const saudaRow=(s,short)=>{const l=lifted(s),b=bal(s),bt=toTons(s,s.qty),pc=Math.min(100,l.t/bt*100||0),pe=pendingEdit(s.id);
- return `<tr><td><b>${s.id}</b></td><td>${esc(C(s.party).name)}</td><td>${TYPE[s.type]}</td><td>${f0(s.qty)} ${unitOf(s)}${s.type==='truck'?` × ${s.truckWt} ${s.truckUnit}`:''}</td><td class="n">${s.type==='bags'?'≈':''}${f0(bt)}</td><td class="n">${f0(l.t)}</td><td class="n"><b>${s.type==='bags'?'≈':''}${f0(Math.max(0,b.t))}</b></td><td><div class="bar"><i style="width:${pc}%"></i></div></td><td>${dt(s.loadBy)}</td><td>${saudaStatus(s)}</td>
- ${short?'':`<td class="r"><div class="row">${s.status==='Open'?editBtn('data-edit',s.id):''}<button class="sm ghost" data-hist="${s.id}">${ico('history')}History</button>${s.status==='Open'&&lifted(s).u===0&&!pendSched(s).length?delBtn('data-cancel',s.id,'Cancel sauda'):''}</div></td>`}</tr>`};
+const saudaOverdue=s=>s.status==='Open'&&bal(s).u>0&&!!s.loadBy&&s.loadBy<today();
+const saudaRow=(s,short)=>{const l=lifted(s),b=bal(s),bt=toTons(s,s.qty),pc=Math.min(100,l.t/bt*100||0);
+ const canCancel=s.status==='Open'&&l.u===0&&!pendSched(s).length,canClose=s.status==='Open'&&l.u>0&&b.u>0&&!pendSched(s).length;
+ return `<tr><td><b>${s.id}</b></td><td>${esc(C(s.party).name)}</td><td>${TYPE[s.type]}</td><td>${f0(s.qty)} ${unitOf(s)}${s.type==='truck'?` × ${s.truckWt} ${s.truckUnit}`:''}</td><td class="n">${s.type==='bags'?'≈':''}${f0(bt)}</td><td class="n">${f0(l.t)}</td><td class="n"><b>${s.type==='bags'?'≈':''}${f0(Math.max(0,b.t))}</b></td><td><div class="bar"><i style="width:${pc}%"></i></div></td><td>${dt(s.loadBy)}${saudaOverdue(s)?' '+tag('Overdue','w'):''}</td><td>${saudaStatus(s)}</td>
+ ${short?'':`<td class="r"><div class="row"><button class="sm ghost" data-view="${s.id}" title="View details">${ico('eye')}View</button>${s.status==='Open'?editBtn('data-edit',s.id):''}${canCancel?delBtn('data-cancel',s.id,'Cancel sauda'):''}${canClose?`<button class="sm danger" data-close="${s.id}">${ico('lock')}Force close</button>`:''}</div></td>`}</tr>`};
 const saudaStatus=s=>{const b=bal(s);return s.status!=='Open'?tag(s.status,'m'):b.u<=0?tag('Completed','o'):pendingEdit(s.id)?tag('Edit waiting for approval','a'):tag('Open','o')};
+const saudaStatusKey=s=>s.status!=='Open'?[s.status]:bal(s).u<=0?['Completed']:[pendingEdit(s.id)?'Edit waiting for approval':'Open',...(saudaOverdue(s)?['Overdue']:[])];
 const SAUDA_NOTE='Bag saudas are estimated in tons at 50 kg a bag until loaded; lifted tons come from the actual loaded weight.';
 const saudaTable=short=>`<div class="scroll"><table class="stack"><thead><tr>${saudaHead(short)}</tr></thead><tbody>${S.saudas.map(s=>saudaRow(s,short)).join('')||emptyRow(short?10:11,'No saudas yet.')}</tbody></table></div><p class="note">${SAUDA_NOTE}</p>`;
 
@@ -620,7 +684,8 @@ const variantDialog=pid=>formDialog({title:'Create New Variant',desc:`For ${P(pi
 const PROD_HEAD=['Product','HSN','Category','Variant','Sold as','Bag weight (qtl)','Bag colour','Bardana (kg)','Tax','Katte rate (₹)'];
 VIEWS.products=()=>{setTitle('Products & variants');actions(ioActions(true)+createBtn('np','Create New Product'));
  listPage({key:'products',ph:'Search products and variants by name, HSN or category…',what:'products',cards:true,empty:'No products yet.',
-  items:()=>S.products.map(p=>{const vs=S.variants.filter(v=>v.p===p.id);return {text:[p.name,p.hsn,p.cat,...vs.map(v=>v.name)].join(' '),
+   filters:[{k:'cat',label:'Category',all:'All categories',opts:S.cats.map(c=>[c,c])}],
+  items:()=>S.products.map(p=>{const vs=S.variants.filter(v=>v.p===p.id);return {f:{cat:p.cat},text:[p.name,p.hsn,p.cat,...vs.map(v=>v.name)].join(' '),
    html:`<div class="card"><div class="hd"><div><h3>${esc(p.name)}</h3><span class="note">HSN ${esc(p.hsn)||'—'} · ${esc(p.cat)} · ${vs.length} variant${vs.length===1?'':'s'}</span></div><div class="row">${p.cat!=='Services'?`<button class="sm ghost" data-addv="${p.id}">${ico('plus')}New variant</button>`:''}${editBtn('data-editp',p.id)}${usedP(p.id)?'':delBtn('data-delp',p.id)}</div></div>
    ${vs.length?`<div class="scroll"><table class="stack sticky1"><thead><tr><th>Variant</th><th>Sold as</th><th class="n">Bag weight (qtl)</th><th>Bag colour</th><th class="n">Bardana (kg)</th><th>Tax</th><th class="n">Katte rate (₹)</th><th class="r">Actions</th></tr></thead><tbody>
    ${vs.map(v=>`<tr><td>${esc(v.name)}</td><td>${v.unit==='ton'?'Loose, by ton':'Bag'}</td><td class="n">${v.qtl}</td><td>${esc(v.colour)||dash}</td><td class="n">${f0(v.bardana*100)}</td><td>${v.tax?tag('Taxable','a'):tag('Exempt','o')}</td><td class="n">${v.katte||'—'}</td><td class="r">${usedV(v.id)?'<span class="note">In use</span>':delBtn('data-delv',v.id)}</td></tr>`).join('')}</tbody></table></div>`:`<p class="note">${p.cat==='Services'?'Service item, added at billing.':'No variants yet.'}</p>`}</div>`}}),
@@ -674,9 +739,10 @@ const PARTY_HEAD=['Party name','GSTIN/UIN','PAN/IT No','State','Location','Addre
 VIEWS.parties=()=>{setTitle('Parties');actions(ioActions(true)+createBtn('pa-new','Create New Party'));
  const used=id=>S.saudas.some(s=>s.party===id)||S.schedules.some(s=>s.party===id)||S.dispatches.some(d=>d.party===id);
  listPage({key:'parties',ph:'Search parties by name, phone, GSTIN, PAN or location…',title:'Parties',what:'parties',ncol:11,empty:'No parties yet.',
+  filters:[{k:'reg',label:'Registration',all:'All',opts:[['Registered','Registered'],['Unregistered','Unregistered']]},{k:'state',label:'State',all:'All states',opts:uniqOpts(S.parties.map(partyState))},{k:'loc',label:'Location',all:'All locations',opts:uniqOpts(S.parties.map(c=>c.loc))}],
   note:'GST % is applied only to taxable items. Party katte rate wins over the product default; not kept at broker level.',
   cols:'<th>Party</th><th>GSTIN/UIN</th><th>PAN/IT No</th><th>State</th><th>Location</th><th>Address</th><th>Phone</th><th>Registration</th><th class="n">GST (%)</th><th>Katte rate override</th><th class="r">Actions</th>',
-  items:()=>S.parties.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>({text:[c.name,c.gstin,partyPan(c),partyState(c),c.loc,c.addr,c.phone].join(' '),
+  items:()=>S.parties.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>({f:{reg:c.gstin?'Registered':'Unregistered',state:partyState(c),loc:c.loc},text:[c.name,c.gstin,partyPan(c),partyState(c),c.loc,c.addr,c.phone].join(' '),
    html:`<tr><td><b>${esc(c.name)}</b></td><td>${c.gstin?tag(c.gstin,'m'):dash}</td><td>${esc(partyPan(c))||dash}</td><td>${esc(partyState(c))||dash}</td><td>${esc(c.loc)}</td><td class="wrap">${esc(c.addr)||dash}</td><td>${esc(c.phone)||dash}</td><td>${c.gstin?'Registered':'Unregistered'}</td><td class="n">${c.gst}</td><td>${Object.keys(c.katte).length?Object.entries(c.katte).map(([w,r])=>`${f0(w*100)} kg: ₹${r}`).join(', '):'<span class="note">Product default</span>'}</td><td class="r"><div class="row">${editBtn('data-edit',c.id)}${used(c.id)?'':delBtn('data-del',c.id)}</div></td></tr>`})),
   bind:box=>{box.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>partyDialog(C(b.dataset.edit)));
    box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const c=C(b.dataset.del);confirmDialog({title:'Delete Party',text:`Are you sure you want to delete party "${c.name}"? This action cannot be undone.`,onOk:()=>{S.parties=S.parties.filter(x=>x.id!==c.id);route();toast(`Party ${c.name} deleted`)}})})}});
@@ -712,12 +778,22 @@ VIEWS.brokers=()=>{setTitle('Brokers');actions(ioActions(true)+createBtn('br-new
 /* ---------- Sauda ---------- */
 let sMode={edit:null,hist:null};
 VIEWS.sauda=()=>{setTitle('Sauda booking');actions(ioActions(false)+createBtn('newS','Create New Sauda'));
- listPage({key:'sauda',ph:'Search saudas by number, party, type or status…',title:'Saudas (in tons)',what:'saudas',ncol:11,empty:'No saudas yet.',note:SAUDA_NOTE,cols:saudaHead(false),
-  items:()=>S.saudas.slice().reverse().map(s=>({text:[s.id,C(s.party).name,TYPE[s.type],s.status,pendingEdit(s.id)?'edit waiting for approval':'',B(s.broker).name].join(' '),html:saudaRow(s,false)})),
-  bind:box=>{box.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{if(pendingEdit(b.dataset.edit))return toast(`An edit of ${b.dataset.edit} is already waiting for approval`);saudaDialog(SD(b.dataset.edit))});
-   box.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{const x=SD(b.dataset.cancel);confirmDialog({title:'Cancel Sauda',text:`Are you sure you want to cancel sauda ${x.id} for ${C(x.party).name}? Nothing has been lifted on it. This action cannot be undone.`,ok:'Cancel sauda',cancel:'Keep sauda',
-    onOk:()=>{x.status='Cancelled';x.history.push({at:today(),by:'User',lines:['Sauda cancelled (nothing lifted)']});route();toast(`Sauda ${x.id} cancelled`)}})});
-   box.querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>histDialog(SD(b.dataset.hist)))}});
+ /* Overdue saudas first (past lift-by date, balance left), then newest first — like the reference's sales register. */
+ const order=()=>S.saudas.slice().reverse().sort((a,b)=>saudaOverdue(b)-saudaOverdue(a));
+ listPage({key:'sauda',ph:'Sauda number, party, broker or item…',title:'Saudas (in tons)',what:'saudas',ncol:11,empty:'No saudas yet.',note:SAUDA_NOTE,cols:saudaHead(false),
+  filters:[{k:'party',label:'Party',all:'All parties',opts:S.parties.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>[c.id,c.name])},
+   {k:'status',label:'Status',all:'All statuses',opts:['Open','Overdue','Edit waiting for approval','Completed','Closed','Cancelled'].map(v=>[v,v])},
+   {k:'type',label:'Type',all:'All types',opts:Object.entries(TYPE)},
+   {k:'loadBy',label:'Lift-by',type:'range'}],
+  items:()=>order().map(s=>({f:{party:s.party,status:saudaStatusKey(s),type:s.type,loadBy:s.loadBy},
+   text:[s.id,C(s.party).name,TYPE[s.type],B(s.broker).name,...s.items.map(i=>P(i.p).name)].join(' '),html:saudaRow(s,false)})),
+  bind:box=>{box.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>saudaView(SD(b.dataset.view)));
+   box.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{if(pendingEdit(b.dataset.edit))return toast(`An edit of ${b.dataset.edit} is already waiting for approval`);saudaDialog(SD(b.dataset.edit))});
+   /* Like the reference's Delete Sales Order: give a reason and type the number to confirm. */
+   box.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{const x=SD(b.dataset.cancel);confirmDialog({title:'Cancel Sauda',text:`Cancel sauda ${x.id} for ${C(x.party).name}? Nothing has been lifted on it. This action cannot be undone.`,ok:'Cancel sauda',cancel:'Keep sauda',reason:'Reason for cancelling',match:x.id,
+    onOk:why=>{x.status='Cancelled';x.history.push({at:today(),by:'User',lines:['Sauda cancelled (nothing lifted). Reason: '+why]});route();toast(`Sauda ${x.id} cancelled`)}})});
+   box.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{const x=SD(b.dataset.close),r=Math.max(0,bal(x).t);confirmDialog({title:'Force close sauda',text:`Close sauda ${x.id} for ${C(x.party).name} with about ${f0(r)} t still not lifted? No more loading can be planned on it.`,ok:'Force close',cancel:'Keep open',reason:'Reason for closing',
+    onOk:why=>{x.status='Closed';x.history.push({at:today(),by:'User',lines:[`Sauda force-closed with ≈${f0(r)} t not lifted. Reason: ${why}`]});route();toast(`Sauda ${x.id} closed`)}})})}});
  document.getElementById('newS').onclick=()=>saudaDialog(null);
  bindIO({name:'saudas',what:'saudas',head:['Sauda','Booked on','Party','Broker','Type','Quantity','Unit','Booked (t)','Lifted (t)','Balance (t)','Terms','Lift-by date','Status','Item rates'],
   rows:()=>S.saudas.map(s=>[s.id,dt(s.date),C(s.party).name,B(s.broker).name||'Direct',TYPE[s.type],s.qty,unitOf(s),r2(toTons(s,s.qty)),r2(lifted(s).t),r2(Math.max(0,bal(s).t)),s.terms,dt(s.loadBy),bal(s).u<=0&&s.status==='Open'?'Completed':s.status,s.items.map(i=>`${P(i.p).name} ₹${i.rate} ${BASIS[i.basis][0]}`).join('; ')])});};
@@ -783,8 +859,9 @@ const schStatus=l=>tag(l.status,l.status==='Approved'||l.status==='Dispatched'?'
 const schBags=l=>l.items.reduce((a,i)=>a+(V(i.v).unit==='bag'?i.q:0),0),schWt=l=>l.items.reduce((a,i)=>a+i.q*(V(i.v).unit==='ton'?10:V(i.v).qtl),0);
 VIEWS.schedule=()=>{setTitle('Loading schedule');actions(ioActions(false)+createBtn('l-new','Create New Schedule'));
  listPage({key:'schedule',ph:'Search schedules by number, party, sauda, item or status…',title:'Loading schedules',what:'schedules',ncol:7,empty:'No loading schedules yet.',
+  filters:[{k:'party',label:'Party',all:'All parties',opts:S.parties.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>[c.id,c.name])},{k:'status',label:'Status',all:'All statuses',opts:['Sauda not linked','Waiting for approval','Approved','Rejected','Dispatched'].map(v=>[v,v])},{k:'date',label:'Loading date',type:'range'}],
   cols:'<th>Schedule</th><th>Loading date</th><th>Party</th><th>Sauda</th><th>Items</th><th>Status</th><th class="r">Actions</th>',
-  items:()=>S.schedules.slice().reverse().map(l=>({text:[l.id,dt(l.date),C(l.party).name,l.sauda||'not linked',l.status,...l.items.map(i=>V(i.v).name)].join(' '),
+  items:()=>S.schedules.slice().reverse().map(l=>({f:{party:l.party,status:l.status,date:l.date},text:[l.id,dt(l.date),C(l.party).name,l.sauda||'not linked',l.status,...l.items.map(i=>V(i.v).name)].join(' '),
    html:`<tr><td><b>${l.id}</b></td><td>${dt(l.date)}</td><td>${esc(C(l.party).name)}</td><td>${l.sauda||tag('Not linked','a')}</td><td>${l.items.map(i=>`${esc(V(i.v).name)}: ${f0(i.q)} ${V(i.v).unit==='ton'?'t':'bags'}`).join('<br>')}</td><td>${schStatus(l)}</td>
    <td class="r"><div class="row">${!l.sauda?`<select data-link="${l.id}" style="min-width:150px" aria-label="Link a sauda to ${l.id}">${opt(S.saudas.filter(x=>x.party===l.party&&x.status==='Open'),'','id','Link sauda…')}</select>`:l.status==='Approved'?`<button class="sm" data-go="${l.id}">${ico('dispatch')}Dispatch</button>`:''}${l.status!=='Dispatched'?delBtn('data-del',l.id):''}</div></td></tr>`})),
   bind:box=>{box.querySelectorAll('[data-link]').forEach(sel=>sel.onchange=()=>{const l=S.schedules.find(x=>x.id===sel.dataset.link);l.sauda=sel.value;l.broker=SD(sel.value).broker;l.status='Approved';route();toast(`Sauda ${l.sauda} linked to schedule ${l.id}`)});
@@ -889,11 +966,12 @@ function dispDialog(){if(!D)D=defaultDraft();
  const dd=openDialog({title:'Create New Dispatch',desc:'Actual loading, freight and bill for one truck. This is the last step before Tally.',size:'xl',onClose:()=>{D=null}});
  const redraw=()=>keep(()=>dispForm(dd,redraw));dispForm(dd,redraw);dd.focus();return dd}
 VIEWS.dispatch=()=>{setTitle('Dispatch summary');actions(`<button class="ghost" id="d-sample">Check against sample sheet (CT 2206)</button>${ioActions(false)}${createBtn('d-new','Create New Dispatch')}`);
- listPage({key:'dispatch',ph:'Search dispatches by number, party, truck or sauda…',title:'Saved dispatches',what:'dispatches',ncol:10,empty:'No dispatches yet.',
-  cols:'<th>Dispatch</th><th>Dispatch date</th><th>Party</th><th>Truck</th><th>Sauda</th><th class="n">Bags</th><th class="n">Weight (qtl)</th><th class="n">Grand total (₹)</th><th>Tally</th><th class="r">Actions</th>',
-  items:()=>S.dispatches.slice().reverse().map(x=>({text:[x.id,dt(x.date),C(x.party).name,x.truck,x.sauda,x.draft.tally?'posted':'not posted'].join(' '),
-   html:`<tr><td><b>${x.id}</b></td><td>${dt(x.date)}</td><td>${esc(C(x.party).name)}</td><td>${esc(x.truck)}</td><td>${x.sauda}</td><td class="n">${f0(x.bags)}</td><td class="n">${f2(x.weight)}</td><td class="n">${f2(x.grand)}</td><td>${x.draft.tally?tag('Posted','o'):tag('Not posted','a')}</td><td class="r"><button class="sm ghost" data-rep="${x.id}">View sheet</button></td></tr>`})),
-  bind:box=>box.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>{RP={tab:'sheet',id:b.dataset.rep};location.hash='reports'})});
+ listPage({key:'dispatch',ph:'Search dispatches by number, party, truck or sauda…',title:'Saved dispatches',what:'dispatches',ncol:11,empty:'No dispatches yet.',
+  filters:[{k:'party',label:'Party',all:'All parties',opts:S.parties.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>[c.id,c.name])},{k:'ver',label:'Verification',all:'All',opts:[['Checked','Checked'],['Unchecked','Unchecked']]},{k:'tally',label:'Tally',all:'All',opts:[['Posted','Posted'],['Not posted','Not posted']]},{k:'date',label:'Dispatch date',type:'range'}],
+  cols:'<th>Dispatch</th><th>Dispatch date</th><th>Party</th><th>Truck</th><th>Sauda</th><th class="n">Bags</th><th class="n">Weight (qtl)</th><th class="n">Grand total (₹)</th><th>Verification</th><th>Tally</th><th class="r">Actions</th>',
+  items:()=>S.dispatches.slice().reverse().map(x=>({f:{party:x.party,ver:x.draft.checker?'Checked':'Unchecked',tally:x.draft.tally?'Posted':'Not posted',date:x.date},text:[x.id,dt(x.date),C(x.party).name,x.truck,x.sauda,x.sch||''].join(' '),
+   html:`<tr><td><b>${x.id}</b></td><td>${dt(x.date)}</td><td>${esc(C(x.party).name)}</td><td>${esc(x.truck)}</td><td>${x.sauda}</td><td class="n">${f0(x.bags)}</td><td class="n">${f2(x.weight)}</td><td class="n">${f2(x.grand)}</td><td>${x.draft.checker?tag('Checked','o')+` <span class="note">by ${esc(x.draft.checker)}</span>`:tag('Unchecked','a')}</td><td>${x.draft.tally?tag('Posted','o'):tag('Not posted','a')}</td><td class="r"><button class="sm ghost" data-view="${x.id}">${ico('eye')}View</button></td></tr>`})),
+  bind:box=>box.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>dispView(S.dispatches.find(x=>x.id===b.dataset.view)))});
  document.getElementById('d-new').onclick=()=>{D=defaultDraft();dispDialog()};
  document.getElementById('d-sample').onclick=()=>{D=sample();dispDialog()};
  bindIO({name:'dispatches',what:'dispatches',head:['Dispatch','Dispatch date','Party','Bill to','Truck','Sauda','Schedule','Bags','Weight (qtl)','Freight to pay','Bill amount','Grand total','WhatsApp','Tally','Maker','Checked by'],
@@ -928,6 +1006,14 @@ VIEWS.reports=()=>{setTitle('Reports');
  else if(RP.tab==='log')box.innerHTML=S.saudas.map(s=>`<div class="card"><h3>${s.id} · ${esc(C(s.party).name)}</h3><div style="margin-top:8px">${histHtml(s)}</div></div>`).join('');
  else box.innerHTML=`<div class="card"><h3>Tally connector</h3><p class="note" style="margin:0 0 10px">After a dispatch is saved and checked, its bill goes to Tally through the Tally connector. In this prototype the connector is shown as a status only.</p><div class="scroll"><table class="stack"><thead><tr><th>Dispatch</th><th>Party</th><th class="n">Grand total (₹)</th><th>Checked</th><th>Tally</th><th></th></tr></thead><tbody>${S.dispatches.map(x=>`<tr><td><b>${x.id}</b></td><td>${esc(C(x.party).name)}</td><td class="n">${f2(x.grand)}</td><td>${x.draft.checker?tag('Yes','o'):tag('No','a')}</td><td>${x.draft.tally?tag('Posted','o'):tag('Not posted','a')}</td><td>${x.draft.tally?'':`<button class="sm" data-post="${x.id}">Post to Tally</button>`}</td></tr>`).join('')}</tbody></table></div></div>`;
  box.querySelectorAll('[data-post]').forEach(b=>b.onclick=()=>{S.dispatches.find(x=>x.id===b.dataset.post).draft.tally=true;route();toast(`Dispatch ${b.dataset.post} posted to Tally (simulated)`)});};
+/* View dispatch (read-only), like the reference's Dispatch Orders: the sheet in a dialog, with print and Tally. */
+function dispView(x){const d=openDialog({title:`Dispatch ${x.id}`,desc:`${C(x.party).name} · ${x.truck} · ${dt(x.date)} · read-only`,size:'xl'});
+ const draw=()=>{d.main.innerHTML=`<div class="dlg-body"><div class="scroll">${sheetHtml(x)}</div><p class="note" style="margin:12px 0 0">Verification: ${x.draft.checker?`checked by ${esc(x.draft.checker)}`:'not checked yet'} · Tally: ${x.draft.tally?'posted':'not posted'}</p></div>
+  <div class="dlg-foot"><button class="ghost" data-cancel>Close</button><button class="ghost" data-rep>Open in Reports</button>${x.draft.tally?'':'<button data-post>Post to Tally</button>'}</div>`;
+  d.main.querySelector('[data-cancel]').onclick=()=>d.close();
+  d.main.querySelector('[data-rep]').onclick=()=>{RP={tab:'sheet',id:x.id};location.hash='reports'};
+  const p=d.main.querySelector('[data-post]');if(p)p.onclick=()=>{x.draft.tally=true;draw();route();toast(`Dispatch ${x.id} posted to Tally (simulated)`)};d.focus()};
+ draw();return d}
 const sheetHtml=x=>{const d=x.draft,c=calc(d),p=C(d.party);const k10=p.katte?.['0.1']??V('V2').katte,k5=p.katte?.['0.05']??V('V11').katte;
  return `<div class="sheet"><table><tbody>
  <tr class="h"><td><b>Party name</b></td><td colspan="3">${esc(p.name)}</td><td><b>Truck no.</b></td><td colspan="2">${esc(d.truck)}</td><td><b>Date</b></td><td>${dt(d.date)}</td><td><b>Freight total rate</b></td><td>${f0(d.frRate)}</td><td><b>Weight</b></td><td>${f0(d.weight)}</td></tr>
