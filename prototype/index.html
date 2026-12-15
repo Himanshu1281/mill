@@ -295,6 +295,14 @@ select.combo-src{display:none}
 .combo-list li[aria-selected=true]{font-weight:600}
 .combo-list li.info{cursor:default;color:var(--mut);font-size:13px;text-align:center;background:none}
 .combo-foot{padding:6px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--mut)}
+/* Zryth logo + name above "Mill Sales", links to the Zryth website */
+aside .zbrand{display:inline-flex;align-items:center;margin-bottom:10px;padding:2px 0;border-radius:4px}
+aside .zbrand img{height:20px;display:block}
+aside .zbrand:hover{opacity:.75}
+aside .zbrand:focus-visible{outline:2px solid #3b82f6;outline-offset:3px}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) aside .zbrand img{filter:brightness(0) invert(1)}}
+:root[data-theme=dark] aside .zbrand img{filter:brightness(0) invert(1)}
+aside .brand{display:flex;flex-direction:column;align-items:flex-start}
 /* paging bar */
 .card.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 24px}
 .card.pager .row{gap:8px}
@@ -451,7 +459,7 @@ const ico=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 /* Like the reference system: a menu item turns red (overdue / waiting) or amber (due soon) when it needs attention. */
 const navFlag=(k,al)=>{const pre={sauda:'Sauda ',schedule:'Schedule ',approvals:'Approval '}[k];if(!pre)return '';const m=al.filter(x=>x[1].startsWith(pre));return m.some(x=>x[0]==='w')?'red':m.length?'amb':''};
 function nav(cur){const pc=pend(),al=alerts();
- document.getElementById('side').innerHTML=`<div class="brand">Mill Sales</div><nav class="navscroll" aria-label="Main">`+NAV.map(([g,ls])=>`<div class="sec"><h3 class="grp">${g}</h3><ul>`+ls.map(([k,l])=>`<li><a href="#${k}" class="${[k===cur?'on':'',navFlag(k,al)].join(' ').trim()}"${k===cur?' aria-current="page"':''}>${ico(k)}${l}${k==='approvals'&&pc?`<span class="pill">${pc}</span>`:''}</a></li>`).join('')+'</ul></div>').join('')+`<div class="sec"><h3 class="grp">Prototype</h3><ul><li><a href="#" id="reset">${ico('reset')}Reset sample data</a></li></ul></div></nav>`;
+ document.getElementById('side').innerHTML=`<div class="brand"><a class="zbrand" href="https://zryth.com" target="_blank" rel="noopener" title="Zryth website (opens in a new tab)"><img src="${LOGO}" alt="Zryth"></a>Mill Sales</div><nav class="navscroll" aria-label="Main">`+NAV.map(([g,ls])=>`<div class="sec"><h3 class="grp">${g}</h3><ul>`+ls.map(([k,l])=>`<li><a href="#${k}" class="${[k===cur?'on':'',navFlag(k,al)].join(' ').trim()}"${k===cur?' aria-current="page"':''}>${ico(k)}${l}${k==='approvals'&&pc?`<span class="pill">${pc}</span>`:''}</a></li>`).join('')+'</ul></div>').join('')+`<div class="sec"><h3 class="grp">Prototype</h3><ul><li><a href="#" id="reset">${ico('reset')}Reset sample data</a></li></ul></div></nav>`;
  document.getElementById('mobnav').innerHTML=NAV.flatMap(x=>x[1]).map(([k,l])=>`<a href="#${k}" class="${k===cur?'on':''}">${l}${k==='approvals'&&pc?' ('+pc+')':''}</a>`).join('');
  document.getElementById('reset').onclick=e=>{e.preventDefault();init();route();toast('Sample data restored')};}
 const VIEWS={};const view=document.getElementById('view');
