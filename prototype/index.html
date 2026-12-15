@@ -118,7 +118,7 @@ aside a.red:not(.on):hover{background:rgb(239 68 68 / .25)}
 aside a.amb:not(.on){background:rgb(245 158 11 / .15);color:var(--amb-t);box-shadow:inset 0 0 0 1px rgb(245 158 11 / .5)}
 aside a.amb:not(.on):hover{background:rgb(245 158 11 / .25)}
 aside #reset{color:var(--mut)}
-.pill{font-size:12px;font-weight:600;background:#ef4444;color:#fff;border-radius:999px;padding:0 8px;line-height:20px}
+.pill{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;font-size:11px;font-weight:600;line-height:1;background:#ef4444;color:#fff;border-radius:999px}
 aside a.on .pill{background:var(--prifg);color:var(--pri)}
 /* top bar */
 .top{position:sticky;top:0;z-index:6;height:64px;flex-wrap:nowrap;align-items:center;padding:0 16px;border-bottom:1px solid var(--line);background:light-dark(rgb(255 255 255 / .95),rgb(2 8 23 / .95));backdrop-filter:blur(8px)}
@@ -272,7 +272,7 @@ tbody tr:hover td:first-child{background:light-dark(#f8fafc,#0f172a)}
 .ih{display:flex;align-items:center;gap:8px;margin:0 0 16px;font-size:18px;font-weight:600}.ih svg{width:20px;height:20px}
 .card .hd .ih{margin-bottom:4px}
 .grid.g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px 24px;align-items:start}
-.pill{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;padding:6px 14px;border-radius:999px;background:rgb(34 197 94 / .12);color:light-dark(#15803d,#4ade80)}
+.typebadge{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;padding:6px 14px;border-radius:999px;background:rgb(34 197 94 / .12);color:light-dark(#15803d,#4ade80)}
 .pfoot{display:flex;justify-content:flex-end;gap:8px;margin:8px 0 24px}
 .card[data-pbox] h4{display:none}
 /* Searchable dropdown (reference "Choose a party…" combobox): button + popover with search, 5 at a time, more on scroll */
@@ -722,7 +722,7 @@ function saudaDialog(s,ctx={}){
 let NEWS=null,NEWS_BACK='sauda';
 VIEWS['sauda-new']=type=>{if(!TYPE[type])type='ton';if(!NEWS||NEWS.type!==type)NEWS={...blankSauda(),type};
  setTitle('Create Sauda');document.getElementById('lead').textContent=`Create a new sauda ${TYPE[type].toLowerCase()}.`;
- actions(`<span class="pill">${TYPE[type].toUpperCase()}</span>`);
+ actions(`<span class="typebadge">${TYPE[type].toUpperCase()}</span>`);
  const leave=()=>{NEWS=null;location.hash=NEWS_BACK==='sauda-new'||NEWS_BACK.startsWith('sauda-new/')?'sauda':NEWS_BACK};
  saudaForm(view,NEWS,{page:true,edit:false,from:'Sauda list',onDone:id=>{if(id){NEWS=null;location.hash='sauda'}else leave()}})};
 /* Read-only party details, as the reference shows them under "Select Party". */
