@@ -56,6 +56,9 @@ td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:middle}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 td input,td select{min-height:36px;padding:5px 8px}
 input.num{width:96px;text-align:right}
+td:first-child select{min-width:150px;max-width:100%}
+.card h3.sub{margin-top:18px}
+.unitnote{display:block;font-size:12px;color:var(--mut);margin-top:2px}
 .tag{display:inline-block;font-size:12px;border-radius:99px;padding:1px 9px;border:1px solid currentColor;white-space:nowrap}
 .tag.w{color:var(--warn)}.tag.o{color:var(--ok)}.tag.a{color:var(--amber)}.tag.m{color:var(--mut)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border:2px solid var(--ink);margin-bottom:22px}
@@ -306,18 +309,18 @@ function saudaForm(box,base,ctx){ // ctx:{edit:bool,from,onDone()}
   ${F.type==='truck'?`<label>Approx. weight per truck<div class="row" style="flex-wrap:nowrap"><input data-f="truckWt" type="number" value="${esc(F.truckWt)}"><select data-f="truckUnit" style="width:120px"><option${F.truckUnit==='ton'?' selected':''}>ton</option><option${F.truckUnit==='quintal'?' selected':''}>quintal</option></select></div></label>`:''}
   <label>Lift-by date<input data-f="loadBy" type="date" value="${esc(F.loadBy)}"></label></div>
   <span class="note" style="display:block;margin-top:12px">Freight terms</span><div class="radio" style="margin-top:4px">${[['Ex-Mill','Ex-Mill (till mill gate)'],['FOR','FOR (delivered to party)']].map(([v,l])=>`<label><input type="radio" name="${uid}t" data-f="terms" value="${v}"${F.terms===v?' checked':''}>${l}</label>`).join('')}</div>
-  <h3 style="margin-top:18px">Base product rates</h3><p class="note">Entered by hand, base product only. Variant rates are worked out at loading and billing.</p>
-  <div class="scroll"><table class="stack"><thead><tr><th>Base product</th><th>Rate (₹)</th><th>Rate basis</th><th></th></tr></thead><tbody>
-  ${F.items.map((it,i)=>`<tr><td><select data-i="${i}" data-k="p">${opt(S.products.filter(p=>p.cat!=='Services'),it.p)}</select></td><td><input data-i="${i}" data-k="rate" type="number" value="${esc(it.rate)}" placeholder="0.00"></td><td><select data-i="${i}" data-k="basis">${basisOpt(it.basis)}</select></td><td><button class="sm ghost" data-del="${i}">Remove</button></td></tr>`).join('')}
-  </tbody></table></div><div class="addrow"><button class="sm ghost" data-add>Add product</button></div>
+  <h3 class="sub">Item-wise details</h3><p class="note">Base product rates only, entered by hand. Variant rates are worked out at loading and billing.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Item (base product)</th><th class="n">Rate (₹)</th><th>Rate basis</th><th></th></tr></thead><tbody>
+  ${F.items.map((it,i)=>`<tr><td><select data-i="${i}" data-k="p">${opt(S.products.filter(p=>p.cat!=='Services'),it.p)}</select></td><td class="n"><input class="num" data-i="${i}" data-k="rate" type="number" value="${esc(it.rate)}" placeholder="0.00"></td><td><select data-i="${i}" data-k="basis">${basisOpt(it.basis)}</select></td><td><button class="sm ghost" data-del="${i}">Remove</button></td></tr>`).join('')||emptyRow(4,'No items yet.')}
+  </tbody></table></div>${(()=>{const free=S.products.filter(p=>p.cat!=='Services'&&!F.items.some(i=>i.p===p.id));return free.length?`<div class="addrow"><select data-addp style="max-width:260px">${opt(free,'')}</select><button class="sm ghost" data-add>Add item</button></div>`:''})()}
   <label style="margin-top:14px">Remark (other conditions)<textarea data-f="remark">${esc(F.remark)}</textarea></label>
   ${ctx.edit?`<label style="margin-top:12px">Reason for change<input data-reason value="${esc(reason)}" placeholder="e.g. party wants Maida in the same truck"></label>`:''}
   <div class="actions"><button data-save>${ctx.edit?'Send for approval':'Save sauda'}</button><button class="ghost" data-cancel>${ctx.edit?'Cancel':'Clear'}</button></div></div>`;
   box.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{if(el.type==='radio'&&!el.checked)return;F[el.dataset.f]=el.value;if(['type','truckUnit'].includes(el.dataset.f))draw();else{const e=box.querySelector('[data-est]');if(e)e.textContent=est()}});
   const q=box.querySelector('[data-f=qty]');q.oninput=()=>{F.qty=q.value;box.querySelector('[data-est]').textContent=est()};
-  box.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{F.items[+el.dataset.i][el.dataset.k]=el.value});
+  box.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{F.items[+el.dataset.i][el.dataset.k]=el.value;if(el.dataset.k==='p')draw()});
   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{F.items.splice(+b.dataset.del,1);draw()});
-  box.querySelector('[data-add]').onclick=()=>{const used=new Set(F.items.map(i=>i.p));const nx=S.products.find(p=>p.cat!=='Services'&&!used.has(p.id));F.items.push({p:nx?nx.id:'P1',rate:'',basis:F.items[0]?.basis||'50kg'});draw()};
+  const addB=box.querySelector('[data-add]');if(addB)addB.onclick=()=>{F.items.push({p:box.querySelector('[data-addp]').value,rate:'',basis:F.items[0]?.basis||'50kg'});draw()};
   const r=box.querySelector('[data-reason]');if(r)r.onchange=()=>reason=r.value;
   box.querySelector('[data-cancel]').onclick=()=>ctx.onDone(null);
   box.querySelector('[data-save]').onclick=()=>{
@@ -419,9 +422,9 @@ VIEWS.schedule=()=>{setTitle('Loading schedule');if(!LS)LS=newLS();
  <label>Loading date<input id="l-date" type="date" value="${esc(LS.date)}"></label></div>
  <div id="l-sinfo" style="margin-top:12px"></div>
  <div id="l-edit"></div>
- <h3 style="margin-top:18px">Item-wise details</h3><p class="note">Always bag-wise; Maida Loose in tons. ${s?'Items come from the sauda; for any other item, edit the sauda first (needs approval).':'No sauda: any item can be added.'} Rate is optional.</p>
- <div class="scroll"><table class="stack"><thead><tr><th>Variant</th><th>Quantity</th><th class="n">Weight (qtl)</th><th>Rate (₹, optional)</th><th></th></tr></thead><tbody id="l-rows"></tbody></table></div>
- <div class="addrow"><button class="sm ghost" id="l-add">Add item</button></div>
+ <h3 class="sub">Item-wise details</h3><p class="note">Always bag-wise; Maida Loose in tons. ${s?'Items come from the sauda; for any other item, edit the sauda first (needs approval).':'No sauda: any item can be added.'} Rate is optional.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Item (variant)</th><th class="n">Quantity (bags)</th><th class="n">Weight (qtl)</th><th class="n">Rate (₹)</th><th></th></tr></thead><tbody id="l-rows"></tbody></table></div>
+ <div class="addrow"><select id="l-addv" style="max-width:260px"></select><button class="sm ghost" id="l-add">Add item</button></div>
  <label style="margin-top:14px">Loading instruction<textarea id="l-instr" placeholder="e.g. load Atta first, then Suji">${esc(LS.instr)}</textarea></label>
  <div id="l-check" style="margin-top:12px"></div>
  <div class="actions"><button id="l-save">Save schedule</button><button class="ghost" id="l-x">Clear</button></div></div>
@@ -439,7 +442,10 @@ VIEWS.schedule=()=>{setTitle('Loading schedule');if(!LS)LS=newLS();
  const edit=()=>{if(!LS.editOpen||!s){$('l-edit').innerHTML='';return}
   saudaForm($('l-edit'),s,{edit:true,from:'Loading schedule',onDone:id=>{LS.editOpen=false;if(id)LS.waitEdit=id;route()}});$('l-edit').scrollIntoView({block:'start'})};
  const rows=()=>{const al=allowed();const {pen}=s?saudaProducts(s):{pen:[]};
-  $('l-rows').innerHTML=LS.items.map((it,i)=>{const v=V(it.v);return `<tr><td><select data-i="${i}" data-k="v">${opt(al,it.v,o=>o.name+(pen.includes(o.p)?' (sauda edit waiting for approval)':''))}</select></td><td><div class="row" style="flex-wrap:nowrap"><input class="num" data-i="${i}" data-k="q" type="number" value="${esc(it.q)}"><span class="note">${v.unit==='ton'?'t':'bags'}</span></div></td><td class="n">${f2((+it.q||0)*(v.unit==='ton'?10:v.qtl))}</td><td><input class="num" data-i="${i}" data-k="rate" type="number" value="${esc(it.rate)}"></td><td><button class="sm ghost" data-rm="${i}">Remove</button></td></tr>`}).join('')||emptyRow(5,'No items yet.');
+  $('l-rows').innerHTML=LS.items.map((it,i)=>{const v=V(it.v);return `<tr><td><select data-i="${i}" data-k="v">${opt(al,it.v,o=>o.name+(pen.includes(o.p)?' (sauda edit waiting for approval)':''))}</select></td><td class="n"><input class="num" data-i="${i}" data-k="q" type="number" value="${esc(it.q)}">${v.unit==='ton'?'<span class="unitnote">in tons</span>':''}</td><td class="n">${f2((+it.q||0)*(v.unit==='ton'?10:v.qtl))}</td><td class="n"><input class="num" data-i="${i}" data-k="rate" type="number" value="${esc(it.rate)}" placeholder="Optional"></td><td><button class="sm ghost" data-rm="${i}">Remove</button></td></tr>`}).join('')||emptyRow(5,'No items yet.');
+  if(LS.items.length){const bg=LS.items.reduce((a,it)=>a+(V(it.v).unit==='bag'?+it.q||0:0),0),tn=LS.items.reduce((a,it)=>a+(V(it.v).unit==='ton'?+it.q||0:0),0),wq=LS.items.reduce((a,it)=>a+(+it.q||0)*(V(it.v).unit==='ton'?10:V(it.v).qtl),0);
+   $('l-rows').innerHTML+=`<tr><td><b>Total</b></td><td class="n"><b>${f0(bg)}</b>${tn?`<span class="unitnote">+ ${f2(tn)} t loose</span>`:''}</td><td class="n"><b>${f2(wq)}</b></td><td></td><td></td></tr>`}
+  {const inRows=new Set(LS.items.map(i=>i.v));const free=al.filter(v=>!inRows.has(v.id));$('l-addv').innerHTML=opt(free.length?free:al,'',o=>o.name+(pen.includes(o.p)?' (sauda edit waiting for approval)':''));}
   $('l-rows').querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{LS.items[+el.dataset.i][el.dataset.k]=el.value;rows()});
   $('l-rows').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{LS.items.splice(+b.dataset.rm,1);rows()});check()};
  const issues=()=>{if(!s)return[];const out=[];const {cur,pen}=saudaProducts(s);const pe=pendingEdit(s.id);
@@ -453,7 +459,7 @@ VIEWS.schedule=()=>{setTitle('Loading schedule');if(!LS)LS=newLS();
  $('l-party').onchange=e=>{LS.party=e.target.value;LS.sauda='';LS.broker='';LS.items=[{v:'V1',q:'',rate:''}];route()};
  $('l-sauda').onchange=e=>{LS.sauda=e.target.value;const x=SD(LS.sauda);LS.editOpen=false;if(x){LS.broker=x.broker;LS.items=x.items.map(i=>({v:firstVar(i.p),q:'',rate:''})).filter(i=>i.v)}route()};
  $('l-broker').onchange=e=>LS.broker=e.target.value;$('l-date').onchange=e=>LS.date=e.target.value;$('l-instr').onchange=e=>LS.instr=e.target.value;
- $('l-add').onclick=()=>{const al=allowed();const inRows=new Set(LS.items.map(i=>V(i.v).p));const nx=al.find(v=>!inRows.has(v.p))||al.find(v=>!LS.items.some(i=>i.v===v.id))||al[0];LS.items.push({v:nx.id,q:'',rate:''});rows()};
+ $('l-add').onclick=()=>{const v=$('l-addv').value;if(!v)return;LS.items.push({v,q:'',rate:''});rows()};
  $('l-x').onclick=()=>{LS=newLS();route()};
  $('l-save').onclick=()=>{if(!LS.items.length||LS.items.some(i=>!+i.q))return toast('Enter a quantity for every item');
   const iss=issues();const id='L-0'+S.seq.l++;const aps=[];
@@ -509,9 +515,9 @@ VIEWS.dispatch=()=>{setTitle('Dispatch summary');if(!D)D=defaultDraft();const d=
  <label>GST on taxable items (%)<input id="d-gst" type="number" step="0.5" value="${esc(d.gst)}"></label></div>
  <div class="radio" style="margin-top:12px"><label><input type="checkbox" id="d-own"${d.own?' checked':''}>We pay the freight ourselves (e.g. Maida Loose in bulkers)</label></div>
  <div id="d-frout" style="margin-top:12px"></div></div>
- <div class="card"><h3>Item-wise details</h3><div class="scroll"><table id="d-tab" class="stack"></table></div>
+ <div class="card"><h3>Item-wise details</h3><p class="note">Scheduled bags come from the loading schedule; enter the actual bags loaded. Maida Loose in tons. The sauda rate can be changed here if needed.</p><div class="scroll"><table id="d-tab" class="stack"></table></div>
  <div class="addrow"><select id="d-addv" style="max-width:260px">${opt(S.variants,'')}</select><button class="sm ghost" id="d-add">Add item</button></div>
- <h3 style="margin-top:18px">Services (added at billing)</h3><div id="d-svc"></div>
+ <h3 class="sub">Services</h3><p class="note">Services such as Grinding are added at billing, not at sauda.</p><div class="scroll"><table class="stack"><thead><tr><th>Item (service)</th><th class="n">Amount (₹)</th><th></th></tr></thead><tbody id="d-svc"></tbody></table></div>
  <div class="addrow"><select id="d-addsvc" style="max-width:260px">${opt(S.products.filter(p=>p.cat==='Services'),'')}</select><button class="sm ghost" id="d-svcadd">Add service</button></div>
  <p class="formula">Rate/unit = (sauda rate + katte rate) ÷ rate-basis kg × bag kg. Rate + GST only for taxable items. Freight/bag = to-pay ÷ loaded weight × bag weight. Net = rate − freight/bag. Amount = actual bags × net.</p></div>
  <div class="sum"><div class="card"><h3>Checks</h3><div id="d-flags" style="margin-top:10px"></div>
@@ -527,13 +533,13 @@ VIEWS.dispatch=()=>{setTitle('Dispatch summary');if(!D)D=defaultDraft();const d=
   $('d-frout').innerHTML=c.exmill?'<div class="alert a">Ex-Mill sauda: freight is locked, so it can\'t be entered by mistake.</div>':d.own?
    `<div class="facts"><div><span class="note">Freight total (we pay)</span><b>₹${f2(c.frTotal)}</b></div><div><span class="note">Advance + balance</span><b>₹${f2((+d.adv||0)+(+d.bal||0))}</b></div><div><span class="note">To pay by party</span><b>₹0.00</b></div></div><div class="formula">We pay the trucker, so nothing is deducted from the bill.</div>`:
    `<div class="facts"><div><span class="note">Freight total</span><b>₹${f2(c.frTotal)}</b></div><div><span class="note">To pay (party pays trucker)</span><b>₹${f2(c.toPay)}</b></div><div><span class="note">To pay per qtl</span><b>₹${f2(c.perQ)}</b></div></div><div class="formula">To pay = weight × rate − advance − balance = ${f0(d.weight)} × ${f0(d.frRate)} − ${f0(d.adv)} − ${f0(d.bal)}</div>`;
-  $('d-tab').innerHTML=`<thead><tr><th>Particulars</th><th class="n">Bag weight (qtl)</th><th class="n">Scheduled</th><th class="n">Actual</th><th class="n">Sauda rate</th><th class="n">Katte</th><th class="n">Rate/unit</th><th class="n">Rate + GST</th><th class="n">Freight/bag</th><th class="n">Net rate</th><th class="n">Amount</th><th></th></tr></thead><tbody>
-  ${c.lines.map((l,i)=>{const diff=l.sch?(l.act-l.sch)/l.sch*100:0;return `<tr><td>${esc(l.v.name)}${!l.si&&c.s?' '+tag('Not in sauda','w'):''}</td><td class="n">${l.v.qtl}</td><td class="n">${l.sch??'—'}</td><td class="n"><input class="num" data-a="${i}" type="number" value="${esc(l.act)}">${l.sch&&diff?`<div class="${Math.abs(diff)>5?'tag w':'note'}">${diff>0?'+':''}${f0(diff)}%</div>`:''}</td><td class="n"><input class="num" data-o="${i}" type="number" value="${esc(l.ov!==''?l.ov:l.base)}">${l.ov!==''?'<div class="edited">edited</div>':`<div class="note">${l.si?BASIS[l.basis][0]:''}</div>`}</td><td class="n">${l.katte||''}</td><td class="n">${f2(l.rpu)}</td><td class="n">${l.rg!=null?f2(l.rg):''}</td><td class="n">${f2(l.fpb)}</td><td class="n"><b>${f2(l.net)}</b></td><td class="n">${f2(l.amt)}</td><td><button class="sm ghost" data-x="${i}" aria-label="Remove item">Remove</button></td></tr>`}).join('')}
+  $('d-tab').innerHTML=`<thead><tr><th>Item (variant)</th><th class="n">Bag weight (qtl)</th><th class="n">Scheduled (bags)</th><th class="n">Actual (bags)</th><th class="n">Sauda rate (₹)</th><th class="n">Katte (₹)</th><th class="n">Rate/unit (₹)</th><th class="n">Rate + GST (₹)</th><th class="n">Freight/bag (₹)</th><th class="n">Net rate (₹)</th><th class="n">Amount (₹)</th><th></th></tr></thead><tbody>
+  ${c.lines.map((l,i)=>{const diff=l.sch?(l.act-l.sch)/l.sch*100:0;return `<tr><td>${esc(l.v.name)}${!l.si&&c.s?' '+tag('Not in sauda','w'):''}</td><td class="n">${l.v.qtl}</td><td class="n">${l.sch??'—'}${l.v.unit==='ton'&&l.sch!=null?'<span class="unitnote">in tons</span>':''}</td><td class="n"><input class="num" data-a="${i}" type="number" value="${esc(l.act)}">${l.v.unit==='ton'?'<span class="unitnote">in tons</span>':''}${l.sch&&diff?`<div class="${Math.abs(diff)>5?'tag w':'note'}">${diff>0?'+':''}${f0(diff)}%</div>`:''}</td><td class="n"><input class="num" data-o="${i}" type="number" value="${esc(l.ov!==''?l.ov:l.base)}">${l.ov!==''?'<div class="edited">edited</div>':`<div class="note">${l.si?BASIS[l.basis][0]:''}</div>`}</td><td class="n">${l.katte||''}</td><td class="n">${f2(l.rpu)}</td><td class="n">${l.rg!=null?f2(l.rg):''}</td><td class="n">${f2(l.fpb)}</td><td class="n"><b>${f2(l.net)}</b></td><td class="n">${f2(l.amt)}</td><td><button class="sm ghost" data-x="${i}" aria-label="Remove item">Remove</button></td></tr>`}).join('')}
   <tr><td><b>Total</b></td><td></td><td class="n">${f0(c.lines.reduce((a,l)=>a+(+l.sch||0),0))}</td><td class="n"><b>${f0(c.bags)}</b></td><td colspan="6" class="n">Total weight <b>${f2(c.totWt)} qtl</b> (${f2(c.totWt/10)} t)</td><td class="n"><b>${f2(c.total)}</b></td><td></td></tr></tbody>`;
   $('d-tab').querySelectorAll('[data-a]').forEach(el=>el.onchange=()=>{d.lines[+el.dataset.a].act=+el.value;draw()});
   $('d-tab').querySelectorAll('[data-o]').forEach(el=>el.onchange=()=>{const l=c.lines[+el.dataset.o];d.lines[+el.dataset.o].ov=(l.si&&+el.value===l.si.rate)?'':+el.value;draw()});
   $('d-tab').querySelectorAll('[data-x]').forEach(el=>el.onclick=()=>{d.lines.splice(+el.dataset.x,1);draw()});
-  $('d-svc').innerHTML=c.svc.length?`<div class="scroll"><table class="stack"><thead><tr><th>Service</th><th class="n">Amount (₹)</th><th></th></tr></thead><tbody>${c.svc.map((x,i)=>`<tr><td>${esc(x.name)}</td><td class="n"><input class="num" data-sa="${i}" type="number" value="${esc(x.amt)}"></td><td><button class="sm danger" data-sx="${i}">Remove</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="note">No services on this bill.</p>';
+  $('d-svc').innerHTML=c.svc.map((x,i)=>`<tr><td>${esc(x.name)}</td><td class="n"><input class="num" data-sa="${i}" type="number" value="${esc(x.amt)}"></td><td><button class="sm ghost" data-sx="${i}">Remove</button></td></tr>`).join('')||emptyRow(3,'No services yet.');
   $('d-svc').querySelectorAll('[data-sa]').forEach(el=>el.onchange=()=>{d.svc[+el.dataset.sa].amt=+el.value;draw()});
   $('d-svc').querySelectorAll('[data-sx]').forEach(el=>el.onclick=()=>{d.svc.splice(+el.dataset.sx,1);draw()});
   const diff=r2(c.bill-c.grand);
