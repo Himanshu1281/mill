@@ -23,10 +23,6 @@ aside a:hover{background:light-dark(#9fe8bd,#111)}
 aside a.on{background:var(--sideink);color:var(--side)}
 .pill{font-size:12px;background:var(--warn);color:#fff;border-radius:99px;padding:1px 8px}
 main{padding:24px clamp(16px,3vw,36px) 60px;max-width:1240px;width:100%}
-.flow{display:flex;margin:16px 0 22px;flex-wrap:wrap}
-.flow a{flex:1 1 140px;text-decoration:none;color:var(--ink);border:2px solid var(--ink);padding:10px 14px;margin-right:-2px;margin-bottom:-2px;background:var(--bg);font-weight:600;display:flex;flex-direction:column}
-.flow a small{font-weight:400;color:var(--mut);font-size:13px}
-.flow a.on{background:var(--mint);color:#0b0b0b}.flow a.on small{color:#2a3a30}
 .top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
 .note{font-size:13px;color:var(--mut)}
 .card{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--bg);margin-bottom:18px}
@@ -132,12 +128,6 @@ aside a.on .pill{background:var(--prifg);color:var(--pri)}
 .top .note{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--soft);color:var(--ink)}
 .phead{margin-bottom:24px}
 .lead{margin:4px 0 0;color:var(--mut);font-size:16px;max-width:90ch}
-/* workflow steps: clickable tiles */
-.flow{gap:12px;margin:0 0 24px}
-.flow a{flex:1 1 150px;margin:0;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:12px 16px;box-shadow:var(--shadow);font-weight:600;transition:border-color .15s,background-color .15s}
-.flow a:hover{border-color:light-dark(rgb(59 130 246 / .6),rgb(248 250 252 / .6));background:light-dark(rgb(241 245 249 / .4),rgb(30 41 59 / .4))}
-.flow a small{color:var(--mut);font-weight:400;font-size:13px}
-.flow a.on{background:var(--pri);color:var(--prifg);border-color:var(--pri)}.flow a.on small{color:inherit;opacity:.85}
 /* cards */
 .card{border:1px solid var(--line);border-radius:8px;background:var(--bg);box-shadow:var(--shadow);padding:24px;margin-bottom:24px}
 .card>.hd:first-child{margin:0 0 16px}
@@ -239,7 +229,6 @@ tr:has(.fld .below) td{padding-bottom:26px}
 <nav class="mobnav" id="mobnav"></nav>
 <main>
 <div class="phead"><h1 id="title">Mill sales</h1><p class="lead" id="lead"></p></div>
-<div class="flow" id="flow"></div>
 <div id="view"></div>
 <p class="byline">Mill sales prototype · built by <img id="bylogo" alt="Zryth"></p>
 </main>
@@ -355,11 +344,9 @@ const IC={dashboard:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14"
 const ico=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]||''}</svg>`;
 /* Like the reference system: a menu item turns red (overdue / waiting) or amber (due soon) when it needs attention. */
 const navFlag=(k,al)=>{const pre={sauda:'Sauda ',schedule:'Schedule ',approvals:'Approval '}[k];if(!pre)return '';const m=al.filter(x=>x[1].startsWith(pre));return m.some(x=>x[0]==='w')?'red':m.length?'amb':''};
-const FLOW=[['sauda','1  Sauda booking','Party, quantity, base rates'],['schedule','2  Loading schedule','Items in bags, loading date'],['dispatch','3  Dispatch summary','Truck, freight, bill'],['reports','4  Reports','Sheet, registers, Tally']];
 function nav(cur){const pc=pend(),al=alerts();
  document.getElementById('side').innerHTML=`<div class="brand">Mill Sales</div><nav class="navscroll" aria-label="Main">`+NAV.map(([g,ls])=>`<div class="sec"><h3 class="grp">${g}</h3><ul>`+ls.map(([k,l])=>`<li><a href="#${k}" class="${[k===cur?'on':'',navFlag(k,al)].join(' ').trim()}"${k===cur?' aria-current="page"':''}>${ico(k)}${l}${k==='approvals'&&pc?`<span class="pill">${pc}</span>`:''}</a></li>`).join('')+'</ul></div>').join('')+`<div class="sec"><h3 class="grp">Prototype</h3><ul><li><a href="#" id="reset">${ico('reset')}Reset sample data</a></li></ul></div></nav>`;
  document.getElementById('mobnav').innerHTML=NAV.flatMap(x=>x[1]).map(([k,l])=>`<a href="#${k}" class="${k===cur?'on':''}">${l}${k==='approvals'&&pc?' ('+pc+')':''}</a>`).join('');
- document.getElementById('flow').innerHTML=FLOW.map(([k,l,s])=>`<a href="#${k}" class="${k===cur?'on':''}">${l}<small>${s}</small></a>`).join('');
  document.getElementById('reset').onclick=e=>{e.preventDefault();init();route();toast('Sample data restored')};}
 const VIEWS={};const view=document.getElementById('view');
 const LEAD={'Booking dashboard':'What is left to lift, what is loading today and what needs approval.',
