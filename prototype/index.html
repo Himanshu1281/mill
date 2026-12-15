@@ -253,6 +253,12 @@ body.modal-open{overflow:hidden}
 .choice small{color:var(--mut);font-weight:400;font-size:13px}
 .toast{z-index:100}
 @media(max-width:640px){.fgrid,.choice{grid-template-columns:1fr}.fgrid .span2{grid-column:auto}.dlg-back{padding:0;place-items:end stretch}.dlg{max-height:94vh;border-radius:12px 12px 0 0}}
+/* list card: first column stays put when the table scrolls sideways (like the reference) */
+.sticky1 th:first-child,.sticky1 td:first-child{position:sticky;left:0;z-index:1;background:var(--bg);box-shadow:1px 0 0 var(--line)}
+tbody tr:hover td:first-child{background:light-dark(#f8fafc,#0f172a)}
+/* paging bar */
+.card.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 24px}
+.card.pager .row{gap:8px}
 /* mobile */
 .mobnav{background:var(--bg);border-bottom:1px solid var(--line)}
 .mobnav a{color:var(--ink);border-radius:6px;font-size:14px}
@@ -382,6 +388,11 @@ const IC={dashboard:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14"
  parties:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
  brokers:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
  reset:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+ left:'<path d="m15 18-6-6 6-6"/>',
+ right:'<path d="m9 18 6-6-6-6"/>',
+ upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/>',
+ download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
+ trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
  plus:'<path d="M5 12h14M12 5v14"/>',
  pencil:'<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
@@ -411,10 +422,66 @@ const setTitle=t=>{document.getElementById('title').textContent=t;document.getEl
 const actions=h=>{document.getElementById('pact').innerHTML=h};
 const createBtn=(id,t)=>`<button id="${id}">${ico('plus')}${t}</button>`;
 const editBtn=(attr,id)=>`<button class="sm ghost" ${attr}="${id}">${ico('pencil')}Edit</button>`;
-/* Search card above each list; filters the rows (or cards) as you type. */
-const searchCard=(id,ph)=>`<div class="card search"><div class="srch">${ico('search')}<input id="${id}" type="search" placeholder="${esc(ph)}" aria-label="${esc(ph)}"></div></div>`;
-const bindSearch=(id,items)=>{const i=document.getElementById(id);if(i)i.oninput=()=>{const q=i.value.trim().toLowerCase();items().forEach(el=>el.hidden=!!q&&!el.textContent.toLowerCase().includes(q))}};
 const listHead=(t,n,what)=>`<div class="hd"><div><h3>${t}</h3><span class="note">${n} total ${what}</span></div></div>`;
+/* ---------- list pages, built like the reference's Parties page ----------
+   Search card · list card with total · 10 rows a page with "Showing 1 to 10 of N" and Previous / Next ·
+   first column stays put when the table scrolls sideways · Import / Export · Delete asks first. */
+const one=w=>w==="parties"?"party":w==="dispatches"?"dispatch":w.replace(/s$/,"");const nOf=(n,w)=>`${n} ${n===1?one(w):w}`;
+const PER=10,LST={};const lst=k=>LST[k]||(LST[k]={q:'',page:1});
+const clearSearches=()=>Object.values(LST).forEach(s=>{s.q='';s.page=1});
+function listPage({key,ph,title,what,cols,ncol,items,empty,note,cards,bind}){
+ const st=lst(key);
+ view.innerHTML=`<div class="card search"><div class="srch">${ico('search')}<input id="q-${key}" type="search" placeholder="${esc(ph)}" aria-label="${esc(ph)}" value="${esc(st.q)}"></div></div><div id="lst-${key}"></div>`;
+ const box=document.getElementById('lst-'+key);
+ const draw=()=>{const all=items(),q=st.q.trim().toLowerCase(),f=q?all.filter(i=>i.text.toLowerCase().includes(q)):all;
+  const pages=Math.max(1,Math.ceil(f.length/PER));st.page=Math.min(Math.max(1,st.page),pages);const from=(st.page-1)*PER,sl=f.slice(from,from+PER);
+  const none=q?`No ${what} match “${esc(st.q.trim())}”.`:empty;
+  box.innerHTML=(cards?(sl.map(i=>i.html).join('')||`<div class="card"><p class="note" style="margin:0">${none}</p></div>`)
+   :`<div class="card">${listHead(title,all.length,what)}<div class="scroll"><table class="stack sticky1"><thead><tr>${cols}</tr></thead><tbody>${sl.map(i=>i.html).join('')||emptyRow(ncol,none)}</tbody></table></div>${note?`<p class="note">${note}</p>`:''}</div>`)
+   +(f.length?`<div class="card pager"><span class="note">Showing ${from+1} to ${from+sl.length} of ${nOf(f.length,what)}${q?` (search, out of ${all.length})`:''}</span><div class="row"><button class="sm ghost" data-pg="-1"${st.page===1?' disabled':''}>${ico('left')}Previous</button><span class="note">Page ${st.page} of ${pages}</span><button class="sm ghost" data-pg="1"${st.page===pages?' disabled':''}>Next${ico('right')}</button></div></div>`:'');
+  box.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{st.page+=+b.dataset.pg;keep(draw)});
+  if(bind)bind(box)};
+ const qi=document.getElementById('q-'+key);qi.oninput=()=>{st.q=qi.value;st.page=1;draw()};
+ draw()}
+/* Delete (or cancel) asks first, like the reference: "Are you sure…? This action cannot be undone." */
+function confirmDialog({title,text,ok='Delete',cancel='Cancel',onOk}){
+ const d=openDialog({title,desc:text,size:'sm'});
+ d.main.innerHTML=`<div class="dlg-foot"><button class="ghost" data-cancel>${cancel}</button><button class="danger" data-ok>${ok}</button></div>`;
+ d.main.querySelector('[data-cancel]').onclick=()=>d.close();
+ d.main.querySelector('[data-ok]').onclick=()=>{d.close();onOk()};
+ d.main.querySelector('[data-cancel]').focus();return d}
+const delBtn=(attr,id,t='Delete')=>`<button class="sm danger" ${attr}="${id}">${ico('trash')}${t}</button>`;
+/* Export: a CSV that opens in Excel. Import: the same columns back in (masters only). */
+const csvCell=v=>{v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+/* Inside Claude the viewer saves files through its own download prompt; elsewhere (Netlify) a normal browser download. */
+let dlP=null;const dlNs=()=>dlP||(dlP=window.claude&&window.claude.use?window.claude.use('downloads').catch(()=>null):Promise.resolve(null));
+async function downloadCsv(name,head,rows){const txt='﻿'+[head,...rows].map(r=>r.map(csvCell).join(',')).join('\r\n'),filename=`${name}_${today()}.csv`;
+ const ns=await dlNs();
+ if(ns){try{await ns.save({filename,data:txt});return true}catch(e){if(e&&e.code==='declined')return false;toast('This view can\'t save files. Open the prototype in a browser to export.');return false}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'}));a.download=filename;
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);return true}
+function parseCsv(t){t=t.replace(/^﻿/,'');const rows=[];let row=[],cell='',q=false;
+ for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
+  else if(c==='"')q=true;else if(c===','){row.push(cell);cell=''}
+  else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}else cell+=c}
+ if(cell||row.length){row.push(cell);rows.push(row)}
+ const [h,...body]=rows.filter(r=>r.some(x=>x.trim()));if(!h)return[];const H=h.map(x=>x.trim().toLowerCase());
+ return body.map(r=>Object.fromEntries(H.map((k,i)=>[k,(r[i]||'').trim()])))}
+const ioActions=imp=>`${imp?`<input type="file" id="imp-file" accept=".csv,.xls,.xlsx" hidden><button class="ghost" id="imp">${ico('upload')}Import</button>`:''}<button class="ghost" id="exp">${ico('download')}Export</button>`;
+function bindIO({name,what,head,rows,imp}){
+ document.getElementById('exp').onclick=async()=>{const r=rows();if(await downloadCsv(name,head,r))toast(`Exported ${nOf(r.length,what)} to ${name}_${today()}.csv`)};
+ if(!imp)return;const f=document.getElementById('imp-file');
+ document.getElementById('imp').onclick=()=>f.click();
+ f.onchange=async()=>{const file=f.files[0];f.value='';if(!file)return;
+  if(!/\.csv$/i.test(file.name))return toast('Save the Excel sheet as CSV (File → Save as → CSV), then import it. The live system will read Excel directly.');
+  const recs=parseCsv(await file.text());if(!recs.length)return toast('No rows found in the file');
+  const msg=imp(recs);clearSearches();route();toast(msg)}}
+const STATES={'01':'Jammu & Kashmir','02':'Himachal Pradesh','03':'Punjab','04':'Chandigarh','05':'Uttarakhand','06':'Haryana','07':'Delhi','08':'Rajasthan','09':'Uttar Pradesh','10':'Bihar','19':'West Bengal','20':'Jharkhand','22':'Chhattisgarh','23':'Madhya Pradesh','24':'Gujarat','27':'Maharashtra','29':'Karnataka','33':'Tamil Nadu','36':'Telangana'};
+/* State and PAN can be read straight from a GSTIN: digits 1-2 are the state code, characters 3-12 are the PAN. */
+const fromGst=g=>{g=(g||'').toUpperCase();return {state:STATES[g.slice(0,2)]||'',pan:g.length>=12?g.slice(2,12):''}};
+const partyState=c=>c.state||fromGst(c.gstin).state,partyPan=c=>c.pan||fromGst(c.gstin).pan;
+const dash='<span class="note">—</span>';
 
 /* ---------- dialogs: every create and edit opens in one, like the reference ---------- */
 const DLG=[];
@@ -440,16 +507,16 @@ document.addEventListener('keydown',e=>{const d=DLG[DLG.length-1];if(!d)return;
   else if(!d.el.contains(document.activeElement)){e.preventDefault();f[0].focus()}}});
 /* A two-column form in a dialog: labels with * for required fields, Cancel and Create at the bottom right. */
 const fieldHtml=f=>`<label class="${f.span?'span2':''}">${f.label}${f.req?' *':''}${f.type==='select'?`<select data-k="${f.k}">${f.opts}</select>`:f.type==='textarea'?`<textarea data-k="${f.k}" placeholder="${esc(f.ph||'')}">${esc(f.value??'')}</textarea>`:`<input data-k="${f.k}" type="${f.type||'text'}" value="${esc(f.value??'')}" placeholder="${esc(f.ph||'')}"${f.step?` step="${f.step}"`:''}${f.max?` maxlength="${f.max}"`:''}${f.upper?' style="text-transform:uppercase"':''}>`}${f.hint?`<span class="note">${f.hint}</span>`:''}</label>`;
-function renderForm(d,{fields,submit,save,back}){
+function renderForm(d,{fields,submit,save,back,wire}){
  d.main.innerHTML=`<div class="dlg-body"><div class="fgrid">${fields.map(fieldHtml).join('')}</div></div><div class="dlg-foot">${back?'<button class="plain" data-back>Back</button>':''}<button class="ghost" data-cancel>Cancel</button><button data-save>${submit}</button></div>`;
  if(back)d.main.querySelector('[data-back]').onclick=back;
  d.main.querySelector('[data-cancel]').onclick=()=>d.close();
  const go=()=>{const v={};for(const f of fields){const el=d.main.querySelector(`[data-k="${f.k}"]`);v[f.k]=el.value.trim();if(f.upper)v[f.k]=v[f.k].toUpperCase();
    if(f.req&&!v[f.k]){el.focus();return toast(`Enter ${f.label.replace(/ \(.*\)$/,'').toLowerCase()}`)}}
-  const msg=save(v);if(msg&&msg.err)return toast(msg.err);d.close();route();if(msg)toast(msg)};
+  const msg=save(v);if(msg&&msg.err)return toast(msg.err);clearSearches();d.close();route();if(msg)toast(msg)};
  d.main.querySelector('[data-save]').onclick=go;
  d.main.querySelectorAll('.dlg-body input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}}));
- d.focus()}
+ if(wire)wire(d.main);d.focus()}
 const formDialog=o=>{const d=openDialog(o);renderForm(d,o);return d};
 const dt=s=>s?String(s).split('-').reverse().join('-'):'';
 const emptyRow=(n,t)=>`<tr><td colspan="${n}" class="note">${t}</td></tr>`;
@@ -498,7 +565,7 @@ function saudaForm(box,base,ctx){ // ctx:{edit:bool,from,onDone()}
    if(!F.items.length||F.items.some(i=>!+i.rate))return toast('Enter a rate for every product');
    if(new Set(F.items.map(i=>i.p)).size!==F.items.length)return toast('The same product is listed twice');
    F.qty=+F.qty;F.truckWt=F.type==='truck'?+F.truckWt:'';F.items=F.items.map(i=>({...i,rate:+i.rate}));
-   if(!ctx.edit){const id='S-'+S.seq.s++;S.saudas.push({...F,id,date:today(),status:'Open',history:[{at:today(),by:'Booked',lines:['Sauda booked']}]});ctx.onDone(id);toast('Sauda '+id+' created');return}
+   if(!ctx.edit){clearSearches();const id='S-'+S.seq.s++;S.saudas.push({...F,id,date:today(),status:'Open',history:[{at:today(),by:'Booked',lines:['Sauda booked']}]});ctx.onDone(id);toast('Sauda '+id+' created');return}
    const lines=diffSauda(base,F);if(!lines.length)return toast('Nothing changed');
    if(pendingEdit(base.id))return toast(`An edit of ${base.id} is already waiting for approval`);
    const id='A-'+String(S.seq.a++).padStart(2,'0');S.approvals.push({id,kind:'Sauda edit',sauda:base.id,from:ctx.from,reason:r?r.value:'',at:today(),status:'Pending',changes:clone(F),lines});
@@ -528,32 +595,49 @@ VIEWS.dashboard=()=>{setTitle('Booking dashboard');actions(createBtn('dash-new',
  <div class="card"><h3>Alerts</h3><div style="margin-top:10px">${alerts().map(([c,t])=>`<div class="alert ${c}">${esc(t)}</div>`).join('')||'<p class="note">No alerts right now.</p>'}</div></div>
  <div class="card">${listHead('Saudas (in tons)',S.saudas.length,'saudas')}${saudaTable(true)}</div>`;
  document.getElementById('dash-new').onclick=()=>saudaDialog(null);};
-const saudaTable=(short)=>`<div class="scroll"><table class="stack"><thead><tr><th>Sauda</th><th>Party</th><th>Type</th><th>Booked</th><th class="n">Booked (t)</th><th class="n">Lifted (t)</th><th class="n">Balance (t)</th><th>Progress</th><th>Lift-by date</th><th>Status</th>${short?'':'<th class="r">Actions</th>'}</tr></thead><tbody>
- ${S.saudas.map(s=>{const l=lifted(s),b=bal(s),bt=toTons(s,s.qty),pc=Math.min(100,l.t/bt*100||0),pe=pendingEdit(s.id);
-  return `<tr><td><b>${s.id}</b></td><td>${esc(C(s.party).name)}</td><td>${TYPE[s.type]}</td><td>${f0(s.qty)} ${unitOf(s)}${s.type==='truck'?` × ${s.truckWt} ${s.truckUnit}`:''}</td><td class="n">${s.type==='bags'?'≈':''}${f0(bt)}</td><td class="n">${f0(l.t)}</td><td class="n"><b>${s.type==='bags'?'≈':''}${f0(Math.max(0,b.t))}</b></td><td><div class="bar"><i style="width:${pc}%"></i></div></td><td>${dt(s.loadBy)}</td><td>${s.status!=='Open'?tag(s.status,'m'):b.u<=0?tag('Completed','o'):pe?tag('Edit waiting for approval','a'):tag('Open','o')}</td>
-  ${short?'':`<td class="r"><div class="row">${s.status==='Open'?editBtn('data-edit',s.id):''}<button class="sm ghost" data-hist="${s.id}">${ico('history')}History</button>${s.status==='Open'&&lifted(s).u===0&&!pendSched(s).length?`<button class="sm danger" data-cancel="${s.id}">Cancel sauda</button>`:''}</div></td>`}</tr>`}).join('')||emptyRow(short?10:11,'No saudas yet.')}
- </tbody></table></div><p class="note">Bag saudas are estimated in tons at 50 kg a bag until loaded; lifted tons come from the actual loaded weight.</p>`;
+const saudaHead=short=>`<th>Sauda</th><th>Party</th><th>Type</th><th>Booked</th><th class="n">Booked (t)</th><th class="n">Lifted (t)</th><th class="n">Balance (t)</th><th>Progress</th><th>Lift-by date</th><th>Status</th>${short?'':'<th class="r">Actions</th>'}`;
+const saudaRow=(s,short)=>{const l=lifted(s),b=bal(s),bt=toTons(s,s.qty),pc=Math.min(100,l.t/bt*100||0),pe=pendingEdit(s.id);
+ return `<tr><td><b>${s.id}</b></td><td>${esc(C(s.party).name)}</td><td>${TYPE[s.type]}</td><td>${f0(s.qty)} ${unitOf(s)}${s.type==='truck'?` × ${s.truckWt} ${s.truckUnit}`:''}</td><td class="n">${s.type==='bags'?'≈':''}${f0(bt)}</td><td class="n">${f0(l.t)}</td><td class="n"><b>${s.type==='bags'?'≈':''}${f0(Math.max(0,b.t))}</b></td><td><div class="bar"><i style="width:${pc}%"></i></div></td><td>${dt(s.loadBy)}</td><td>${saudaStatus(s)}</td>
+ ${short?'':`<td class="r"><div class="row">${s.status==='Open'?editBtn('data-edit',s.id):''}<button class="sm ghost" data-hist="${s.id}">${ico('history')}History</button>${s.status==='Open'&&lifted(s).u===0&&!pendSched(s).length?delBtn('data-cancel',s.id,'Cancel sauda'):''}</div></td>`}</tr>`};
+const saudaStatus=s=>{const b=bal(s);return s.status!=='Open'?tag(s.status,'m'):b.u<=0?tag('Completed','o'):pendingEdit(s.id)?tag('Edit waiting for approval','a'):tag('Open','o')};
+const SAUDA_NOTE='Bag saudas are estimated in tons at 50 kg a bag until loaded; lifted tons come from the actual loaded weight.';
+const saudaTable=short=>`<div class="scroll"><table class="stack"><thead><tr>${saudaHead(short)}</tr></thead><tbody>${S.saudas.map(s=>saudaRow(s,short)).join('')||emptyRow(short?10:11,'No saudas yet.')}</tbody></table></div><p class="note">${SAUDA_NOTE}</p>`;
 
 /* ---------- Products ---------- */
 let addV=null;
-const productDialog=p=>formDialog({title:p?'Edit Product':'Create New Product',desc:p?'Update product information':'A base product (primary). Its variants are the packings.',size:'md',submit:p?'Save Changes':'Create Product',
+const usedV=id=>S.schedules.some(l=>l.items.some(i=>i.v===id))||S.dispatches.some(d=>d.draft.lines.some(i=>i.v===id));
+const usedP=id=>S.saudas.some(s=>s.items.some(i=>i.p===id))||S.variants.some(v=>v.p===id&&usedV(v.id))||S.dispatches.some(d=>(d.draft.svc||[]).some(x=>x.p===id));
+const productDialog=p=>formDialog({title:p?'Edit Product':'Create New Product',desc:p?'Update product information':'A base product (primary). Its variants are the packings.',size:'md',submit:p?'Update Product':'Create Product',
  fields:[{k:'name',label:'Product name',req:1,span:1,value:p?.name,ph:'e.g. Chakki Atta'},{k:'hsn',label:'HSN',value:p?.hsn,ph:'e.g. 1101'},{k:'cat',label:'Category',type:'select',opts:S.cats.map(c=>`<option${p&&p.cat===c?' selected':''}>${esc(c)}</option>`).join('')},{k:'newcat',label:'Or new category',span:1,ph:'Optional: type a new category'}],
- save:v=>{const cat=v.newcat||v.cat;if(v.newcat&&!S.cats.includes(v.newcat))S.cats.push(v.newcat);
+ save:v=>{if(S.products.some(x=>x!==p&&x.name.toLowerCase()===v.name.toLowerCase()))return {err:`A product named ${v.name} already exists`};
+  const cat=v.newcat||v.cat;if(v.newcat&&!S.cats.includes(v.newcat))S.cats.push(v.newcat);
   if(p){Object.assign(p,{name:v.name,hsn:v.hsn,cat});return `Product ${v.name} updated`}
   S.products.push({id:'P'+Date.now(),name:v.name,hsn:v.hsn,cat});return `Product ${v.name} created`}});
 const variantDialog=pid=>formDialog({title:'Create New Variant',desc:`For ${P(pid).name}. Bag weight, GST and katte rate flow into dispatch automatically.`,size:'md',submit:'Create Variant',
  fields:[{k:'name',label:'Variant name',req:1,span:1,ph:`e.g. ${P(pid).name} 49 kg`},{k:'qtl',label:'Bag weight (qtl)',req:1,type:'number',step:'0.01',value:'0.49'},{k:'colour',label:'Bag colour',ph:'e.g. Red'},{k:'bardana',label:'Bardana (kg)',type:'number',step:'0.01',value:'0.15'},{k:'tax',label:'Tax',type:'select',opts:'<option value="0">Exempt</option><option value="1">Taxable</option>'},{k:'katte',label:'Katte rate (₹)',type:'number',value:'0'}],
- save:v=>{if(!(+v.qtl>0))return {err:'Enter a bag weight above 0'};S.variants.push({id:'V'+Date.now(),p:pid,name:v.name,qtl:+v.qtl,colour:v.colour,bardana:+v.bardana/100,tax:v.tax==='1',katte:+v.katte,unit:'bag'});return `Variant ${v.name} created`}});
-VIEWS.products=()=>{setTitle('Products & variants');actions(createBtn('np','Create New Product'));
- const usedV=id=>S.schedules.some(l=>l.items.some(i=>i.v===id))||S.dispatches.some(d=>d.draft.lines.some(i=>i.v===id));
- view.innerHTML=searchCard('p-q','Search products and variants by name, HSN or category…')+S.products.map(p=>{const vs=S.variants.filter(v=>v.p===p.id);return `<div class="card" data-pc><div class="hd"><div><h3>${esc(p.name)}</h3><span class="note">HSN ${esc(p.hsn)} · ${esc(p.cat)} · ${vs.length} variant${vs.length===1?'':'s'}</span></div><div class="row">${p.cat!=='Services'?`<button class="sm ghost" data-addv="${p.id}">${ico('plus')}New variant</button>`:''}${editBtn('data-editp',p.id)}</div></div>
- ${vs.length?`<div class="scroll"><table class="stack"><thead><tr><th>Variant</th><th>Sold as</th><th class="n">Bag weight (qtl)</th><th>Bag colour</th><th class="n">Bardana (kg)</th><th>Tax</th><th class="n">Katte rate (₹)</th><th class="r">Actions</th></tr></thead><tbody>
- ${vs.map(v=>`<tr><td>${esc(v.name)}</td><td>${v.unit==='ton'?'Loose, by ton':'Bag'}</td><td class="n">${v.qtl}</td><td>${esc(v.colour)}</td><td class="n">${f0(v.bardana*100)}</td><td>${v.tax?tag('Taxable','a'):tag('Exempt','o')}</td><td class="n">${v.katte||'—'}</td><td class="r">${usedV(v.id)?'<span class="note">In use</span>':`<button class="sm danger" data-delv="${v.id}">Delete</button>`}</td></tr>`).join('')}</tbody></table></div>`:`<p class="note">${p.cat==='Services'?'Service item, added at billing.':'No variants yet.'}</p>`}</div>`}).join('')+`<p class="note">Waiting on the client: variant price formula (offset, multiplier, divisor) and location-wise prices.</p>`;
+ save:v=>{if(!(+v.qtl>0))return {err:'Enter a bag weight above 0'};if(S.variants.some(x=>x.name.toLowerCase()===v.name.toLowerCase()))return {err:`A variant named ${v.name} already exists`};
+  S.variants.push({id:'V'+Date.now(),p:pid,name:v.name,qtl:+v.qtl,colour:v.colour,bardana:+v.bardana/100,tax:v.tax==='1',katte:+v.katte,unit:'bag'});return `Variant ${v.name} created`}});
+const PROD_HEAD=['Product','HSN','Category','Variant','Sold as','Bag weight (qtl)','Bag colour','Bardana (kg)','Tax','Katte rate (₹)'];
+VIEWS.products=()=>{setTitle('Products & variants');actions(ioActions(true)+createBtn('np','Create New Product'));
+ listPage({key:'products',ph:'Search products and variants by name, HSN or category…',what:'products',cards:true,empty:'No products yet.',
+  items:()=>S.products.map(p=>{const vs=S.variants.filter(v=>v.p===p.id);return {text:[p.name,p.hsn,p.cat,...vs.map(v=>v.name)].join(' '),
+   html:`<div class="card"><div class="hd"><div><h3>${esc(p.name)}</h3><span class="note">HSN ${esc(p.hsn)||'—'} · ${esc(p.cat)} · ${vs.length} variant${vs.length===1?'':'s'}</span></div><div class="row">${p.cat!=='Services'?`<button class="sm ghost" data-addv="${p.id}">${ico('plus')}New variant</button>`:''}${editBtn('data-editp',p.id)}${usedP(p.id)?'':delBtn('data-delp',p.id)}</div></div>
+   ${vs.length?`<div class="scroll"><table class="stack sticky1"><thead><tr><th>Variant</th><th>Sold as</th><th class="n">Bag weight (qtl)</th><th>Bag colour</th><th class="n">Bardana (kg)</th><th>Tax</th><th class="n">Katte rate (₹)</th><th class="r">Actions</th></tr></thead><tbody>
+   ${vs.map(v=>`<tr><td>${esc(v.name)}</td><td>${v.unit==='ton'?'Loose, by ton':'Bag'}</td><td class="n">${v.qtl}</td><td>${esc(v.colour)||dash}</td><td class="n">${f0(v.bardana*100)}</td><td>${v.tax?tag('Taxable','a'):tag('Exempt','o')}</td><td class="n">${v.katte||'—'}</td><td class="r">${usedV(v.id)?'<span class="note">In use</span>':delBtn('data-delv',v.id)}</td></tr>`).join('')}</tbody></table></div>`:`<p class="note">${p.cat==='Services'?'Service item, added at billing.':'No variants yet.'}</p>`}</div>`}}),
+  bind:box=>{box.querySelectorAll('[data-addv]').forEach(b=>b.onclick=()=>variantDialog(b.dataset.addv));
+   box.querySelectorAll('[data-editp]').forEach(b=>b.onclick=()=>productDialog(P(b.dataset.editp)));
+   box.querySelectorAll('[data-delp]').forEach(b=>b.onclick=()=>{const p=P(b.dataset.delp);confirmDialog({title:'Delete Product',text:`Are you sure you want to delete product "${p.name}" and its variants? This action cannot be undone.`,onOk:()=>{S.products=S.products.filter(x=>x.id!==p.id);S.variants=S.variants.filter(v=>v.p!==p.id);route();toast(`Product ${p.name} deleted`)}})});
+   box.querySelectorAll('[data-delv]').forEach(b=>b.onclick=()=>{const v=V(b.dataset.delv);confirmDialog({title:'Delete Variant',text:`Are you sure you want to delete variant "${v.name}"? This action cannot be undone.`,onOk:()=>{S.variants=S.variants.filter(x=>x.id!==v.id);route();toast(`Variant ${v.name} deleted`)}})})}});
+ view.insertAdjacentHTML('beforeend','<p class="note">Waiting on the client: variant price formula (offset, multiplier, divisor) and location-wise prices.</p>');
  document.getElementById('np').onclick=()=>productDialog(null);
- bindSearch('p-q',()=>view.querySelectorAll('[data-pc]'));
- view.querySelectorAll('[data-addv]').forEach(b=>b.onclick=()=>variantDialog(b.dataset.addv));
- view.querySelectorAll('[data-editp]').forEach(b=>b.onclick=()=>productDialog(P(b.dataset.editp)));
- view.querySelectorAll('[data-delv]').forEach(b=>b.onclick=()=>{const n=V(b.dataset.delv).name;S.variants=S.variants.filter(v=>v.id!==b.dataset.delv);route();toast(`Variant ${n} deleted`)});};
+ bindIO({name:'products',what:'rows',head:PROD_HEAD,
+  rows:()=>S.products.flatMap(p=>{const vs=S.variants.filter(v=>v.p===p.id);const base=[p.name,p.hsn,p.cat];return vs.length?vs.map(v=>[...base,v.name,v.unit==='ton'?'Loose, by ton':'Bag',v.qtl,v.colour,f0(v.bardana*100),v.tax?'Taxable':'Exempt',v.katte||0]):[[...base,'','','','','','','']]}),
+  imp:recs=>{let np=0,nv=0,sk=0;for(const r of recs){const name=r['product'];if(!name){sk++;continue}
+   let p=S.products.find(x=>x.name.toLowerCase()===name.toLowerCase());
+   if(!p){const cat=r['category']||S.cats[0];if(!S.cats.includes(cat))S.cats.push(cat);p={id:'P'+Date.now()+np,name,hsn:r['hsn']||'',cat};S.products.push(p);np++}
+   const vn=r['variant'];if(!vn)continue;if(S.variants.some(x=>x.name.toLowerCase()===vn.toLowerCase())){sk++;continue}
+   S.variants.push({id:'V'+Date.now()+nv,p:p.id,name:vn,qtl:+r['bag weight (qtl)']||0.49,colour:r['bag colour']||'',bardana:(+r['bardana (kg)']||0)/100,tax:/^tax/i.test(r['tax']||''),katte:+r['katte rate (₹)']||0,unit:/loose/i.test(r['sold as']||'')?'ton':'bag'});nv++}
+   return `Imported ${np} product${np===1?'':'s'} and ${nv} variant${nv===1?'':'s'}${sk?`; ${sk} row${sk===1?'':'s'} skipped (already there or no name)`:''}`}});};
 
 /* ---------- Parties ---------- */
 const GSTIN_RE=/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
@@ -566,51 +650,77 @@ function partyDialog(c){
   d.main.querySelectorAll('[data-reg]').forEach(b=>b.onclick=()=>form(b.dataset.reg==='REGISTERED',true));d.focus()};
  const form=(reg,fromPick)=>{d.size('md');
   d.head(c?'Edit Party':'Create New Party',c?'Update party information':reg?'Registered party: enter the GSTIN. Party name and location are required.':'Unregistered party: only the party name and location are required.');
-  renderForm(d,{submit:c?'Save Changes':'Create Party',back:fromPick?pick:null,
-   fields:[...(reg||c?[{k:'gstin',label:'GSTIN/UIN',req:reg&&!c?1:0,span:1,max:15,upper:1,value:c?.gstin,ph:'15 characters, e.g. 09ABCDE1234F1Z5',hint:'In the live system, Fetch details fills the name and address from the GST portal.'}]:[]),
+  renderForm(d,{submit:c?'Update Party':'Create Party',back:fromPick?pick:null,
+   fields:[...(reg||c?[{k:'gstin',label:'GSTIN/UIN',req:reg&&!c?1:0,span:1,max:15,upper:1,value:c?.gstin,ph:'15 characters, e.g. 09ABCDE1234F1Z5',hint:'State and PAN are filled in from the GSTIN. In the live system, Fetch details also fills the name and address from the GST portal.'}]:[]),
     {k:'name',label:'Party name',req:1,span:1,value:c?.name,ph:'Enter party name'},
+    {k:'phone',label:'Phone number',type:'tel',value:c?.phone,ph:'Enter phone number'},
+    {k:'pan',label:'PAN/IT No',upper:1,max:10,value:c?partyPan(c):'',ph:'PAN or IT number'},
     {k:'addr',label:'Address',span:1,value:c?.addr,ph:'Address'},
+    {k:'state',label:'State',value:c?partyState(c):'',ph:'State'},
     {k:'loc',label:'Location',req:1,value:c?.loc,ph:'e.g. Delhi NCR'},
     {k:'gst',label:'GST on taxable items (%)',type:'number',step:'0.5',value:c?c.gst:'2.5'},
     {k:'k10',label:'Katte rate, 10 kg (₹)',type:'number',value:c?.katte?.['0.1']??'',ph:'Product default'},
     {k:'k5',label:'Katte rate, 5 kg (₹)',type:'number',value:c?.katte?.['0.05']??'',ph:'Product default'}],
+   wire:m=>{const g=m.querySelector('[data-k=gstin]');if(!g)return;g.addEventListener('input',()=>{const x=fromGst(g.value);
+     const st=m.querySelector('[data-k=state]'),pn=m.querySelector('[data-k=pan]');if(x.state)st.value=x.state;if(g.value.length>=12)pn.value=x.pan})},
    save:v=>{const g=v.gstin||'';if(g&&!GSTIN_RE.test(g))return {err:'GSTIN should be 15 characters, like 09ABCDE1234F1Z5'};
+    if(S.parties.some(x=>x!==c&&x.name.toLowerCase()===v.name.toLowerCase()))return {err:`A party named ${v.name} already exists`};
     const k={};if(v.k10!=='')k['0.1']=+v.k10;if(v.k5!=='')k['0.05']=+v.k5;
-    const rec={name:v.name,addr:v.addr,gstin:g,loc:v.loc,gst:+v.gst,katte:k};
+    const rec={name:v.name,addr:v.addr,gstin:g,phone:v.phone,pan:v.pan,state:v.state,loc:v.loc,gst:+v.gst,katte:k};
     if(c){Object.assign(c,rec);return `Party ${v.name} updated`}
     S.parties.push({id:'C'+Date.now(),...rec});return `Party ${v.name} created`}})};
  if(c)form(!!c.gstin,false);else pick();return d}
-VIEWS.parties=()=>{setTitle('Parties');actions(createBtn('pa-new','Create New Party'));
- const used=id=>S.saudas.some(s=>s.party===id)||S.schedules.some(s=>s.party===id);
- view.innerHTML=searchCard('pa-q','Search parties by name, GSTIN or location…')+`<div class="card">${listHead('Parties',S.parties.length,'parties')}<div class="scroll"><table class="stack"><thead><tr><th>Party</th><th>GSTIN/UIN</th><th>Registration</th><th>Location</th><th>Address</th><th class="n">GST (%)</th><th>Katte rate override</th><th class="r">Actions</th></tr></thead><tbody>
- ${S.parties.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${c.gstin?tag(c.gstin,'m'):'<span class="note">—</span>'}</td><td>${c.gstin?'Registered':'Unregistered'}</td><td>${esc(c.loc)}</td><td class="wrap">${esc(c.addr)||'<span class="note">—</span>'}</td><td class="n">${c.gst}</td><td>${Object.keys(c.katte).length?Object.entries(c.katte).map(([w,r])=>`${f0(w*100)} kg: ₹${r}`).join(', '):'<span class="note">Product default</span>'}</td><td class="r"><div class="row">${editBtn('data-edit',c.id)}${used(c.id)?'':`<button class="sm danger" data-del="${c.id}">Delete</button>`}</div></td></tr>`).join('')||emptyRow(8,'No parties yet.')}</tbody></table></div>
- <p class="note">GST % is applied only to taxable items. Party katte rate wins over the product default; not kept at broker level.</p></div>`;
+const PARTY_HEAD=['Party name','GSTIN/UIN','PAN/IT No','State','Location','Address','Phone','Registration','GST (%)','Katte rate 10 kg','Katte rate 5 kg'];
+VIEWS.parties=()=>{setTitle('Parties');actions(ioActions(true)+createBtn('pa-new','Create New Party'));
+ const used=id=>S.saudas.some(s=>s.party===id)||S.schedules.some(s=>s.party===id)||S.dispatches.some(d=>d.party===id);
+ listPage({key:'parties',ph:'Search parties by name, phone, GSTIN, PAN or location…',title:'Parties',what:'parties',ncol:11,empty:'No parties yet.',
+  note:'GST % is applied only to taxable items. Party katte rate wins over the product default; not kept at broker level.',
+  cols:'<th>Party</th><th>GSTIN/UIN</th><th>PAN/IT No</th><th>State</th><th>Location</th><th>Address</th><th>Phone</th><th>Registration</th><th class="n">GST (%)</th><th>Katte rate override</th><th class="r">Actions</th>',
+  items:()=>S.parties.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>({text:[c.name,c.gstin,partyPan(c),partyState(c),c.loc,c.addr,c.phone].join(' '),
+   html:`<tr><td><b>${esc(c.name)}</b></td><td>${c.gstin?tag(c.gstin,'m'):dash}</td><td>${esc(partyPan(c))||dash}</td><td>${esc(partyState(c))||dash}</td><td>${esc(c.loc)}</td><td class="wrap">${esc(c.addr)||dash}</td><td>${esc(c.phone)||dash}</td><td>${c.gstin?'Registered':'Unregistered'}</td><td class="n">${c.gst}</td><td>${Object.keys(c.katte).length?Object.entries(c.katte).map(([w,r])=>`${f0(w*100)} kg: ₹${r}`).join(', '):'<span class="note">Product default</span>'}</td><td class="r"><div class="row">${editBtn('data-edit',c.id)}${used(c.id)?'':delBtn('data-del',c.id)}</div></td></tr>`})),
+  bind:box=>{box.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>partyDialog(C(b.dataset.edit)));
+   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const c=C(b.dataset.del);confirmDialog({title:'Delete Party',text:`Are you sure you want to delete party "${c.name}"? This action cannot be undone.`,onOk:()=>{S.parties=S.parties.filter(x=>x.id!==c.id);route();toast(`Party ${c.name} deleted`)}})})}});
  document.getElementById('pa-new').onclick=()=>partyDialog(null);
- bindSearch('pa-q',()=>view.querySelectorAll('tbody tr'));
- view.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>partyDialog(C(b.dataset.edit)));
- view.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const n=C(b.dataset.del).name;S.parties=S.parties.filter(c=>c.id!==b.dataset.del);route();toast(`Party ${n} deleted`)});};
+ bindIO({name:'parties',what:'parties',head:PARTY_HEAD,
+  rows:()=>S.parties.map(c=>[c.name,c.gstin||'',partyPan(c),partyState(c),c.loc,c.addr,c.phone||'',c.gstin?'Registered':'Unregistered',c.gst,c.katte?.['0.1']??'',c.katte?.['0.05']??'']),
+  imp:recs=>{let n=0,sk=0,bad=0;for(const r of recs){const name=r['party name']||r['party'];if(!name){sk++;continue}
+    if(S.parties.some(x=>x.name.toLowerCase()===name.toLowerCase())){sk++;continue}
+    const g=(r['gstin/uin']||r['gstin']||'').toUpperCase();if(g&&!GSTIN_RE.test(g)){bad++;continue}
+    const k={};if(r['katte rate 10 kg'])k['0.1']=+r['katte rate 10 kg'];if(r['katte rate 5 kg'])k['0.05']=+r['katte rate 5 kg'];
+    S.parties.push({id:'C'+Date.now()+n,name,gstin:g,pan:(r['pan/it no']||'').toUpperCase(),state:r['state']||'',loc:r['location']||'',addr:r['address']||'',phone:r['phone']||'',gst:r['gst (%)']===''||r['gst (%)']==null?2.5:+r['gst (%)'],katte:k});n++}
+   return `Imported ${n} part${n===1?'y':'ies'}${sk?`; ${sk} skipped (already there or no name)`:''}${bad?`; ${bad} with a wrong GSTIN left out`:''}`}});};
 
 /* ---------- Brokers ---------- */
-const brokerDialog=b=>formDialog({title:b?'Edit Broker':'Create New Broker',desc:b?'Update broker information':'A broker who books saudas, and their commission.',size:'md',submit:b?'Save Changes':'Create Broker',
+const brokerDialog=b=>formDialog({title:b?'Edit Broker':'Create New Broker',desc:b?'Update broker information':'A broker who books saudas, and their commission.',size:'md',submit:b?'Update Broker':'Create Broker',
  fields:[{k:'name',label:'Broker name',req:1,span:1,value:b?.name,ph:'Enter broker name'},{k:'phone',label:'Phone number',type:'tel',value:b?.phone,ph:'Enter phone number'},{k:'comm',label:'Commission',value:b?.comm,ph:'e.g. ₹2 / bag'}],
- save:v=>{if(b){Object.assign(b,{name:v.name,phone:v.phone,comm:v.comm});return `Broker ${v.name} updated`}S.brokers.push({id:'B'+Date.now(),name:v.name,phone:v.phone,comm:v.comm});return `Broker ${v.name} created`}});
-VIEWS.brokers=()=>{setTitle('Brokers');actions(createBtn('br-new','Create New Broker'));
- view.innerHTML=searchCard('br-q','Search brokers by name or phone…')+`<div class="card">${listHead('Brokers',S.brokers.length,'brokers')}<div class="scroll"><table class="stack"><thead><tr><th>Broker</th><th>Phone</th><th>Commission</th><th class="n">Saudas</th><th class="r">Actions</th></tr></thead><tbody>
- ${S.brokers.map(b=>{const n=S.saudas.filter(s=>s.broker===b.id).length;return `<tr><td><b>${esc(b.name)}</b></td><td>${esc(b.phone)||'<span class="note">—</span>'}</td><td>${esc(b.comm)||'<span class="note">—</span>'}</td><td class="n">${n}</td><td class="r"><div class="row">${editBtn('data-edit',b.id)}${n?'':`<button class="sm danger" data-del="${b.id}">Delete</button>`}</div></td></tr>`}).join('')||emptyRow(5,'No brokers yet.')}</tbody></table></div><p class="note">More broker fields will come from the client's sheet.</p></div>`;
+ save:v=>{if(S.brokers.some(x=>x!==b&&x.name.toLowerCase()===v.name.toLowerCase()))return {err:`A broker named ${v.name} already exists`};
+  if(b){Object.assign(b,{name:v.name,phone:v.phone,comm:v.comm});return `Broker ${v.name} updated`}S.brokers.push({id:'B'+Date.now(),name:v.name,phone:v.phone,comm:v.comm});return `Broker ${v.name} created`}});
+VIEWS.brokers=()=>{setTitle('Brokers');actions(ioActions(true)+createBtn('br-new','Create New Broker'));
+ const nS=id=>S.saudas.filter(s=>s.broker===id).length;
+ listPage({key:'brokers',ph:'Search brokers by name or phone…',title:'Brokers',what:'brokers',ncol:5,empty:'No brokers yet.',note:'More broker fields will come from the client\'s sheet.',
+  cols:'<th>Broker</th><th>Phone</th><th>Commission</th><th class="n">Saudas</th><th class="r">Actions</th>',
+  items:()=>S.brokers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(b=>({text:[b.name,b.phone,b.comm].join(' '),
+   html:`<tr><td><b>${esc(b.name)}</b></td><td>${esc(b.phone)||dash}</td><td>${esc(b.comm)||dash}</td><td class="n">${nS(b.id)}</td><td class="r"><div class="row">${editBtn('data-edit',b.id)}${nS(b.id)?'':delBtn('data-del',b.id)}</div></td></tr>`})),
+  bind:box=>{box.querySelectorAll('[data-edit]').forEach(x=>x.onclick=()=>brokerDialog(B(x.dataset.edit)));
+   box.querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>{const b=B(x.dataset.del);confirmDialog({title:'Delete Broker',text:`Are you sure you want to delete broker "${b.name}"? This action cannot be undone.`,onOk:()=>{S.brokers=S.brokers.filter(y=>y.id!==b.id);route();toast(`Broker ${b.name} deleted`)}})})}});
  document.getElementById('br-new').onclick=()=>brokerDialog(null);
- bindSearch('br-q',()=>view.querySelectorAll('tbody tr'));
- view.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>brokerDialog(B(b.dataset.edit)));
- view.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const n=B(b.dataset.del).name;S.brokers=S.brokers.filter(x=>x.id!==b.dataset.del);route();toast(`Broker ${n} deleted`)});};
+ bindIO({name:'brokers',what:'brokers',head:['Broker name','Phone','Commission','Saudas'],rows:()=>S.brokers.map(b=>[b.name,b.phone,b.comm,nS(b.id)]),
+  imp:recs=>{let n=0,sk=0;for(const r of recs){const name=r['broker name']||r['broker'];if(!name||S.brokers.some(x=>x.name.toLowerCase()===name.toLowerCase())){sk++;continue}
+   S.brokers.push({id:'B'+Date.now()+n,name,phone:r['phone']||'',comm:r['commission']||''});n++}
+   return `Imported ${n} broker${n===1?'':'s'}${sk?`; ${sk} skipped (already there or no name)`:''}`}});};
 
 /* ---------- Sauda ---------- */
 let sMode={edit:null,hist:null};
-VIEWS.sauda=()=>{setTitle('Sauda booking');actions(createBtn('newS','Create New Sauda'));
- view.innerHTML=searchCard('s-q','Search saudas by number, party or status…')+`<div class="card">${listHead('Saudas (in tons)',S.saudas.length,'saudas')}${saudaTable(false)}</div>`;
+VIEWS.sauda=()=>{setTitle('Sauda booking');actions(ioActions(false)+createBtn('newS','Create New Sauda'));
+ listPage({key:'sauda',ph:'Search saudas by number, party, type or status…',title:'Saudas (in tons)',what:'saudas',ncol:11,empty:'No saudas yet.',note:SAUDA_NOTE,cols:saudaHead(false),
+  items:()=>S.saudas.slice().reverse().map(s=>({text:[s.id,C(s.party).name,TYPE[s.type],s.status,pendingEdit(s.id)?'edit waiting for approval':'',B(s.broker).name].join(' '),html:saudaRow(s,false)})),
+  bind:box=>{box.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{if(pendingEdit(b.dataset.edit))return toast(`An edit of ${b.dataset.edit} is already waiting for approval`);saudaDialog(SD(b.dataset.edit))});
+   box.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{const x=SD(b.dataset.cancel);confirmDialog({title:'Cancel Sauda',text:`Are you sure you want to cancel sauda ${x.id} for ${C(x.party).name}? Nothing has been lifted on it. This action cannot be undone.`,ok:'Cancel sauda',cancel:'Keep sauda',
+    onOk:()=>{x.status='Cancelled';x.history.push({at:today(),by:'User',lines:['Sauda cancelled (nothing lifted)']});route();toast(`Sauda ${x.id} cancelled`)}})});
+   box.querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>histDialog(SD(b.dataset.hist)))}});
  document.getElementById('newS').onclick=()=>saudaDialog(null);
- bindSearch('s-q',()=>view.querySelectorAll('tbody tr'));
- view.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{if(pendingEdit(b.dataset.edit))return toast(`An edit of ${b.dataset.edit} is already waiting for approval`);saudaDialog(SD(b.dataset.edit))});
- view.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{const x=SD(b.dataset.cancel);x.status='Cancelled';x.history.push({at:today(),by:'User',lines:['Sauda cancelled (nothing lifted)']});route();toast(`Sauda ${x.id} cancelled`)});
- view.querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>histDialog(SD(b.dataset.hist)));};
+ bindIO({name:'saudas',what:'saudas',head:['Sauda','Booked on','Party','Broker','Type','Quantity','Unit','Booked (t)','Lifted (t)','Balance (t)','Terms','Lift-by date','Status','Item rates'],
+  rows:()=>S.saudas.map(s=>[s.id,dt(s.date),C(s.party).name,B(s.broker).name||'Direct',TYPE[s.type],s.qty,unitOf(s),r2(toTons(s,s.qty)),r2(lifted(s).t),r2(Math.max(0,bal(s).t)),s.terms,dt(s.loadBy),bal(s).u<=0&&s.status==='Open'?'Completed':s.status,s.items.map(i=>`${P(i.p).name} ₹${i.rate} ${BASIS[i.basis][0]}`).join('; ')])});};
 const histHtml=x=>{const pe=pendingEdit(x.id);return (x.history.length?x.history.map(h=>`<div class="alert o"><b>${dt(h.at)}</b> · ${esc(h.by)}<br>${h.lines.map(esc).join('<br>')}</div>`).join(''):'<p class="note">No changes since booking.</p>')+(pe?`<div class="alert a"><b>Edit waiting for approval (${pe.id})</b><br>${pe.lines.map(esc).join('<br>')}</div>`:'')};
 
 /* ---------- Loading schedule ---------- */
@@ -666,19 +776,24 @@ function schedForm(d,redraw){const s=SD(LS.sauda);
   const iss=issues();const id='L-0'+S.seq.l++;const aps=[];
   for(const x of iss.filter(x=>x.k==='var')){const aid='A-'+String(S.seq.a++).padStart(2,'0');S.approvals.push({id:aid,kind:'Quantity variance',ref:id,sauda:LS.sauda,from:'Loading schedule',at:today(),status:'Pending',lines:[x.t]});aps.push(aid)}
   if(s&&pendingEdit(s.id)&&iss.some(x=>x.k==='pen'))aps.push(pendingEdit(s.id).id);
-  S.schedules.push({id,party:LS.party,sauda:LS.sauda,broker:s?s.broker:LS.broker,date:LS.date,instr:LS.instr,status:!LS.sauda?'Sauda not linked':aps.length?'Waiting for approval':'Approved',approvals:aps,items:LS.items.map(i=>({v:i.v,q:+i.q,rate:i.rate===''?'':+i.rate}))});
+  clearSearches();S.schedules.push({id,party:LS.party,sauda:LS.sauda,broker:s?s.broker:LS.broker,date:LS.date,instr:LS.instr,status:!LS.sauda?'Sauda not linked':aps.length?'Waiting for approval':'Approved',approvals:aps,items:LS.items.map(i=>({v:i.v,q:+i.q,rate:i.rate===''?'':+i.rate}))});
   d.close();route();toast(aps.length?`Schedule ${id} created, waiting for approval`:`Schedule ${id} created`)};
  info();rows();}
-VIEWS.schedule=()=>{setTitle('Loading schedule');actions(createBtn('l-new','Create New Schedule'));
- view.innerHTML=searchCard('l-q','Search schedules by number, party, sauda or item…')+`<div class="card">${listHead('Loading schedules',S.schedules.length,'schedules')}<div class="scroll"><table class="stack"><thead><tr><th>Schedule</th><th>Loading date</th><th>Party</th><th>Sauda</th><th>Items</th><th>Status</th><th class="r">Actions</th></tr></thead><tbody>
- ${S.schedules.slice().reverse().map(l=>`<tr><td><b>${l.id}</b></td><td>${dt(l.date)}</td><td>${esc(C(l.party).name)}</td><td>${l.sauda||tag('Not linked','a')}</td><td>${l.items.map(i=>`${esc(V(i.v).name)}: ${f0(i.q)} ${V(i.v).unit==='ton'?'t':'bags'}`).join('<br>')}</td><td>${tag(l.status,l.status==='Approved'||l.status==='Dispatched'?'o':l.status==='Rejected'?'w':'a')}</td>
- <td class="r"><div class="row">${!l.sauda?`<select data-link="${l.id}" style="min-width:150px">${opt(S.saudas.filter(x=>x.party===l.party&&x.status==='Open'),'','id','Link sauda…')}</select>`:l.status==='Approved'?`<button class="sm" data-go="${l.id}">${ico('dispatch')}Dispatch</button>`:''}${l.status!=='Dispatched'?`<button class="sm danger" data-del="${l.id}">Delete</button>`:''}</div></td></tr>`).join('')||emptyRow(7,'No loading schedules yet.')}</tbody></table></div></div>`;
+const schStatus=l=>tag(l.status,l.status==='Approved'||l.status==='Dispatched'?'o':l.status==='Rejected'?'w':'a');
+const schBags=l=>l.items.reduce((a,i)=>a+(V(i.v).unit==='bag'?i.q:0),0),schWt=l=>l.items.reduce((a,i)=>a+i.q*(V(i.v).unit==='ton'?10:V(i.v).qtl),0);
+VIEWS.schedule=()=>{setTitle('Loading schedule');actions(ioActions(false)+createBtn('l-new','Create New Schedule'));
+ listPage({key:'schedule',ph:'Search schedules by number, party, sauda, item or status…',title:'Loading schedules',what:'schedules',ncol:7,empty:'No loading schedules yet.',
+  cols:'<th>Schedule</th><th>Loading date</th><th>Party</th><th>Sauda</th><th>Items</th><th>Status</th><th class="r">Actions</th>',
+  items:()=>S.schedules.slice().reverse().map(l=>({text:[l.id,dt(l.date),C(l.party).name,l.sauda||'not linked',l.status,...l.items.map(i=>V(i.v).name)].join(' '),
+   html:`<tr><td><b>${l.id}</b></td><td>${dt(l.date)}</td><td>${esc(C(l.party).name)}</td><td>${l.sauda||tag('Not linked','a')}</td><td>${l.items.map(i=>`${esc(V(i.v).name)}: ${f0(i.q)} ${V(i.v).unit==='ton'?'t':'bags'}`).join('<br>')}</td><td>${schStatus(l)}</td>
+   <td class="r"><div class="row">${!l.sauda?`<select data-link="${l.id}" style="min-width:150px" aria-label="Link a sauda to ${l.id}">${opt(S.saudas.filter(x=>x.party===l.party&&x.status==='Open'),'','id','Link sauda…')}</select>`:l.status==='Approved'?`<button class="sm" data-go="${l.id}">${ico('dispatch')}Dispatch</button>`:''}${l.status!=='Dispatched'?delBtn('data-del',l.id):''}</div></td></tr>`})),
+  bind:box=>{box.querySelectorAll('[data-link]').forEach(sel=>sel.onchange=()=>{const l=S.schedules.find(x=>x.id===sel.dataset.link);l.sauda=sel.value;l.broker=SD(sel.value).broker;l.status='Approved';route();toast(`Sauda ${l.sauda} linked to schedule ${l.id}`)});
+   /* Dispatch opens the dispatch dialog for this schedule, right here. */
+   box.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{D=newDraft(b.dataset.go);dispDialog()});
+   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;confirmDialog({title:'Delete Schedule',text:`Are you sure you want to delete loading schedule ${id}? This action cannot be undone.`,onOk:()=>{S.schedules=S.schedules.filter(x=>x.id!==id);route();toast(`Schedule ${id} deleted`)}})})}});
  document.getElementById('l-new').onclick=()=>{LS=newLS();schedDialog()};
- bindSearch('l-q',()=>view.querySelectorAll('tbody tr'));
- view.querySelectorAll('[data-link]').forEach(sel=>sel.onchange=()=>{const l=S.schedules.find(x=>x.id===sel.dataset.link);l.sauda=sel.value;l.broker=SD(sel.value).broker;l.status='Approved';route();toast(`Sauda ${l.sauda} linked to schedule ${l.id}`)});
- /* Dispatch opens the dispatch dialog for this schedule, right here. */
- view.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{D=newDraft(b.dataset.go);dispDialog()});
- view.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{S.schedules=S.schedules.filter(x=>x.id!==b.dataset.del);route();toast(`Schedule ${b.dataset.del} deleted`)});};
+ bindIO({name:'loading_schedules',what:'schedules',head:['Schedule','Loading date','Party','Sauda','Broker','Items','Bags','Weight (qtl)','Status','Instruction'],
+  rows:()=>S.schedules.map(l=>[l.id,dt(l.date),C(l.party).name,l.sauda||'Not linked',B(l.broker).name||'Direct',l.items.map(i=>`${V(i.v).name}: ${i.q} ${V(i.v).unit==='ton'?'t':'bags'}`).join('; '),schBags(l),r2(schWt(l)),l.status,l.instr||''])});};
 
 /* ---------- Dispatch ---------- */
 let D=null;
@@ -768,17 +883,21 @@ function dispForm(dd,redraw){const d=D;
  $('d-x').onclick=()=>dd.close();
  $('d-save').onclick=()=>{const c=calc(d);if(!c.s)return toast('Select a sauda first');if(!d.truck)return toast('Enter the truck number');if(!c.lines.length)return toast('Add at least one item');
   if(sch&&sch.status==='Dispatched')return toast(`${sch.id} is already dispatched`);if(sch&&sch.status!=='Approved')return toast(`${sch.id} is waiting for approval`);
-  const id=saveDispatch(clone(d));dd.close();route();toast(`Dispatch ${id} created · ₹${f2(c.grand)}`)};
+  clearSearches();const id=saveDispatch(clone(d));dd.close();route();toast(`Dispatch ${id} created · ₹${f2(c.grand)}`)};
  draw();}
 function dispDialog(){if(!D)D=defaultDraft();
  const dd=openDialog({title:'Create New Dispatch',desc:'Actual loading, freight and bill for one truck. This is the last step before Tally.',size:'xl',onClose:()=>{D=null}});
  const redraw=()=>keep(()=>dispForm(dd,redraw));dispForm(dd,redraw);dd.focus();return dd}
-VIEWS.dispatch=()=>{setTitle('Dispatch summary');actions(`<button class="ghost" id="d-sample">Check against sample sheet (CT 2206)</button>${createBtn('d-new','Create New Dispatch')}`);
- view.innerHTML=searchCard('d-q','Search dispatches by number, party, truck or sauda…')+`<div class="card">${listHead('Saved dispatches',S.dispatches.length,'dispatches')}<div class="scroll"><table class="stack"><thead><tr><th>Dispatch</th><th>Dispatch date</th><th>Party</th><th>Truck</th><th>Sauda</th><th class="n">Bags</th><th class="n">Weight (qtl)</th><th class="n">Grand total (₹)</th><th>Tally</th><th class="r">Actions</th></tr></thead><tbody>${S.dispatches.map(x=>`<tr><td><b>${x.id}</b></td><td>${dt(x.date)}</td><td>${esc(C(x.party).name)}</td><td>${esc(x.truck)}</td><td>${x.sauda}</td><td class="n">${f0(x.bags)}</td><td class="n">${f2(x.weight)}</td><td class="n">${f2(x.grand)}</td><td>${x.draft.tally?tag('Posted','o'):tag('Not posted','a')}</td><td class="r"><a href="#reports" data-rep="${x.id}"><button class="sm ghost" tabindex="-1">View sheet</button></a></td></tr>`).join('')||emptyRow(10,'No dispatches yet.')}</tbody></table></div></div>`;
+VIEWS.dispatch=()=>{setTitle('Dispatch summary');actions(`<button class="ghost" id="d-sample">Check against sample sheet (CT 2206)</button>${ioActions(false)}${createBtn('d-new','Create New Dispatch')}`);
+ listPage({key:'dispatch',ph:'Search dispatches by number, party, truck or sauda…',title:'Saved dispatches',what:'dispatches',ncol:10,empty:'No dispatches yet.',
+  cols:'<th>Dispatch</th><th>Dispatch date</th><th>Party</th><th>Truck</th><th>Sauda</th><th class="n">Bags</th><th class="n">Weight (qtl)</th><th class="n">Grand total (₹)</th><th>Tally</th><th class="r">Actions</th>',
+  items:()=>S.dispatches.slice().reverse().map(x=>({text:[x.id,dt(x.date),C(x.party).name,x.truck,x.sauda,x.draft.tally?'posted':'not posted'].join(' '),
+   html:`<tr><td><b>${x.id}</b></td><td>${dt(x.date)}</td><td>${esc(C(x.party).name)}</td><td>${esc(x.truck)}</td><td>${x.sauda}</td><td class="n">${f0(x.bags)}</td><td class="n">${f2(x.weight)}</td><td class="n">${f2(x.grand)}</td><td>${x.draft.tally?tag('Posted','o'):tag('Not posted','a')}</td><td class="r"><button class="sm ghost" data-rep="${x.id}">View sheet</button></td></tr>`})),
+  bind:box=>box.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>{RP={tab:'sheet',id:b.dataset.rep};location.hash='reports'})});
  document.getElementById('d-new').onclick=()=>{D=defaultDraft();dispDialog()};
  document.getElementById('d-sample').onclick=()=>{D=sample();dispDialog()};
- bindSearch('d-q',()=>view.querySelectorAll('tbody tr'));
- view.querySelectorAll('[data-rep]').forEach(a=>a.onclick=()=>{RP={tab:'sheet',id:a.dataset.rep}});};
+ bindIO({name:'dispatches',what:'dispatches',head:['Dispatch','Dispatch date','Party','Bill to','Truck','Sauda','Schedule','Bags','Weight (qtl)','Freight to pay','Bill amount','Grand total','WhatsApp','Tally','Maker','Checked by'],
+  rows:()=>S.dispatches.map(x=>{const c=calc(x.draft);return [x.id,dt(x.date),C(x.party).name,C(x.draft.billTo).name,x.truck,x.sauda,x.sch||'',x.bags,x.weight,r2(c.toPay),r2(c.bill),x.grand,x.draft.wa?'Sent':'',x.draft.tally?'Posted':'Not posted',x.draft.maker||'',x.draft.checker||'']})});};
 const saveDispatch=d=>{const c=calc(d);const id='D-'+S.seq.d++;S.dispatches.push({id,date:d.date,party:d.party,sch:d.sch,truck:d.truck,sauda:d.sauda,bags:c.bags,weight:r2(c.totWt),grand:c.grand,draft:d});const l=S.schedules.find(x=>x.id===d.sch);if(l)l.status='Dispatched';return id};
 
 /* ---------- Approvals ---------- */
