@@ -173,7 +173,7 @@ function DispForm({ init, close }: { init: DispatchDraft; close: () => void }) {
                         {l.ov !== '' ? <span className="below edited">edited</span> : l.si ? <span className="below">{BASIS[l.basis][0]}</span> : null}</span></td>
                       <td className="n">{l.katte || ''}</td><td className="n">{f2(l.rpu)}</td><td className="n">{l.rg != null ? f2(l.rg) : ''}</td>
                       <td className="n">{f2(l.fpb)}</td><td className="n"><b>{f2(l.net)}</b></td><td className="n">{f2(l.amt)}</td>
-                      <td><button className="sm ghost" aria-label="Remove item" onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })}>Remove</button></td>
+                      <td><button className="sm ghost" aria-label="Remove item" onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
                     </tr>
                   );
                 })}
@@ -195,7 +195,7 @@ function DispForm({ init, close }: { init: DispatchDraft; close: () => void }) {
                 {c.svc.length ? c.svc.map((x, i) => (
                   <tr key={i}><td>{x.name}</td>
                     <td className="n"><input className="num" type="number" inputMode="decimal" aria-label="Amount" value={d.svc[i].amt} onChange={(e) => set({ svc: d.svc.map((y, j) => (j === i ? { ...y, amt: num(e.target.value) } : y)) })} /></td>
-                    <td><button className="sm ghost" onClick={() => set({ svc: d.svc.filter((_, j) => j !== i) })}>Remove</button></td></tr>
+                    <td><button className="sm ghost" onClick={() => set({ svc: d.svc.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td></tr>
                 )) : <tr><td colSpan={3} className="note">No services yet.</td></tr>}
               </tbody>
             </table>

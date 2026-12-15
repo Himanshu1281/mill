@@ -1,5 +1,4 @@
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#111,#eaeaea);--mut:light-dark(#5b5f5c,#9aa09c);--line:light-dark(#e3e5e4,#262826);--soft:light-dark(#f4f6f5,#151615);--mint:#b8f5d0;--side:light-dark(#b8f5d0,#000);--sideink:light-dark(#0b0b0b,#b8f5d0);--warn:light-dark(#b42318,#ff8a80);--ok:light-dark(#0b6b3a,#7be3a4);--amber:light-dark(#8a5a00,#ffd37a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#111,#eaeaea);--mut:light-dark(#5b5f5c,#9aa09c);--line:light-dark(#e3e5e4,#262826);--soft:light-dark(#f4f6f5,#151615);--mint:#b8f5d0;--side:light-dark(#b8f5d0,#000);--sideink:light-dark(#0b0b0b,#b8f5d0);--warn:light-dark(#b42318,#ff8a80);--ok:light-dark(#0b6b3a,#7be3a4);--amber:light-dark(#8a5a00,#ffd37a)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -190,14 +189,9 @@ tr:has(.fld .below) td{padding-bottom:26px}
 .toast{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:16px 20px;box-shadow:0 10px 15px -3px rgb(0 0 0 / .1),0 4px 6px -4px rgb(0 0 0 / .1);font-weight:500}
 .byline{text-align:center;color:var(--mut);font-size:13px;padding:8px 0 0}
 .byline img{height:14px;vertical-align:-2px;margin-left:4px}
-.themebtn{display:inline-flex;align-items:center;gap:8px}
-.themebtn .i-sun{display:none}
-.isdark .themebtn .i-sun{display:inline}.isdark .themebtn .i-moon{display:none}
 .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px}
 .addrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
 .card>.note:last-child,.card>.scroll+.note{margin-top:12px}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .byline img{filter:brightness(0) invert(1)}}
-:root[data-theme=dark] .byline img{filter:brightness(0) invert(1)}
 .note:has(+.radio){display:block;font-size:14px;font-weight:500;color:var(--ink);margin-bottom:6px}
 .radio label{position:relative}
 .radio input[type=radio]{position:absolute;opacity:0;pointer-events:none}
@@ -292,8 +286,6 @@ aside .zbrand{display:inline-flex;align-items:center;margin-bottom:10px;padding:
 aside .zbrand img{height:20px;display:block}
 aside .zbrand:hover{opacity:.75}
 aside .zbrand:focus-visible{outline:2px solid #3b82f6;outline-offset:3px}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) aside .zbrand img{filter:brightness(0) invert(1)}}
-:root[data-theme=dark] aside .zbrand img{filter:brightness(0) invert(1)}
 aside .brand{display:flex;flex-direction:column;align-items:flex-start}
 /* paging bar */
 .card.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 24px}
@@ -397,3 +389,19 @@ aside .brand{position:relative}
  aside a{padding:12px}
 }
 @media print{.scrim,.menubtn{display:none!important}.app{display:block}}
+
+/* Phones: buttons inside cards (list rows, card headers) show only their icon; the text stays as the button's name for screen readers */
+@media (max-width:640px){
+ .stack td button:has(svg),.card>.hd .row button:has(svg){font-size:0;gap:0;width:40px;min-width:40px;height:40px;padding:0;flex:none}
+ .stack td button:has(svg) svg,.card>.hd .row button:has(svg) svg{width:18px;height:18px}
+ .stack td .row,.card>.hd .row{gap:8px}
+ /* filters fold away behind the Filters button */
+ .fbar:not(.fopen)>:not(.fq){display:none}
+ .fq .ftoggle{display:inline-flex}
+ .fq{display:flex;gap:8px;align-items:flex-end}
+ .fq>label{flex:1 1 auto}
+}
+.ftoggle{display:none;flex:none}
+.ftoggle .pill{margin-left:2px}
+.ftoggle.on{border-color:#3b82f6;color:#2563eb}
+.fq>label{display:flex;flex-direction:column;gap:6px}

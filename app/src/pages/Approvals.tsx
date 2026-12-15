@@ -1,7 +1,7 @@
 import { commit, S, useStore } from '../data/store';
 import { SD } from '../data/logic';
 import { dt, today } from '../lib/format';
-import { PageHead, Tag, toast } from '../ui/kit';
+import { Icon, PageHead, Tag, toast } from '../ui/kit';
 
 /* Sauda edits and loadings more than 5% over the sauda wait here. A change takes effect only once approved. */
 const act = (id: string, ok: boolean) => {
@@ -49,8 +49,8 @@ export default function Approvals() {
                   <td><Tag t={a.status} c={a.status === 'Pending' ? 'a' : a.status === 'Approved' ? 'o' : 'w'} /></td>
                   <td>{a.status === 'Pending' ? (
                     <div className="row" style={{ flexWrap: 'nowrap' }}>
-                      <button className="sm" onClick={() => act(a.id, true)}>Approve</button>
-                      <button className="sm danger" onClick={() => act(a.id, false)}>Reject</button>
+                      <button className="sm" onClick={() => act(a.id, true)}><Icon n="check" />Approve</button>
+                      <button className="sm danger" onClick={() => act(a.id, false)}><Icon n="x" />Reject</button>
                     </div>
                   ) : null}</td>
                 </tr>

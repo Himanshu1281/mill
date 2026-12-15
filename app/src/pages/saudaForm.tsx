@@ -110,7 +110,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
               <td className="n"><input className="num" type="number" inputMode="decimal" value={it.rate} placeholder="0.00" aria-label="Rate" onChange={(e) => setItem(i, { rate: e.target.value })} /></td>
               <td><select value={it.basis} aria-label="Rate basis" onChange={(e) => setItem(i, { basis: e.target.value as BasisKey })}>
                 {Object.entries(BASIS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></td>
-              <td><button className="sm ghost" onClick={() => set({ items: F.items.filter((_, j) => j !== i) })}>Remove</button></td>
+              <td><button className="sm ghost" onClick={() => set({ items: F.items.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
             </tr>
           )) : <tr><td colSpan={4} className="note">No items added yet. Add the first item below.</td></tr>}
         </tbody>

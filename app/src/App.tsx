@@ -31,30 +31,6 @@ const navFlag = (k: string, al: ReturnType<typeof alerts>) => {
   return m.some((x) => x[0] === 'w') ? 'red' : m.length ? 'amb' : '';
 };
 
-function useTheme() {
-  const mq = matchMedia('(prefers-color-scheme: dark)');
-  const read = () => { try { return localStorage.getItem('mill-theme'); } catch { return null; } };
-  const [saved, setSaved] = useState<string | null>(read);
-  const [sys, setSys] = useState(mq.matches);
-  useEffect(() => {
-    const f = () => setSys(mq.matches);
-    mq.addEventListener('change', f);
-    return () => mq.removeEventListener('change', f);
-  });
-  const dark = saved ? saved === 'dark' : sys;
-  useEffect(() => {
-    const r = document.documentElement;
-    if (saved) r.dataset.theme = saved; else delete r.dataset.theme;
-    r.classList.toggle('isdark', dark);
-  }, [saved, dark]);
-  const toggle = () => {
-    const n = dark ? 'light' : 'dark';
-    try { localStorage.setItem('mill-theme', n); } catch { /* private mode */ }
-    setSaved(n);
-  };
-  return { dark, toggle };
-}
-
 function Page({ k, arg }: { k: string; arg: string }) {
   switch (k) {
     case 'sauda': return <SaudaList />;
@@ -75,7 +51,6 @@ export default function App() {
   useStore();
   const [k, arg] = useRoute();
   const [menu, setMenu] = useState(false);
-  const { dark, toggle } = useTheme();
   const cur = SECTION[k] || k;
   const pc = pend(), al = alerts();
 
@@ -126,9 +101,6 @@ export default function App() {
           </div>
           <div className="row">
             <span className="note">Prototype · sample data · resets on refresh</span>
-            <button className="ghost sm themebtn" type="button" aria-pressed={dark} title={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggle}>
-              <Icon n={dark ? 'sun' : 'moon'} /><span className="themelab">{dark ? 'Light mode' : 'Dark mode'}</span>
-            </button>
           </div>
         </header>
         <main>

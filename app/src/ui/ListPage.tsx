@@ -26,6 +26,8 @@ export function ListPage(p: {
 }) {
   const st = lst(p.k);
   const [, force] = useState(0);
+  /* on phones the filters stay folded away behind a Filters button */
+  const [fOpen, setFOpen] = useState(false);
   const set = (fn: (s: LState) => void) => { fn(st); force((n) => n + 1); };
   const filters = p.filters || [];
   const pass = (i: Item) => filters.every((fl) => {
@@ -39,7 +41,8 @@ export function ListPage(p: {
     return !s || ([] as string[]).concat(v ?? []).map(String).includes(s);
   });
   const q = st.q.trim().toLowerCase();
-  const fOn = Object.values(st.f).some(Boolean);
+  const nOn = filters.filter((fl) => (fl.type === 'range' ? st.f[fl.k + 'From'] || st.f[fl.k + 'To'] : st.f[fl.k])).length;
+  const fOn = nOn > 0;
   const f = p.items.filter((i) => (!q || i.text.toLowerCase().includes(q)) && pass(i));
   const pages = Math.max(1, Math.ceil(f.length / PER));
   st.page = Math.min(Math.max(1, st.page), pages);
@@ -59,8 +62,13 @@ export function ListPage(p: {
     <>
       <div className="card search">
         {filters.length ? (
-          <div className="fbar">
-            <label className="fq">Search{search}</label>
+          <div className={'fbar' + (fOpen ? ' fopen' : '')}>
+            <div className="fq">
+              <label>Search{search}</label>
+              <button className={'ghost ftoggle' + (nOn ? ' on' : '')} aria-expanded={fOpen} onClick={() => setFOpen(!fOpen)}>
+                <Icon n="filter" />Filters{nOn ? <span className="pill">{nOn}</span> : null}
+              </button>
+            </div>
             {filters.map((fl) => fl.type === 'range' ? (
               <Fragment key={fl.k}>
                 <label>{fl.label} from<input type="date" value={st.f[fl.k + 'From'] || ''} onChange={(e) => set((s) => { s.f[fl.k + 'From'] = e.target.value; s.page = 1; })} /></label>

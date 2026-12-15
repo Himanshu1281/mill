@@ -181,7 +181,7 @@ function SchedForm({ close }: { close: () => void }) {
                       {v.unit === 'ton' ? <span className="below">in tons</span> : null}</span></td>
                     <td className="n">{f2((+it.q || 0) * (v.unit === 'ton' ? 10 : v.qtl))}</td>
                     <td className="n"><input className="num" type="number" inputMode="decimal" aria-label="Rate" placeholder="Optional" value={it.rate} onChange={(e) => setItem(i, { rate: e.target.value })} /></td>
-                    <td><button className="sm ghost" onClick={() => set({ items: L.items.filter((_, j) => j !== i) })}>Remove</button></td>
+                    <td><button className="sm ghost" onClick={() => set({ items: L.items.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
                   </tr>
                 );
               }) : <tr><td colSpan={5} className="note">No items yet.</td></tr>}
