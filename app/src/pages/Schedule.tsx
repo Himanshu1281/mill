@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { commit, S, useStore } from '../data/store';
 import {
-  B, BASIS, bal, byName, P, C, partyOpts, pName, qtyText, firstVar, lifted, nextApprovalId, pendingEdit, pendSched, saudaProducts, schBags, schQty, SD, schWhyNoDispatch, schWt, toTons, TYPE, unitOf, V,
+  B, BASIS, bal, byName, P, C, partyOpts, pName, qtyText, firstVar, lifted, nextApprovalId, pendingEdit, pendSched, samplesSent, saudaProducts, schBags, schQty, SD, schWhyNoDispatch, schWt, toTons, TYPE, unitOf, V,
 } from '../data/logic';
 import type { Schedule } from '../data/types';
 import { addDays, dt, f0, f2, r2, today } from '../lib/format';
@@ -27,7 +27,7 @@ function SchActions({ l, view = true, after }: { l: Schedule; view?: boolean; af
     </div>
   );
 }
-const itemsText = (l: Schedule) => l.items.map((i, j) => <div key={j}>{V(i.v).name}: {f0(i.q)} {V(i.v).unit === 'ton' ? 't' : 'bags'}</div>);
+const itemsText = (l: Schedule) => l.items.map((i, j) => <div key={j}>{V(i.v).name}{i.smp ? ' (sample)' : ''}: {f0(i.q)} {V(i.v).unit === 'ton' ? 't' : 'bags'}</div>);
 
 export function ScheduleList() {
   useStore();
@@ -61,7 +61,7 @@ export function ScheduleList() {
 }
 
 /* ---------- Create New Loading Schedule (dialog) ---------- */
-interface LSItem { v: string; q: string | number; rate: string | number }
+interface LSItem { v: string; q: string | number; rate: string | number; smp?: boolean }
 interface LS { party: string; sauda: string; broker: string; date: string; instr: string; items: LSItem[] }
 const newLS = (): LS => ({ party: 'C1', sauda: '', broker: '', date: addDays(1), instr: '', items: [{ v: 'V1', q: '', rate: '' }] });
 /* Create New Loading Schedule opens as its own full page, like Create Sauda. */
@@ -86,7 +86,13 @@ function SchedForm({ close }: { close: () => void }) {
   const { cur, pen } = s ? saudaProducts(s) : { cur: [] as string[], pen: [] as string[] };
   const allowed = s ? S.variants.filter((v) => cur.includes(v.p) || pen.includes(v.p)) : S.variants;
   const vName = (o: { name: string; p: string }) => o.name + (pen.includes(o.p) ? ' (sauda edit waiting for approval)' : '');
-  const inRows = new Set(L.items.map((i) => i.v));
+  const inRows = new Set(L.items.filter((i) => !i.smp).map((i) => i.v));
+  /* the sauda's samples still to send (not yet on a final dispatch or another open schedule) */
+  const smpLeft = (x: NonNullable<typeof s>) => (x.samples || []).map((m) => {
+    const other = pendSched(x).reduce((a, l) => a + l.items.reduce((b, i) => b + (i.smp && i.v === m.v ? +i.q || 0 : 0), 0), 0);
+    return { ...m, left: Math.max(0, +m.q - (samplesSent(x)[m.v] || 0) - other) };
+  });
+  const smpFree = s ? smpLeft(s).filter((m) => !L.items.some((i) => i.smp && i.v === m.v)) : [];
   const freeV = allowed.filter((v) => !inRows.has(v.id));
   const addList = freeV.length ? freeV : allowed;
   const [addV, setAddV] = useState('');
@@ -97,7 +103,7 @@ function SchedForm({ close }: { close: () => void }) {
     if (!s) return [] as { k: string; t: string }[];
     const out: { k: string; t: string }[] = [];
     const pe = pendingEdit(s.id);
-    if (L.items.some((it) => pen.includes(V(it.v).p))) out.push({ k: 'pen', t: `Uses item(s) from the sauda edit waiting for approval (${pe?.id}). The schedule will be waiting for approval.` });
+    if (L.items.some((it) => !it.smp && pen.includes(V(it.v).p))) out.push({ k: 'pen', t: `Uses item(s) from the sauda edit waiting for approval (${pe?.id}). The schedule will be waiting for approval.` });
     if (s.type !== 'truck') {
       const effQty = pe && pe.changes ? +pe.changes.qty : +s.qty;
       const reserved = pendSched(s).reduce((a, l) => a + schQty(s, l.items), 0);
@@ -127,7 +133,7 @@ function SchedForm({ close }: { close: () => void }) {
     S.schedules.push({
       id, party: L.party, sauda: L.sauda, broker: s ? s.broker : L.broker, date: L.date, instr: L.instr,
       status: !L.sauda ? 'Sauda not linked' : aps.length ? 'Waiting for approval' : 'Approved', approvals: aps,
-      items: L.items.map((i) => ({ v: i.v, q: +i.q, rate: i.rate === '' ? '' : +i.rate })),
+      items: L.items.map((i) => ({ v: i.v, q: +i.q, rate: i.smp ? '' : i.rate === '' ? '' : +i.rate, ...(i.smp ? { smp: true } : {}) })),
     });
     commit();
     close();
@@ -148,7 +154,8 @@ function SchedForm({ close }: { close: () => void }) {
             options={saudaOpts.map((x) => ({ v: x.id, t: `${x.id} · ${TYPE[x.type]} · ${qtyText(x, bal(x).u)} left` }))}
             onChange={(v) => {
               const x = SD(v);
-              set(x ? { sauda: v, broker: x.broker, items: x.items.map((i) => ({ v: firstVar(i.p) || '', q: '', rate: '' })).filter((i) => i.v) } : { sauda: v });
+              set(x ? { sauda: v, broker: x.broker, items: [...x.items.map((i) => ({ v: firstVar(i.p) || '', q: '', rate: '' })).filter((i) => i.v),
+                ...smpLeft(x).filter((m) => m.left > 0).map((m) => ({ v: m.v, q: m.left, rate: '', smp: true }))] } : { sauda: v });
             }} /></label>
           <label>Broker<Combo noun="broker" label="Broker" value={s ? s.broker : L.broker} disabled={!!s} pinned={[{ v: '', t: 'Direct, no broker' }]}
             options={byName(S.brokers).map((b) => ({ v: b.id, t: b.name }))} onChange={(v) => set({ broker: v })} /></label>
@@ -173,6 +180,7 @@ function SchedForm({ close }: { close: () => void }) {
                 <div><span className="note">Lift-by date</span><b>{dt(s.loadBy)}</b><span className="note">{B(s.broker).name || 'Direct'}, locked</span></div>
               </div>
               <div className="note">Rates: {s.items.map((i) => `${P(i.p).name} ₹${f0(i.rate)} ${BASIS[i.basis][0]}`).join(' · ')}</div>
+              {s.samples?.length ? <div className="note">Samples: {smpLeft(s).map((m) => `${V(m.v).name} ${f0(m.q)} at ₹${f2(m.rate)} (${f0(m.left)} left to send)`).join(' · ')}</div> : null}
             </div>
           )}
         </div>
@@ -188,11 +196,13 @@ function SchedForm({ close }: { close: () => void }) {
                 const v = V(it.v);
                 return (
                   <tr key={i}>
-                    <td><Combo noun="variant" label="Item" value={it.v} options={allowed.map((o) => ({ v: o.id, t: vName(o) }))} onChange={(x) => setItem(i, { v: x })} /></td>
+                    <td>{it.smp ? <span className="fld">{v.name} <Tag t="Sample" c="m" /><span className="below">from the sauda's samples</span></span>
+                      : <Combo noun="variant" label="Item" value={it.v} options={allowed.map((o) => ({ v: o.id, t: vName(o) }))} onChange={(x) => setItem(i, { v: x })} />}</td>
                     <td className="n"><span className="fld"><input className="num" type="number" inputMode="decimal" aria-label="Quantity" value={it.q} onChange={(e) => setItem(i, { q: e.target.value })} />
                       {v.unit === 'ton' ? <span className="below">in tons</span> : null}</span></td>
                     <td className="n">{f2((+it.q || 0) * (v.unit === 'ton' ? 10 : v.qtl))}</td>
-                    <td className="n"><input className="num" type="number" inputMode="decimal" aria-label="Rate" placeholder="Optional" value={it.rate} onChange={(e) => setItem(i, { rate: e.target.value })} /></td>
+                    <td className="n">{it.smp ? <span className="fld">{f2(s?.samples?.find((m) => m.v === it.v)?.rate || 0)}<span className="below">sample rate</span></span>
+                      : <input className="num" type="number" inputMode="decimal" aria-label="Rate" placeholder="Optional" value={it.rate} onChange={(e) => setItem(i, { rate: e.target.value })} />}</td>
                     <td><button className="sm ghost" onClick={() => set({ items: L.items.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
                   </tr>
                 );
@@ -206,6 +216,7 @@ function SchedForm({ close }: { close: () => void }) {
         <div className="addrow">
           <Combo noun="variant" label="Item to add" value={addPick} options={addList.map((o) => ({ v: o.id, t: vName(o) }))} onChange={setAddV} style={{ maxWidth: 260 }} />
           <button className="sm ghost" onClick={() => addPick && set({ items: [...L.items, { v: addPick, q: '', rate: '' }] })}><Icon n="plus" />Add item</button>
+          {smpFree.length ? <button className="sm ghost" onClick={() => set({ items: [...L.items, { v: smpFree[0].v, q: smpFree[0].left || '', rate: '', smp: true }] })}><Icon n="bag" />Add sample</button> : null}
         </div>
       </div>
       <div className="card">
@@ -273,7 +284,7 @@ export function ScheduleView({ id }: { id: string }) {
       ) : null}
       <div className="card"><h3 className="ih"><Icon n="products" />Items to load</h3>
         <div className="scroll"><table className="stack"><thead><tr><th>Item</th><th className="n">Quantity</th><th>Unit</th><th className="n">Weight (qtl)</th></tr></thead>
-          <tbody>{l.items.map((i, j) => { const v = V(i.v); return <tr key={j}><td>{v.name}</td><td className="n">{f0(i.q)}</td><td>{v.unit === 'ton' ? 't' : 'bags'}</td><td className="n">{f2(+i.q * (v.unit === 'ton' ? 10 : v.qtl))}</td></tr>; })}</tbody>
+          <tbody>{l.items.map((i, j) => { const v = V(i.v); return <tr key={j}><td>{v.name}{i.smp ? <> <Tag t="Sample" c="m" /></> : null}</td><td className="n">{f0(i.q)}</td><td>{v.unit === 'ton' ? 't' : 'bags'}</td><td className="n">{f2(+i.q * (v.unit === 'ton' ? 10 : v.qtl))}</td></tr>; })}</tbody>
         </table></div>
       </div>
       <div className="card"><PartyBox id={l.party} /></div>

@@ -35,6 +35,8 @@ export interface Broker {
   series?: string; next?: number;
 }
 export interface SaudaItem { p: string; rate: number | string; basis: BasisKey }
+/** a sample sent with the sauda: its own item, quantity and rate (₹ a bag or pack); it does not reduce the sauda balance */
+export interface SaudaSample { v: string; q: number | string; rate: number | string }
 export interface HistoryEntry { at: string; by: string; lines: string[] }
 export interface SaudaFields {
   type: SaudaType; party: string; broker: string; qty: number | string;
@@ -42,6 +44,7 @@ export interface SaudaFields {
   items: SaudaItem[]; loadBy: string; remark: string;
   /** by-bags saudas: the weight of one bag in kg (sauda balance goes down by weight) */
   bagKg?: number | string;
+  samples?: SaudaSample[];
 }
 export interface Sauda extends SaudaFields {
   id: string; date: string; status: 'Open' | 'Cancelled' | 'Closed'; history: HistoryEntry[];
@@ -49,7 +52,7 @@ export interface Sauda extends SaudaFields {
   approved?: boolean | 'rejected';
 }
 export type SchedStatus = 'Sauda not linked' | 'Waiting for approval' | 'Approved' | 'Rejected' | 'Dispatched';
-export interface SchedItem { v: string; q: number | string; rate?: number | string }
+export interface SchedItem { v: string; q: number | string; rate?: number | string; /** a sample item of the sauda */ smp?: boolean }
 export interface Schedule {
   id: string; party: string; sauda: string; broker: string; date: string; instr: string;
   status: SchedStatus; approvals: string[]; items: SchedItem[];
@@ -61,6 +64,8 @@ export interface DraftLine {
   sd?: string; from?: string;
   /** the variant as it was when this dispatch was saved, kept once the variant is later changed */
   snap?: Variant;
+  /** a sample item: its rate comes from the sauda's sample, and it does not reduce the sauda balance */
+  smp?: boolean;
 }
 export type WaTo = 'Party' | 'Broker' | 'Admin group';
 export interface WaSend { to: WaTo; at: string }

@@ -3,7 +3,7 @@ import { commit, S } from '../data/store';
 import {
   B, BASIS, bagKg, blankSauda, byName, C, partyOpts, diffSauda, nextApprovalId, pendingEdit, perTruckT, TYPE,
 } from '../data/logic';
-import type { BasisKey, Sauda, SaudaFields, SaudaType } from '../data/types';
+import type { BasisKey, Sauda, SaudaFields, SaudaSample, SaudaType } from '../data/types';
 import { clone, f0, today } from '../lib/format';
 import { go } from '../lib/router';
 import { Combo } from '../ui/Combo';
@@ -25,6 +25,8 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
     return n;
   });
   const setItem = (i: number, patch: Partial<SaudaFields['items'][number]>) => set({ items: F.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) });
+  const smps = F.samples || [];
+  const setSmp = (i: number, patch: Partial<SaudaSample>) => set({ samples: smps.map((it, j) => (j === i ? { ...it, ...patch } : it)) });
   const PG = !!ctx.page;
   const q = +F.qty || 0;
   const est = F.type === 'ton' ? '' : F.type === 'truck' ? `≈ ${f0(q * perTruckT(F))} t` : `= ${f0((q * bagKg(F)) / 1000)} t (${bagKg(F)} kg a bag)`;
@@ -40,7 +42,9 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
     if (F.type === 'bags' && !+(F.bagKg ?? 0)) return toast('Enter the weight of one bag');
     if (!F.items.length || F.items.some((i) => !+i.rate)) return toast('Enter a rate for every product');
     if (new Set(F.items.map((i) => i.p)).size !== F.items.length) return toast('The same product is listed twice');
-    const out: SaudaFields = { ...F, qty: +F.qty, truckWt: F.type === 'truck' ? +F.truckWt : '', bagKg: F.type === 'bags' ? +(F.bagKg ?? 0) : undefined, items: F.items.map((i) => ({ ...i, rate: +i.rate })) };
+    if (smps.some((x) => !+x.q || !+x.rate)) return toast('Enter the quantity and rate for every sample item');
+    if (new Set(smps.map((x) => x.v)).size !== smps.length) return toast('The same sample item is listed twice');
+    const out: SaudaFields = { ...F, samples: smps.map((x) => ({ v: x.v, q: +x.q, rate: +x.rate })), qty: +F.qty, truckWt: F.type === 'truck' ? +F.truckWt : '', bagKg: F.type === 'bags' ? +(F.bagKg ?? 0) : undefined, items: F.items.map((i) => ({ ...i, rate: +i.rate })) };
     if (!ctx.edit) {
       clearSearches();
       /* A broker with its own series numbers its saudas (e.g. RK-101); others use the mill's S- series. */
@@ -136,6 +140,34 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
       <button className="sm ghost" onClick={() => set({ items: [...F.items, { p: addPick, rate: '', basis: F.items[0]?.basis || '50kg' }] })}><Icon n="plus" />Add item</button>
     </div>
   ) : null;
+  /* Samples: their own item, quantity and rate (₹ a bag or pack, entered by hand). They don't reduce the sauda balance. */
+  const freeSmp = S.variants.filter((v) => !smps.some((x) => x.v === v.id));
+  const samples = (
+    <>
+      {smps.length ? (
+        <div className="scroll">
+          <table className="stack">
+            <thead><tr><th>Sample item (variant)</th><th className="n">Quantity (bags / packs)</th><th className="n">Rate (₹ a bag / pack)</th><th></th></tr></thead>
+            <tbody>
+              {smps.map((it, i) => (
+                <tr key={i}>
+                  <td><Combo noun="variant" label="Sample item" value={it.v} options={S.variants.map((v) => ({ v: v.id, t: v.name }))} onChange={(v) => setSmp(i, { v })} /></td>
+                  <td className="n"><input className="num" type="number" inputMode="decimal" value={it.q} placeholder="0" aria-label="Sample quantity" onChange={(e) => setSmp(i, { q: e.target.value })} /></td>
+                  <td className="n"><input className="num" type="number" inputMode="decimal" value={it.rate} placeholder="0.00" aria-label="Sample rate" onChange={(e) => setSmp(i, { rate: e.target.value })} /></td>
+                  <td><button className="sm ghost" onClick={() => set({ samples: smps.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="note" style={{ margin: '0 0 4px' }}>No samples. Add one if the party is to get a sample with this sauda.</p>}
+      {freeSmp.length ? (
+        <div className="addrow">
+          <button className="sm ghost" onClick={() => set({ samples: [...smps, { v: freeSmp[0].id, q: '', rate: '' }] })}><Icon n="plus" />Add sample item</button>
+        </div>
+      ) : null}
+    </>
+  );
   const remark = (
     <label style={PG ? undefined : { marginTop: 14 }}>Remark (other conditions)
       <textarea placeholder="Any specific instructions or conditions for this sauda…" value={F.remark} onChange={(e) => set({ remark: e.target.value })} /></label>
@@ -158,6 +190,10 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
         <div className="card">
           <div className="hd"><div><h3 className="ih"><Icon n="products" />Items</h3><span className="note">Base product rates only, entered by hand. Variant rates are worked out at loading and billing.</span></div></div>
           {table}{addRow}
+        </div>
+        <div className="card">
+          <div className="hd"><div><h3 className="ih"><Icon n="bag" />Sample items</h3><span className="note">Optional. A sample has its own item, quantity and rate, and does not reduce the sauda balance.</span></div></div>
+          {samples}
         </div>
         <div className="card">{remark}</div>
         <div className="pfoot">{btns}</div>
@@ -184,7 +220,10 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
         {terms}
         <h3 className="sub">Item-wise details</h3>
         <p className="note">Base product rates only, entered by hand. Variant rates are worked out at loading and billing.</p>
-        {table}{addRow}{remark}
+        {table}{addRow}
+        <h3 className="sub">Sample items</h3>
+        <p className="note">Optional. A sample has its own item, quantity and rate, and does not reduce the sauda balance.</p>
+        {samples}{remark}
         {ctx.edit ? <label style={{ marginTop: 12 }}>Reason for change<input value={reason} placeholder="e.g. party wants Maida in the same truck" onChange={(e) => setReason(e.target.value)} /></label> : null}
       </div>
       <div className="dlg-foot">{btns}</div>

@@ -182,7 +182,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
       if (!d.truck) return toast('Enter the truck number');
       if (!c.lines.length) return toast('Add at least one item');
       /* No dispatch of an item the sauda doesn't have: edit the sauda first (it goes for approval). */
-      const notIn = c.lines.find((l) => l.sx && !l.si);
+      const notIn = c.lines.find((l) => l.sx && (l.smp ? !l.smpOf : !l.si));
       if (notIn) return toast(`${notIn.v.name} is not in sauda ${notIn.sx!.id}. Edit the sauda to add it (it goes for approval), then dispatch.`);
       if (fixing && ex && editLeft(ex) <= 0) return toast(`The ${EDIT_HOURS}-hour correction window for ${ex.id} has closed`);
       if (!fixing) for (const l of picked) {
@@ -302,14 +302,14 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
                   const below = [l.v.unit === 'ton' ? 'in tons' : '', l.sch && df ? `${df > 0 ? '+' : ''}${f0(df)}%` : ''].filter(Boolean).join(' · ');
                   return (
                     <tr key={i}>
-                      <td>{l.v.name}{multi ? <span className="note"> · {l.sx?.id || d.sauda}</span> : null}{!l.si && l.sx ? <> <Tag t="Not in sauda" c="w" /></> : null}</td>
+                      <td>{l.v.name}{multi ? <span className="note"> · {l.sx?.id || d.sauda}</span> : null}{l.smp ? <> <Tag t={l.smpOf ? 'Sample' : 'Sample not in sauda'} c={l.smpOf ? 'm' : 'w'} /></> : !l.si && l.sx ? <> <Tag t="Not in sauda" c="w" /></> : null}</td>
                       <td className="n">{l.v.qtl}</td>
                       <td className="n"><span className="fld">{l.sch ?? '—'}{l.v.unit === 'ton' && l.sch != null ? <span className="below">in tons</span> : null}</span></td>
                       <td className="n"><span className="fld"><input className="num" type="number" inputMode="decimal" aria-label="Actual" value={l.act} onChange={(e) => setLine(i, { act: num(e.target.value) })} />
                         {below ? <span className={'below' + (Math.abs(df) > 5 ? ' warn' : '')}>{below}</span> : null}</span></td>
                       <td className="n"><span className="fld"><NumIn className="num" aria-label="Sauda rate" value={l.ov !== '' ? l.ov : l.base}
-                        onCommit={(v) => setLine(i, { ov: v === '' || (l.si && +v === +l.si.rate) ? '' : +v })} />
-                        {l.ov !== '' ? <span className="below edited">edited</span> : l.si ? <span className="below">{BASIS[l.basis]?.[0]}</span> : null}</span></td>
+                        onCommit={(v) => setLine(i, { ov: v === '' || (l.si && +v === +l.si.rate) || (l.smpOf && +v === +l.smpOf.rate) ? '' : +v })} />
+                        {l.ov !== '' ? <span className="below edited">edited</span> : l.smpOf ? <span className="below">sample, a {l.v.unit === 'ton' ? 'ton' : 'bag'}</span> : l.si ? <span className="below">{BASIS[l.basis]?.[0]}</span> : null}</span></td>
                       <td className="n">{l.katte ? <span className="fld">{f2(l.katte)}{l.v.packs ? <span className="below">{l.v.packs} packs</span> : null}</span> : ''}</td>
                       <td className="n">{f2(l.rpu)}</td><td className="n">{l.rg != null ? f2(l.rg) : ''}</td>
                       <td className="n">{f2(l.fpb)}</td><td className="n"><b>{f2(l.net)}</b></td><td className="n">{f2(l.amt)}</td>
@@ -472,7 +472,7 @@ function Sheet({ x }: { x: Dispatch }) {
         <thead><tr><th>Particulars</th><th>Bag weight</th><th>Katte</th><th>Sauda rate</th><th>Rate / unit</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead>
         <tbody>
           {c.lines.map((l, i) => (
-            <tr key={i}><td>{l.v.name}{c.sds.length > 1 ? ` (${l.sx?.id || d.sauda})` : ''}</td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.base)}</td><td className="n">{f2(l.rpu)}</td>
+            <tr key={i}><td>{l.v.name}{l.smp ? ' (sample)' : ''}{c.sds.length > 1 ? ` (${l.sx?.id || d.sauda})` : ''}</td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.base)}</td><td className="n">{f2(l.rpu)}</td>
               <td className="n">{l.rg != null ? f2(l.rg) : ''}</td><td className="n">{f2(l.fpb)}</td><td className="n">{f2(l.net)}</td><td className="n">{f2(l.amt)}</td></tr>
           ))}
           {c.svc.map((s, i) => <tr key={'s' + i}><td>{P(s.p).name} (service)</td><td colSpan={7}></td><td className="n">{f2(s.amt)}</td></tr>)}
