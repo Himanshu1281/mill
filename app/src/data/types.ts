@@ -79,6 +79,8 @@ export interface DispatchDraft {
   waTo?: WaTo[];
   /** cash discount, copied from the party when the dispatch is saved; afterwards only an admin changes it */
   cdPct?: number; cdDays?: number;
+  /** set when an admin changed the CD while making the dispatch: what changed and why */
+  cdNote?: string;
   svc: { p: string; amt: number | string }[]; lines: DraftLine[];
 }
 export interface Dispatch {

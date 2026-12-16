@@ -507,3 +507,6 @@ aside .brand{position:relative}
 .sacts{display:grid!important;grid-template-columns:max-content max-content 9.6em;justify-content:end}
 .sacts>button{justify-content:center}
 @media (max-width:640px){.stack td .sacts{grid-template-columns:repeat(3,40px);justify-content:start}}
+
+/* the admin CD change under the CD line of a dispatch */
+.cdrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 8px}

@@ -103,36 +103,27 @@ function WaBody({ x, close }: { x: Dispatch; close: () => void }) {
   );
 }
 
-/* ---------- Admin: change the cash discount on a saved dispatch, before it goes to the party ----------
-   The dispatch desk can't edit CD. An admin can, with a reason; it is logged, and if the summary was already sent it offers to send again. */
+/* ---------- Admin: change the cash discount while making the dispatch ----------
+   The CD comes from the party master. If it needs changing for this bill, an admin changes it here, before the
+   dispatch is created and sent, with a reason; the reason is saved in the dispatch's Corrections log. */
 const cdText = (p: number, days: number) => (p ? `${p}% if paid within ${days || '—'} days` : 'no CD');
-export const cdDialog = (x: Dispatch) => {
-  const c = calc(x.draft);
-  return formDialog({
-    title: `Change CD on ${x.id}`,
-    desc: `Admin only. Now: ${cdText(c.cdPct, c.cdDays)} (₹${f2(c.cd)} on a bill of ₹${f2(c.bill)}). The party master is not changed.`,
-    submit: 'Save CD', size: 'sm',
-    fields: [
-      { k: 'cd', label: 'Cash discount, CD (%)', type: 'number', step: '0.1', value: c.cdPct },
-      { k: 'days', label: 'CD if paid within (days)', type: 'number', value: c.cdDays || '' },
-      { k: 'why', label: 'Reason for the change', req: true, span: true, ph: 'e.g. agreed 1% with the party on the phone' },
-    ],
-    save: (v) => {
-      const p = +v.cd || 0, days = +v.days || 0;
-      if (p < 0 || p > 100) return { err: 'CD should be between 0 and 100%' };
-      if (p === c.cdPct && days === c.cdDays) return { err: 'Nothing changed' };
-      x.draft.cdPct = p; x.draft.cdDays = days;
-      (x.edits = x.edits || []).push({ at: today(), t: `CD changed by admin: ${cdText(c.cdPct, c.cdDays)} → ${cdText(p, days)}. Reason: ${v.why}` });
-      commit();
-      if (x.wa?.length) setTimeout(() => confirmDialog({
-        title: 'Send the corrected summary?', ok: 'Choose who to send to', cancel: 'Not now',
-        text: `${x.id} was already sent to ${[...new Set(x.wa!.map((w) => w.to))].join(', ')} with the old CD. Send the corrected summary again?`,
-        onOk: () => waDialog(x),
-      }), 0);
-      return `CD on ${x.id} changed to ${cdText(p, days)}`;
-    },
-  });
-};
+const cdDialog = (cur: { cdPct: number; cdDays: number; bill: number }, party: string, apply: (p: number, days: number, note: string) => void) => formDialog({
+  title: 'Change CD for this dispatch',
+  desc: `Admin only. From the party master: ${cdText(cur.cdPct, cur.cdDays)}. The party master is not changed.`,
+  submit: 'Use this CD', size: 'sm',
+  fields: [
+    { k: 'cd', label: 'Cash discount, CD (%)', type: 'number', step: '0.1', value: cur.cdPct },
+    { k: 'days', label: 'CD if paid within (days)', type: 'number', value: cur.cdDays || '' },
+    { k: 'why', label: 'Reason for the change', req: true, span: true, ph: `e.g. agreed 1% with ${party} on the phone` },
+  ],
+  save: (v) => {
+    const p = +v.cd || 0, days = +v.days || 0;
+    if (p < 0 || p > 100) return { err: 'CD should be between 0 and 100%' };
+    if (p === cur.cdPct && days === cur.cdDays) return { err: 'Nothing changed' };
+    apply(p, days, `CD changed by admin: ${cdText(cur.cdPct, cur.cdDays)} → ${cdText(p, days)}. Reason: ${v.why}`);
+    return `CD for this dispatch set to ${cdText(p, days)}`;
+  },
+});
 
 /* ---------- Create / continue / correct a dispatch: a full page ----------
    #dispatch-new            a new dispatch
@@ -202,9 +193,11 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
     }
     clearSearches();
     const to = state === 'Final' && !fixing ? d.waTo || [] : [];
+    const prevNote = ex?.draft.cdNote;
     const id = saveDispatch({ ...clone(d), waTo: [] }, state, editId);
     const rec = S.dispatches.find((y) => y.id === id)!;
     if (fixing) (rec.edits = rec.edits || []).push({ at: today(), t: 'Corrected after saving' });
+    if (d.cdNote && d.cdNote !== prevNote) (rec.edits = rec.edits || []).push({ at: today(), t: d.cdNote });
     if (to.length) waSend(rec, to);
     commit();
     go('dispatch-view/' + id);
@@ -384,13 +377,14 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             <div><span>Total amount (before freight)</span><b>{f2(c.gross)}</b></div>
             <div><span>Less freight to pay</span><span>− {f2(c.toPay)}</span></div>
             <div className="big"><span>Bill amount</span><span>{f2(c.bill)}</span></div>
-            {c.cdPct ? (
-              <>
-                <div><span>Cash discount, CD {c.cdPct}% if paid within {c.cdDays || '—'} days</span><span>− {f2(c.cd)}</span></div>
-                <div><span>Payable after CD</span><b>{f2(c.afterCd)}</b></div>
-                <p className="note" style={{ margin: '0 0 6px' }}>CD comes from the party master and can't be edited here. If it needs changing, an admin changes it on the saved dispatch, before it is sent to the party.</p>
-              </>
-            ) : null}
+            <div><span>Cash discount, {c.cdPct ? `CD ${c.cdPct}% if paid within ${c.cdDays || '—'} days` : 'no CD for this party'}</span><span>− {f2(c.cd)}</span></div>
+            {c.cdPct ? <div><span>Payable after CD</span><b>{f2(c.afterCd)}</b></div> : null}
+            <div className="cdrow">
+              <span className="note">{d.cdNote ? d.cdNote : 'CD comes from the party master. Only an admin can change it for this dispatch.'}</span>
+              <button type="button" className="sm ghost" onClick={() => cdDialog(
+                { cdPct: d.cdNote ? +(C(d.party).cd || 0) : c.cdPct, cdDays: d.cdNote ? +(C(d.party).cdDays || 0) : c.cdDays, bill: c.bill }, C(d.party).name,
+                (p, days, note) => set({ cdPct: p, cdDays: days, cdNote: note }))}><Icon n="pencil" />Change CD (admin)</button>
+            </div>
             <div><span>Total of item amounts</span><span>{f2(c.total)}</span></div>
             <div><span>TCS</span><input className="num" type="number" inputMode="decimal" aria-label="TCS" value={d.tcs} onChange={(e) => set({ tcs: num(e.target.value) })} /></div>
             <div><span>Other</span><input className="num" type="number" inputMode="decimal" aria-label="Other" value={d.other} onChange={(e) => set({ other: num(e.target.value) })} /></div>
@@ -435,7 +429,6 @@ export function DispatchView({ id }: { id: string }) {
           <>
             <button className="ghost" disabled={left <= 0} title={left <= 0 ? `Corrections are allowed for ${EDIT_HOURS} hours after saving` : undefined}
               onClick={() => dispOpen(x.id)}><Icon n="pencil" />{left > 0 ? `Correct (${leftText(left)} left)` : 'Correction window closed'}</button>
-            <button className="ghost" onClick={() => cdDialog(x)}><Icon n="pencil" />Change CD (admin)</button>
             <button className="ghost" onClick={() => waDialog(x)}><Icon n="send" />Send on WhatsApp</button>
             {d.tally ? null : <button onClick={() => { d.tally = true; commit(); toast(`Dispatch ${x.id} posted to Tally (simulated)`); }}>Post to Tally</button>}
           </>
