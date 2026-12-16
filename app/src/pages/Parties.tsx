@@ -9,9 +9,23 @@ import { useState } from 'react';
 /* Katte rate override by bag size (kg → key in quintals) */
 const KATTE: [string, string][] = [['5', '0.05'], ['10', '0.1'], ['20', '0.2'], ['25', '0.25'], ['26', '0.26']];
 const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
-/* PAN check: the format is checked here; the live system asks the PAN service whether it is active and linked with Aadhaar. */
-const panCheck = (p: string) => !p ? '' : /^\d+$/.test(p) ? 'IT number (not a PAN): no PAN check' : p.length < 10 ? '' : PAN_RE.test(p.toUpperCase())
-  ? 'Format OK · active / Aadhaar-linked status comes from the PAN service in the live system' : 'Not a valid PAN (should look like ABCDE1234F)';
+/* PAN check: active, and linked with Aadhaar. The live system asks the PAN service (a paid government-data service);
+   this demo gives a sample answer so the screen can be seen working. */
+const panCheck = (p: string) => {
+  if (!p) return '';
+  if (/^\d+$/.test(p)) return 'IT number (not a PAN): no PAN check';
+  if (p.length < 10) return '';
+  if (!PAN_RE.test(p.toUpperCase())) return 'Not a valid PAN (should look like ABCDE1234F)';
+  const linked = +p[8] % 2 === 0; // sample answer only
+  return `PAN active · ${linked ? 'Linked with Aadhaar' : 'Not linked with Aadhaar'} (sample result)`;
+};
+/* GST name lookup: the live system fills the registered name from the GST portal (a paid service).
+   The demo knows these sample GSTINs, so the screen can be seen working. */
+const GST_SAMPLE: Record<string, { name: string; addr: string; loc: string }> = {
+  '09AAACH7409R1ZZ': { name: 'Hari Om Flour Traders', addr: 'Naveen Mandi, Muzaffarnagar', loc: 'Muzaffarnagar' },
+  '07AABCS1429B1Z5': { name: 'Shiv Shakti Provision Store', addr: 'Azadpur Mandi, Delhi', loc: 'Delhi NCR' },
+  '05AAFCK2345L1ZQ': { name: 'Kumaon Grain Company', addr: 'Mukhani, Haldwani', loc: 'Haldwani' },
+};
 
 /* Like the reference: first choose Registered or Unregistered, then fill the details. Only name and location are required. */
 function partyForm(c: Party | null, reg: boolean, back?: () => void): FormOpts {
@@ -21,7 +35,7 @@ function partyForm(c: Party | null, reg: boolean, back?: () => void): FormOpts {
     fields: [
       { k: 'h1', label: 'Party', type: 'heading' },
       ...(reg || c ? [{ k: 'gstin', label: 'GSTIN/UIN', req: reg && !c, span: true, max: 15, upper: true, value: c?.gstin, ph: '15 characters, e.g. 09ABCDE1234F1Z5',
-        hint: 'State and PAN are filled in from the GSTIN. In the live system the registered name is also filled from the GST portal.' }] : []),
+        hint: 'The registered name, State and PAN fill in from the GSTIN. Demo GSTINs to try: 09AAACH7409R1ZZ, 07AABCS1429B1Z5.' }] : []),
       { k: 'name', label: 'Party name (official)', req: true, span: true, value: c?.name, ph: 'Name as on GST / bills' },
       { k: 'nick', label: 'Nickname', value: c?.nick, ph: 'Name used day to day', hint: 'Shown in lists and reports; bills keep the official name.' },
       { k: 'loc', label: 'Location', req: true, value: c?.loc, ph: 'e.g. Delhi NCR' },
@@ -32,14 +46,10 @@ function partyForm(c: Party | null, reg: boolean, back?: () => void): FormOpts {
       { k: 'owners', label: 'Proprietor / partners', span: true, value: c?.owners, ph: 'e.g. Ramesh Goyal (proprietor)', hint: 'So TDS deductions can be traced to the right firm.' },
       { k: 'places', label: 'Additional places of business', type: 'list', ph: 'place of business', value: JSON.stringify(c?.places || []),
         cols: [['addr', 'Address'], ['loc', 'Location'], ['state', 'State']] },
-      { k: 'h2', label: 'Phone and contacts', type: 'heading' },
+      { k: 'h2', label: 'Phone numbers', type: 'heading' },
       { k: 'phone', label: 'Primary phone', type: 'tel', third: true, value: c?.phone, ph: 'Main number' },
       { k: 'phone2', label: 'Second phone', type: 'tel', third: true, value: c?.phone2, ph: 'Optional' },
       { k: 'phone3', label: 'Third phone', type: 'tel', third: true, value: c?.phone3, ph: 'Optional' },
-      { k: 'contact', label: 'Contact person', value: c?.contact, ph: 'Name' },
-      { k: 'contactPh', label: 'Contact person phone', type: 'tel', value: c?.contactPh, ph: 'Number' },
-      { k: 'accountant', label: 'Accountant', value: c?.accountant, ph: 'Name' },
-      { k: 'accountantPh', label: 'Accountant phone', type: 'tel', value: c?.accountantPh, ph: 'Number' },
       { k: 'h3', label: 'Payment terms', type: 'heading' },
       { k: 'payDays', label: 'Payment due in (days)', type: 'number', third: true, value: c?.payDays ?? '', ph: 'e.g. 15' },
       { k: 'cd', label: 'Cash discount, CD (%)', type: 'number', step: '0.1', third: true, value: c?.cd ?? '', ph: 'e.g. 1.5' },
@@ -47,12 +57,18 @@ function partyForm(c: Party | null, reg: boolean, back?: () => void): FormOpts {
       { k: 'h4', label: 'GST and katte rates', type: 'heading' },
       { k: 'gst', label: 'GST on taxable items (%)', type: 'number', step: '0.5', third: true, value: c ? c.gst : '2.5' },
       ...KATTE.map(([kg, q]) => ({ k: 'k' + kg, label: `Katte rate, ${kg} kg (₹)`, type: 'number', third: true, value: c?.katte?.[q] ?? '', ph: 'Product default' })),
+      { k: 'h5', label: 'Contact person and accountant', type: 'heading' },
+      { k: 'contact', label: 'Contact person', value: c?.contact, ph: 'Name' },
+      { k: 'contactPh', label: 'Contact person phone', type: 'tel', value: c?.contactPh, ph: 'Number' },
+      { k: 'accountant', label: 'Accountant', value: c?.accountant, ph: 'Name' },
+      { k: 'accountantPh', label: 'Accountant phone', type: 'tel', value: c?.accountantPh, ph: 'Number' },
     ],
     onField: (k, v) => {
       if (k === 'pan') return { panStatus: panCheck(v) };
       if (k !== 'gstin') return;
       const x = fromGst(v);
-      return { ...(x.state ? { state: x.state } : {}), ...(v.length >= 12 ? { pan: x.pan, panStatus: panCheck(x.pan) } : {}) };
+      const reg = GST_SAMPLE[v.toUpperCase()];
+      return { ...(x.state ? { state: x.state } : {}), ...(v.length >= 12 ? { pan: x.pan, panStatus: panCheck(x.pan) } : {}), ...(reg || {}) };
     },
     save: (v) => {
       const g = v.gstin || '';

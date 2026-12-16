@@ -221,7 +221,7 @@ export function FormBody({ o, close }: { o: FormOpts; close: () => void }) {
           <ListField key={f.k} f={f} value={v[f.k]} onChange={(x) => change(f.k, x)} />
         ) : (
           <label key={f.k} className={f.span ? 'span2' : f.third ? 'third' : ''}>{f.label}{f.req ? ' *' : ''}
-            {f.readonly ? <input readOnly tabIndex={-1} className={'ro' + (/^Not /.test(v[f.k] || '') ? ' bad' : v[f.k] ? ' good' : '')} value={v[f.k]} placeholder={f.ph} /> : f.type === 'select' ? (
+            {f.readonly ? <input readOnly tabIndex={-1} className={'ro' + (/(^Not |Not linked)/.test(v[f.k] || '') ? ' bad' : v[f.k] ? ' good' : '')} value={v[f.k]} placeholder={f.ph} /> : f.type === 'select' ? (
               f.combo ? <ComboLazy noun={f.combo} label={f.label} value={v[f.k]} opts={f.opts || []} onChange={(x) => change(f.k, x)} />
                 : <select ref={(e) => { refs.current[f.k] = e; }} value={v[f.k]} onChange={(e) => change(f.k, e.target.value)}>{(f.opts || []).map(([a, b]) => <option key={a} value={a}>{b}</option>)}</select>
             ) : f.type === 'textarea' ? (

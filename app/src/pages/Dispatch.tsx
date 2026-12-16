@@ -159,6 +159,9 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
       if (!c.sds.length) return toast('Select a sauda first');
       if (!d.truck) return toast('Enter the truck number');
       if (!c.lines.length) return toast('Add at least one item');
+      /* No dispatch of an item the sauda doesn't have: edit the sauda first (it goes for approval). */
+      const notIn = c.lines.find((l) => l.sx && !l.si);
+      if (notIn) return toast(`${notIn.v.name} is not in sauda ${notIn.sx!.id}. Edit the sauda to add it (it goes for approval), then dispatch.`);
       if (fixing && ex && editLeft(ex) <= 0) return toast(`The ${EDIT_HOURS}-hour correction window for ${ex.id} has closed`);
       if (!fixing) for (const l of picked) {
         if (!l.sauda) return toast(`${l.id} has no sauda linked yet`);
@@ -220,8 +223,11 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
           <h3 className="ih"><Icon n="truck" />Freight</h3>
           {c.exmill ? (
             <>
-              <div className="alert a" style={{ marginTop: 12 }}>{multi ? 'Every sauda in this truck is Ex-Mill' : 'Ex-Mill sauda'}: no freight to enter.</div>
-              <div className="grid" style={{ marginTop: 12, maxWidth: 260 }}>{field('GST on taxable items (%)', 'gst', { type: 'number', step: '0.5', numeric: true })}</div>
+              <div className="alert a" style={{ marginTop: 12 }}>{multi ? 'Every sauda in this truck is Ex-Mill' : 'Ex-Mill sauda'}: the party arranges the truck, so freight stays blank and locked.</div>
+              <div className="grid" style={{ marginTop: 12 }}>
+                {['Truck weight (qtl)', 'Freight rate (₹/qtl)', 'Advance (₹)', 'Balance held till delivery (₹)'].map((x) => <label key={x}>{x}<input disabled value="" placeholder="Ex-Mill" /></label>)}
+                {field('GST on taxable items (%)', 'gst', { type: 'number', step: '0.5', numeric: true })}
+              </div>
             </>
           ) : (
             <>
