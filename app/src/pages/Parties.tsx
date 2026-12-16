@@ -2,7 +2,7 @@ import { commit, S, useStore } from '../data/store';
 import { byName, C, fromGst, GSTIN_RE, partyPan, partyState } from '../data/logic';
 import type { Party } from '../data/types';
 import { f0, uniq } from '../lib/format';
-import { confirmDialog, Dash, FormBody, Icon, openDialog, PageHead, Tag, toast, updateDialog, type FormOpts } from '../ui/kit';
+import { blockedDialog, confirmDialog, Dash, FormBody, Icon, openDialog, PageHead, Tag, toast, updateDialog, usageText, type FormOpts } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 import { useState } from 'react';
 
@@ -103,7 +103,12 @@ const partyDialog = (c: Party | null) => {
 
 const HEAD = ['Party name', 'Nickname', 'GSTIN/UIN', 'PAN/IT No', 'State', 'Location', 'Address', 'Phone', 'Phone 2', 'Phone 3', 'Contact person', 'Contact phone', 'Accountant', 'Accountant phone',
   'Proprietor / partners', 'Payment days', 'CD (%)', 'CD days', 'Registration', 'GST (%)', 'Katte rate 5 kg', 'Katte rate 10 kg', 'Katte rate 20 kg', 'Katte rate 25 kg', 'Katte rate 26 kg', 'Other places of business'];
-const used = (id: string) => S.saudas.some((s) => s.party === id) || S.schedules.some((s) => s.party === id) || S.dispatches.some((d) => d.party === id);
+/** Records that name this party: they keep it, so it can't be deleted while any exist. */
+const usage = (id: string) => usageText([
+  [S.saudas.filter((s) => s.party === id).length, 'sauda'],
+  [S.schedules.filter((s) => s.party === id).length, 'loading schedule'],
+  [S.dispatches.filter((d) => d.party === id || d.draft.billTo === id || d.draft.shipTo === id).length, 'dispatch'],
+]);
 
 export default function Parties() {
   useStore();
@@ -119,10 +124,11 @@ export default function Parties() {
         <td>{Object.keys(c.katte).length ? Object.entries(c.katte).map(([w, r]) => `${f0(+w * 100)} kg: ₹${r}`).join(', ') : <span className="note">Product default</span>}</td>
         <td className="r"><div className="row">
           <button className="sm ghost" onClick={() => partyDialog(C(c.id))}><Icon n="pencil" />Edit</button>
-          {used(c.id) ? null : <button className="sm danger" onClick={() => confirmDialog({
+          <button className="sm danger" onClick={() => usage(c.id) ? blockedDialog("Can't delete this party",
+            `${c.name} is on ${usage(c.id)}, so it can't be deleted: those records keep their party. You can still edit it.`) : confirmDialog({
             title: 'Delete Party', text: `Are you sure you want to delete party "${c.name}"? This action cannot be undone.`,
             onOk: () => { S.parties = S.parties.filter((x) => x.id !== c.id); commit(); toast(`Party ${c.name} deleted`); },
-          })}><Icon n="trash" />Delete</button>}
+          })}><Icon n="trash" />Delete</button>
         </div></td>
       </tr>
     ),

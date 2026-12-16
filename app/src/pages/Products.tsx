@@ -2,7 +2,7 @@ import { commit, S, useStore } from '../data/store';
 import { P, usedP, usedV } from '../data/logic';
 import type { Product } from '../data/types';
 import { f0 } from '../lib/format';
-import { confirmDialog, Dash, formDialog, Icon, PageHead, Tag, toast } from '../ui/kit';
+import { blockedDialog, confirmDialog, Dash, formDialog, Icon, PageHead, Tag, toast } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
 const productDialog = (p: Product | null) => formDialog({
@@ -57,10 +57,11 @@ export default function Products() {
             <div className="row">
               {p.cat !== 'Services' ? <button className="sm ghost" onClick={() => variantDialog(p.id)}><Icon n="plus" />New variant</button> : null}
               <button className="sm ghost" onClick={() => productDialog(p)}><Icon n="pencil" />Edit</button>
-              {usedP(p.id) ? null : <button className="sm danger" onClick={() => confirmDialog({
+              <button className="sm danger" onClick={() => usedP(p.id) ? blockedDialog("Can't delete this product",
+                `${p.name} is used on saudas, loading schedules or dispatches, so it can't be deleted. You can still edit it.`) : confirmDialog({
                 title: 'Delete Product', text: `Are you sure you want to delete product "${p.name}" and its variants? This action cannot be undone.`,
                 onOk: () => { S.products = S.products.filter((x) => x.id !== p.id); S.variants = S.variants.filter((v) => v.p !== p.id); commit(); toast(`Product ${p.name} deleted`); },
-              })}><Icon n="trash" />Delete</button>}
+              })}><Icon n="trash" />Delete</button>
             </div>
           </div>
           {vs.length ? (
@@ -71,10 +72,10 @@ export default function Products() {
                   <tr key={v.id}>
                     <td>{v.name}</td><td>{v.unit === 'ton' ? 'Loose, by ton' : 'Bag'}</td><td className="n">{v.qtl}</td><td>{v.colour || <Dash />}</td>
                     <td className="n">{f0(v.bardana * 100)}</td><td>{v.tax ? <Tag t="Taxable" c="a" /> : <Tag t="Exempt" c="o" />}</td><td className="n">{v.katte || '—'}</td>
-                    <td className="r">{usedV(v.id) ? <span className="note">In use</span> : <button className="sm danger" onClick={() => confirmDialog({
+                    <td className="r"><button className="sm danger" onClick={() => usedV(v.id) ? blockedDialog("Can't delete this variant", `${v.name} is on loading schedules or dispatches, so it can't be deleted. You can still edit it.`) : confirmDialog({
                       title: 'Delete Variant', text: `Are you sure you want to delete variant "${v.name}"? This action cannot be undone.`,
                       onOk: () => { S.variants = S.variants.filter((x) => x.id !== v.id); commit(); toast(`Variant ${v.name} deleted`); },
-                    })}><Icon n="trash" />Delete</button>}</td>
+                    })}><Icon n="trash" />Delete</button></td>
                   </tr>
                 ))}</tbody>
               </table>

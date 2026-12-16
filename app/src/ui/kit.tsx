@@ -115,6 +115,17 @@ export function DialogHost() {
 
 /* ---------- confirm: delete, cancel, unlink ----------
    reason: ask why (required). match: the user types this (e.g. the sauda number) to enable the button. */
+/** Shown instead of a delete confirmation when the record is still used elsewhere. */
+export function blockedDialog(title: string, text: string) {
+  return openDialog({ title, desc: text, size: 'sm', body: (close) => <div className="dlg-foot"><button onClick={close}>OK</button></div> });
+}
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : /(ch|sh|s|x)$/.test(w) ? 'es' : 's'}`;
+/** "2 saudas, 1 loading schedule and 3 dispatches" (zeros left out) */
+export const usageText = (parts: [number, string][]) => {
+  const p = parts.filter(([n]) => n > 0).map(([n, w]) => plural(n, w));
+  return p.length > 1 ? p.slice(0, -1).join(', ') + ' and ' + p[p.length - 1] : p[0] || '';
+};
+
 export function confirmDialog(o: { title: string; text: string; ok?: string; cancel?: string; reason?: string; match?: string; onOk: (why: string) => void }) {
   return openDialog({ title: o.title, desc: o.text, size: 'sm', body: (close) => <ConfirmBody o={o} close={close} /> });
 }

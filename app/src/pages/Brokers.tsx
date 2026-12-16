@@ -1,7 +1,7 @@
 import { commit, S, useStore } from '../data/store';
 import { B, byName } from '../data/logic';
 import type { Broker } from '../data/types';
-import { confirmDialog, Dash, formDialog, Icon, PageHead, toast } from '../ui/kit';
+import { blockedDialog, confirmDialog, Dash, formDialog, Icon, PageHead, toast, usageText } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
 const commText = (t: string, v: string | number) => (v === '' || v == null ? '' : t === '%' ? `${v}%` : `₹${v} / bag`);
@@ -42,6 +42,7 @@ const brokerDialog = (b: Broker | null) => formDialog({
   },
 });
 const nS = (id: string) => S.saudas.filter((s) => s.broker === id).length;
+const usage = (id: string) => usageText([[nS(id), 'sauda'], [S.schedules.filter((s) => s.broker === id).length, 'loading schedule']]);
 
 export default function Brokers() {
   useStore();
@@ -52,10 +53,11 @@ export default function Brokers() {
         <td>{b.comm || <Dash />}</td><td>{b.series ? `${b.series}-${b.next || 101}` : <span className="note">S- series</span>}</td><td className="n">{nS(b.id)}</td>
         <td className="r"><div className="row">
           <button className="sm ghost" onClick={() => brokerDialog(B(b.id))}><Icon n="pencil" />Edit</button>
-          {nS(b.id) ? null : <button className="sm danger" onClick={() => confirmDialog({
+          <button className="sm danger" onClick={() => usage(b.id) ? blockedDialog("Can't delete this broker",
+            `${b.name} is on ${usage(b.id)}, so it can't be deleted: those records keep their broker. You can still edit it.`) : confirmDialog({
             title: 'Delete Broker', text: `Are you sure you want to delete broker "${b.name}"? This action cannot be undone.`,
             onOk: () => { S.brokers = S.brokers.filter((y) => y.id !== b.id); commit(); toast(`Broker ${b.name} deleted`); },
-          })}><Icon n="trash" />Delete</button>}
+          })}><Icon n="trash" />Delete</button>
         </div></td></tr>
     ),
   }));
