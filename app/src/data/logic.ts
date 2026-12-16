@@ -45,16 +45,10 @@ export const bal = (s: Sauda) => {
   const l = lifted(s);
   return { u: +s.qty - l.u, t: toTons(s, s.qty) - l.t };
 };
-/** sample bags/packs already sent on final dispatches, by variant */
-export const samplesSent = (s: Sauda) => {
-  const m: Record<string, number> = {};
-  for (const d of dispOf(s)) for (const l of d.draft.lines) if (l.smp && lineSd(d.draft, l) === s.id) m[l.v] = (m[l.v] || 0) + (+l.act || 0);
-  return m;
-};
 export const pendSched = (s: Sauda) => S.schedules.filter((l) => l.sauda === s.id && l.status !== 'Dispatched');
 export const schQty = (s: Sauda, items: SchedItem[]) =>
   items.reduce((a, it) => {
-    const v = V(it.v), q = it.smp ? 0 : +it.q || 0;
+    const v = V(it.v), q = +it.q || 0;
     return a + (s.type === 'bags' ? (q * kgOf(v)) / bagKg(s) : s.type === 'ton' ? (q * kgOf(v)) / 1000 : 0);
   }, 0);
 export const pendingNew = (sid: string) =>
@@ -127,13 +121,6 @@ export const diffSauda = (a: SaudaFields, b: SaudaFields) => {
       L.push(`Rate: ${P(it.p).name} ₹${f0(o.rate)} ${BASIS[o.basis][0]} → ₹${f0(it.rate)} ${BASIS[it.basis][0]}`);
   }
   for (const o of a.items) if (!b.items.find((x) => x.p === o.p)) L.push(`Removed ${P(o.p).name}`);
-  const sm = (x: SaudaFields) => x.samples || [];
-  for (const it of sm(b)) {
-    const o = sm(a).find((x) => x.v === it.v);
-    if (!o) L.push(`Added sample ${V(it.v).name}: ${f0(it.q)} at ₹${f0(it.rate)}`);
-    else if (+o.q !== +it.q || +o.rate !== +it.rate) L.push(`Sample ${V(it.v).name}: ${f0(o.q)} at ₹${f0(o.rate)} → ${f0(it.q)} at ₹${f0(it.rate)}`);
-  }
-  for (const o of sm(a)) if (!sm(b).find((x) => x.v === o.v)) L.push(`Removed sample ${V(o.v).name}`);
   if ((a.remark || '') !== (b.remark || '')) L.push('Remark changed');
   return L;
 };
@@ -156,7 +143,7 @@ export const schWhyNoDispatch = (l: Schedule) =>
 
 /* ---------- dispatch: the client's Excel formulas ---------- */
 const linesOf = (l: Schedule): DraftLine[] =>
-  l.items.map((i) => ({ v: i.v, sch: +i.q, act: +i.q, ov: i.rate === '' || i.rate == null ? '' : i.rate, sd: l.sauda, from: l.id, ...(i.smp ? { smp: true } : {}) }));
+  l.items.map((i) => ({ v: i.v, sch: +i.q, act: +i.q, ov: i.rate === '' || i.rate == null ? '' : i.rate, sd: l.sauda, from: l.id }));
 export const newDraft = (schId: string): DispatchDraft => {
   const l = S.schedules.find((x) => x.id === schId);
   const p = l ? l.party : 'C1';
@@ -201,10 +188,9 @@ export const calc = (d: DispatchDraft) => {
   const katteOf = (qtl: number, dflt: number) => party.katte?.[String(qtl)] ?? dflt ?? 0;
   const lines = d.lines.map((l) => {
     const v = l.snap || V(l.v), sx = SD(lineSd(d, l));
-    /* A sample takes its own rate (₹ a bag or pack) from the sauda's sample list. */
-    const smp = l.smp ? sx?.samples?.find((x) => x.v === l.v) : undefined;
+    /* A sample has its own rate (₹ a bag or pack), typed in on the dispatch. */
     const si = l.smp ? undefined : sx && sx.items.find((i) => i.p === v.p);
-    const base = l.ov !== '' ? +l.ov : smp ? +smp.rate : si ? +si.rate : 0;
+    const base = l.ov !== '' ? +l.ov : si ? +si.rate : 0;
     const basis: BasisKey = si ? si.basis : '50kg';
     /* Katte is added after the rate is turned into the bag's weight; a bag of small packs adds it per pack. */
     const katte = l.smp ? 0 : v.packs ? katteOf(v.packQtl || 0, v.katte) * v.packs : v.unit === 'bag' ? katteOf(v.qtl, v.katte) : 0;
@@ -213,7 +199,7 @@ export const calc = (d: DispatchDraft) => {
     const rpu = l.smp ? r2(base) : r2(r2((base / bk) * kg) + katte);
     const g = v.tax ? +d.gst : 0;
     const rg = rpu * (1 + g / 100);
-    return { ...l, v, sx, si, smpOf: smp, base, basis, katte, rpu, rg: v.tax ? r2(rg) : null, rgRaw: v.tax ? rg : rpu, wt: (+l.act || 0) * v.qtl, fpb: 0, net: 0, amt: 0 };
+    return { ...l, v, sx, si, base, basis, katte, rpu, rg: v.tax ? r2(rg) : null, rgRaw: v.tax ? rg : rpu, wt: (+l.act || 0) * v.qtl, fpb: 0, net: 0, amt: 0 };
   });
   const totWt = lines.reduce((a, l) => a + l.wt, 0);
   const frTotal = exmill ? 0 : (+d.weight || 0) * (+d.frRate || 0);

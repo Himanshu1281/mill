@@ -510,3 +510,6 @@ aside .brand{position:relative}
 
 /* the admin CD change under the CD line of a dispatch */
 .cdrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 8px}
+
+/* an add row with two buttons (Add item, Add as sample): the picker takes its own line on phone */
+@media (max-width:699px){.addrow:has(>button+button){flex-wrap:wrap}.addrow:has(>button+button) .combo{flex:1 1 100%}.addrow:has(>button+button)>button{flex:1 1 0}}

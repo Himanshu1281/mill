@@ -181,8 +181,10 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
       if (!c.sds.length) return toast('Select a sauda first');
       if (!d.truck) return toast('Enter the truck number');
       if (!c.lines.length) return toast('Add at least one item');
+      const badSmp = c.lines.find((l) => l.smp && (!+l.act || !+l.base));
+      if (badSmp) return toast(`Enter the quantity and rate for the sample ${badSmp.v.name}`);
       /* No dispatch of an item the sauda doesn't have: edit the sauda first (it goes for approval). */
-      const notIn = c.lines.find((l) => l.sx && (l.smp ? !l.smpOf : !l.si));
+      const notIn = c.lines.find((l) => l.sx && !l.smp && !l.si);
       if (notIn) return toast(`${notIn.v.name} is not in sauda ${notIn.sx!.id}. Edit the sauda to add it (it goes for approval), then dispatch.`);
       if (fixing && ex && editLeft(ex) <= 0) return toast(`The ${EDIT_HOURS}-hour correction window for ${ex.id} has closed`);
       if (!fixing) for (const l of picked) {
@@ -302,14 +304,14 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
                   const below = [l.v.unit === 'ton' ? 'in tons' : '', l.sch && df ? `${df > 0 ? '+' : ''}${f0(df)}%` : ''].filter(Boolean).join(' · ');
                   return (
                     <tr key={i}>
-                      <td>{l.v.name}{multi ? <span className="note"> · {l.sx?.id || d.sauda}</span> : null}{l.smp ? <> <Tag t={l.smpOf ? 'Sample' : 'Sample not in sauda'} c={l.smpOf ? 'm' : 'w'} /></> : !l.si && l.sx ? <> <Tag t="Not in sauda" c="w" /></> : null}</td>
+                      <td>{l.v.name}{multi ? <span className="note"> · {l.sx?.id || d.sauda}</span> : null}{l.smp ? <> <Tag t="Sample" c="m" /></> : !l.si && l.sx ? <> <Tag t="Not in sauda" c="w" /></> : null}</td>
                       <td className="n">{l.v.qtl}</td>
                       <td className="n"><span className="fld">{l.sch ?? '—'}{l.v.unit === 'ton' && l.sch != null ? <span className="below">in tons</span> : null}</span></td>
                       <td className="n"><span className="fld"><input className="num" type="number" inputMode="decimal" aria-label="Actual" value={l.act} onChange={(e) => setLine(i, { act: num(e.target.value) })} />
                         {below ? <span className={'below' + (Math.abs(df) > 5 ? ' warn' : '')}>{below}</span> : null}</span></td>
                       <td className="n"><span className="fld"><NumIn className="num" aria-label="Sauda rate" value={l.ov !== '' ? l.ov : l.base}
-                        onCommit={(v) => setLine(i, { ov: v === '' || (l.si && +v === +l.si.rate) || (l.smpOf && +v === +l.smpOf.rate) ? '' : +v })} />
-                        {l.ov !== '' ? <span className="below edited">edited</span> : l.smpOf ? <span className="below">sample, a {l.v.unit === 'ton' ? 'ton' : 'bag'}</span> : l.si ? <span className="below">{BASIS[l.basis]?.[0]}</span> : null}</span></td>
+                        onCommit={(v) => setLine(i, { ov: l.smp ? v : v === '' || (l.si && +v === +l.si.rate) ? '' : +v })} />
+                        {l.smp ? <span className="below">sample, a {l.v.unit === 'ton' ? 'ton' : 'bag / pack'}</span> : l.ov !== '' ? <span className="below edited">edited</span> : l.si ? <span className="below">{BASIS[l.basis]?.[0]}</span> : null}</span></td>
                       <td className="n">{l.katte ? <span className="fld">{f2(l.katte)}{l.v.packs ? <span className="below">{l.v.packs} packs</span> : null}</span> : ''}</td>
                       <td className="n">{f2(l.rpu)}</td><td className="n">{l.rg != null ? f2(l.rg) : ''}</td>
                       <td className="n">{f2(l.fpb)}</td><td className="n"><b>{f2(l.net)}</b></td><td className="n">{f2(l.amt)}</td>
@@ -325,7 +327,9 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
           <div className="addrow">
             <Combo noun="variant" label="Item to add" value={addV} options={S.variants.map((v) => ({ v: v.id, t: v.name }))} onChange={setAddV} style={{ maxWidth: 260 }} />
             <button className="sm ghost" onClick={() => addV && set({ lines: [...d.lines, { v: addV, sch: null, act: 0, ov: '', sd: d.sauda }] })}><Icon n="plus" />Add item</button>
+            <button className="sm ghost" onClick={() => addV && set({ lines: [...d.lines, { v: addV, sch: null, act: '', ov: '', sd: d.sauda, smp: true }] })}><Icon n="bag" />Add as sample</button>
           </div>
+          <p className="note" style={{ margin: '6px 0 0' }}>A sample has its own quantity and rate (₹ a bag / pack, typed in) and does not reduce the sauda balance.</p>
           <h3 className="sub">Services</h3>
           <p className="note">Services such as Grinding are added at billing, not at sauda.</p>
           <div className="scroll">

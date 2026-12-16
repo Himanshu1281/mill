@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { commit, S, useStore } from '../data/store';
 import {
-  B, BASIS, bal, blankSauda, byName, C, partyOpts, pName, dispOf, lifted, P, pendingEdit, pendSched, SAUDA_NOTE, saudaOverdue, saudaStatusKey, SD, samplesSent, toTons, TYPE, unitOf, V,
+  B, BASIS, bal, blankSauda, byName, C, partyOpts, pName, dispOf, lifted, P, pendingEdit, pendSched, SAUDA_NOTE, saudaOverdue, saudaStatusKey, SD, toTons, TYPE, unitOf, V,
 } from '../data/logic';
 import type { Sauda, SaudaType } from '../data/types';
 import { dt, f0, f2, r2, today } from '../lib/format';
@@ -85,18 +85,12 @@ export function saudaView(s0: Sauda) {
               <div className="scroll"><table className="stack"><thead><tr><th>Item (base product)</th><th>HSN</th><th className="n">Rate (₹)</th><th>Rate basis</th></tr></thead>
                 <tbody>{s.items.map((i) => <tr key={i.p}><td>{P(i.p).name}</td><td>{P(i.p).hsn || '—'}</td><td className="n">{f2(i.rate)}</td><td>{BASIS[i.basis][0]}</td></tr>)}</tbody></table></div>
             </div>
-            {s.samples?.length ? (
-              <div className="vsec"><h4>Sample items</h4>
-                <div className="scroll"><table className="stack"><thead><tr><th>Sample item</th><th className="n">Quantity</th><th className="n">Sent</th><th className="n">Rate (₹ a bag / pack)</th></tr></thead>
-                  <tbody>{s.samples.map((x) => <tr key={x.v}><td>{V(x.v).name} <Tag t="Sample" c="m" /></td><td className="n">{f0(x.q)}</td><td className="n">{f0(samplesSent(s)[x.v] || 0)}</td><td className="n">{f2(x.rate)}</td></tr>)}</tbody></table></div>
-              </div>
-            ) : null}
             <div className="vsec"><h4>Loading schedules</h4>
               {sch.length ? (
                 <div className="scroll"><table className="stack"><thead><tr><th>Schedule</th><th>Loading date</th><th>Items</th><th>Status</th></tr></thead>
                   <tbody>{sch.map((x) => (
                     <tr key={x.id}><td><b>{x.id}</b></td><td>{dt(x.date)}</td>
-                      <td>{x.items.map((i, j) => <div key={j}>{V(i.v).name}{i.smp ? ' (sample)' : ''}: {f0(i.q)} {V(i.v).unit === 'ton' ? 't' : 'bags'}</div>)}</td><td>{schStatus(x)}</td></tr>
+                      <td>{x.items.map((i, j) => <div key={j}>{V(i.v).name}: {f0(i.q)} {V(i.v).unit === 'ton' ? 't' : 'bags'}</div>)}</td><td>{schStatus(x)}</td></tr>
                   ))}</tbody></table></div>
               ) : <p className="note" style={{ margin: 0 }}>No loading schedules yet for this sauda.</p>}
             </div>
