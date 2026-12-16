@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { commit, S, useStore } from '../data/store';
 import {
-  B, BASIS, bal, byName, P, C, firstVar, lifted, nextApprovalId, pendingEdit, pendSched, saudaProducts, schBags, schQty, SD, schWhyNoDispatch, schWt, toTons, TYPE, unitOf, V, newDraft,
+  B, BASIS, bal, byName, P, C, partyOpts, pName, firstVar, lifted, nextApprovalId, pendingEdit, pendSched, saudaProducts, schBags, schQty, SD, schWhyNoDispatch, schWt, toTons, TYPE, unitOf, V, newDraft,
 } from '../data/logic';
 import type { Schedule } from '../data/types';
 import { addDays, dt, f0, f2, r2, today } from '../lib/format';
 import { go } from '../lib/router';
 import { Combo } from '../ui/Combo';
-import { confirmDialog, DL, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
+import { confirmDialog, DL, Icon, PageHead, Tag, toast } from '../ui/kit';
 import { clearSearches, IOButtons, ListPage, type Item } from '../ui/ListPage';
 import { histDialog, PartyBox, RatesTable, saudaFacts, schStatus, approx } from './shared';
 import { NEW_SAUDA, saudaDialog } from './saudaForm';
@@ -33,9 +33,9 @@ export function ScheduleList() {
   useStore();
   const items: Item[] = S.schedules.slice().reverse().map((l) => ({
     key: l.id, f: { party: l.party, status: l.status, date: l.date },
-    text: [l.id, dt(l.date), C(l.party).name, l.sauda || 'not linked', l.status, ...l.items.map((i) => V(i.v).name)].join(' '),
+    text: [l.id, dt(l.date), C(l.party).name, C(l.party).nick || '', l.sauda || 'not linked', l.status, ...l.items.map((i) => V(i.v).name)].join(' '),
     node: (
-      <tr><td><b>{l.id}</b></td><td>{dt(l.date)}</td><td>{C(l.party).name}</td><td>{l.sauda || <Tag t="Not linked" c="a" />}</td>
+      <tr><td><b>{l.id}</b></td><td>{dt(l.date)}</td><td>{pName(l.party)}</td><td>{l.sauda || <Tag t="Not linked" c="a" />}</td>
         <td>{itemsText(l)}</td><td>{schStatus(l)}</td><td className="r"><SchActions l={l} /></td></tr>
     ),
   }));
@@ -52,7 +52,7 @@ export function ScheduleList() {
         empty="No loading schedules yet." items={items}
         head={<tr><th>Schedule</th><th>Loading date</th><th>Party</th><th>Sauda</th><th>Items</th><th>Status</th><th className="r">Actions</th></tr>}
         filters={[
-          { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: byName(S.parties).map((c) => [c.id, c.name]) },
+          { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) },
           { k: 'status', label: 'Status', all: 'All statuses', opts: ['Sauda not linked', 'Waiting for approval', 'Approved', 'Rejected', 'Dispatched'].map((v) => [v, v]) },
           { k: 'date', label: 'Loading date', type: 'range' },
         ]} />
@@ -64,10 +64,19 @@ export function ScheduleList() {
 interface LSItem { v: string; q: string | number; rate: string | number }
 interface LS { party: string; sauda: string; broker: string; date: string; instr: string; items: LSItem[] }
 const newLS = (): LS => ({ party: 'C1', sauda: '', broker: '', date: addDays(1), instr: '', items: [{ v: 'V1', q: '', rate: '' }] });
-export const schedDialog = () => openDialog({
-  title: 'Create New Loading Schedule', desc: 'Plan a truck against a sauda: items in bags, loading date and instructions.', size: 'lg',
-  body: (close) => <SchedForm close={close} />,
-});
+/* Create New Loading Schedule opens as its own full page, like Create Sauda. */
+export const schedDialog = () => go('schedule-new');
+export function ScheduleNew() {
+  useStore();
+  return (
+    <>
+      <PageHead title="Create New Loading Schedule" lead="Plan a truck against a sauda: items in bags, loading date and instructions.">
+        <button className="ghost" onClick={() => go('schedule')}><Icon n="left" />Back to schedules</button>
+      </PageHead>
+      <SchedForm close={() => go('schedule')} />
+    </>
+  );
+}
 
 function SchedForm({ close }: { close: () => void }) {
   const [L, setL] = useState<LS>(newLS);
@@ -130,9 +139,9 @@ function SchedForm({ close }: { close: () => void }) {
   const wq = L.items.reduce((a, it) => a + (+it.q || 0) * (V(it.v).unit === 'ton' ? 10 : V(it.v).qtl), 0);
   return (
     <>
-      <div className="dlg-body">
-        <div className="grid">
-          <label>Party *<Combo noun="party" label="Party" value={L.party} options={S.parties.map((c) => ({ v: c.id, t: c.name }))}
+      <div className="card">
+        <div className="grid g3">
+          <label>Party *<Combo noun="party" label="Party" value={L.party} options={partyOpts()}
             onChange={(v) => set({ party: v, sauda: '', broker: '', items: [{ v: 'V1', q: '', rate: '' }] })} /></label>
           <label>Sauda<Combo noun="sauda" label="Sauda" value={L.sauda} pinned={[{ v: '', t: 'No sauda yet, link later' }]}
             options={saudaOpts.map((x) => ({ v: x.id, t: `${x.id} · ${TYPE[x.type]} · ${f0(bal(x).u)} ${unitOf(x)} left` }))}
@@ -198,7 +207,7 @@ function SchedForm({ close }: { close: () => void }) {
         <label style={{ marginTop: 16 }}>Loading instruction<textarea placeholder="e.g. load Atta first, then Suji" value={L.instr} onChange={(e) => set({ instr: e.target.value })} /></label>
         <div style={{ marginTop: 12 }}>{iss.map((x, i) => <div key={i} className={'alert ' + (x.k === 'ok' ? 'o' : x.k === 'pen' ? 'a' : '')}>{x.t}</div>)}</div>
       </div>
-      <div className="dlg-foot"><button className="ghost" onClick={close}>Cancel</button><button onClick={save}>Create Schedule</button></div>
+      <div className="pfoot"><button className="ghost" onClick={close}>Cancel</button><button onClick={save}>Create Schedule</button></div>
     </>
   );
 }

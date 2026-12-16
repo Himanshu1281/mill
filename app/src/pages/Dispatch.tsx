@@ -1,46 +1,61 @@
 import { useEffect, useState } from 'react';
 import { commit, S, useStore } from '../data/store';
-import { B, bal, BASIS, byName, C, calc, defaultDraft, newDraft, P, sampleDraft, saveDispatch, SD, TYPE, unitOf, V } from '../data/logic';
-import type { Dispatch, DispatchDraft } from '../data/types';
-import { clone, dt, f0, f2, r2 } from '../lib/format';
+import {
+  B, bal, BASIS, C, calc, defaultDraft, EDIT_HOURS, editLeft, newDraft, P, partyOpts, pName, sampleDraft, saveDispatch, TYPE, unitOf, V,
+  waSend, waText, withSecond,
+} from '../data/logic';
+import type { Dispatch, DispatchDraft, WaTo } from '../data/types';
+import { clone, dt, f0, f2, r2, today } from '../lib/format';
 import { go } from '../lib/router';
 import { Combo } from '../ui/Combo';
-import { DL, Icon, NumIn, openDialog, PageHead, Tag, toast } from '../ui/kit';
+import { confirmDialog, DL, Icon, NumIn, openDialog, PageHead, Tag, toast } from '../ui/kit';
 import { clearSearches, IOButtons, ListPage, type Item } from '../ui/ListPage';
 import { approx } from './shared';
+
+const WA_TO: WaTo[] = ['Party', 'Broker', 'Admin group'];
+const waSentText = (x: Dispatch) => [...new Set((x.wa || []).map((w) => w.to))].join(', ');
+const leftText = (ms: number) => { const m = Math.max(0, Math.round(ms / 6e4)); return `${Math.floor(m / 60)}h ${m % 60}m`; };
+const stateTag = (x: Dispatch) => (x.state === 'Draft' ? <Tag t="Draft" c="a" /> : <Tag t="Final" c="o" />);
 
 export function DispatchList() {
   useStore();
   const items: Item[] = S.dispatches.slice().reverse().map((x) => ({
     key: x.id,
-    f: { party: x.party, ver: x.draft.checker ? 'Checked' : 'Unchecked', tally: x.draft.tally ? 'Posted' : 'Not posted', date: x.date },
-    text: [x.id, dt(x.date), C(x.party).name, x.truck, x.sauda, x.sch || ''].join(' '),
+    f: { party: x.party, state: x.state || 'Final', wa: x.wa?.length ? 'Sent' : 'Not sent', tally: x.draft.tally ? 'Posted' : 'Not posted', date: x.date },
+    text: [x.id, dt(x.date), C(x.party).name, C(x.party).nick || '', x.truck, x.sauda, x.sch || '', x.state || 'Final'].join(' '),
     node: (
-      <tr><td><b>{x.id}</b></td><td>{dt(x.date)}</td><td>{C(x.party).name}</td><td>{x.truck}</td><td>{x.sauda}</td>
+      <tr><td><b>{x.id}</b></td><td>{dt(x.date)}</td><td>{pName(x.party)}</td><td>{x.truck || <span className="note">—</span>}</td><td>{x.sauda}</td>
         <td className="n">{f0(x.bags)}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(x.grand)}</td>
-        <td>{x.draft.checker ? <><Tag t="Checked" c="o" /> <span className="note">by {x.draft.checker}</span></> : <Tag t="Unchecked" c="a" />}</td>
+        <td>{stateTag(x)}{x.state !== 'Draft' && editLeft(x) > 0 ? <div className="note">editable {leftText(editLeft(x))}</div> : null}</td>
+        <td>{x.wa?.length ? <><Tag t="Sent" c="o" /> <span className="note">{waSentText(x)}</span></> : x.state === 'Draft' ? <span className="note">—</span> : <Tag t="Not sent" c="a" />}</td>
         <td>{x.draft.tally ? <Tag t="Posted" c="o" /> : <Tag t="Not posted" c="a" />}</td>
-        <td className="r"><button className="sm ghost" onClick={() => go('dispatch-view/' + x.id)}><Icon n="eye" />View</button></td></tr>
+        <td className="r"><div className="row">
+          <button className="sm ghost" onClick={() => go('dispatch-view/' + x.id)}><Icon n="eye" />View</button>
+          {x.state === 'Draft' ? <button className="sm" onClick={() => dispDialog(x.draft, x.id)}><Icon n="pencil" />Continue</button>
+            : <button className="sm ghost" onClick={() => waDialog(x)}><Icon n="send" />WhatsApp</button>}
+        </div></td></tr>
     ),
   }));
   return (
     <>
       <PageHead title="Dispatch summary" lead="Actual loading, freight and bill for one truck. This is the last step before Tally.">
-        <button className="ghost" onClick={() => dispDialog(sampleDraft())}>Check against sample sheet (CT 2206)</button>
+        <button className="ghost" onClick={() => dispDialog(sampleDraft())}>Check against the client's Excel (UK06 CB 7977)</button>
         <IOButtons name="dispatches" what="dispatches"
-          head={['Dispatch', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to pay', 'Bill amount', 'Grand total', 'WhatsApp', 'Tally', 'Maker', 'Checked by']}
+          head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to pay', 'Bill amount', 'CD', 'Grand total', 'WhatsApp sent to', 'Tally', 'Maker', 'Checked by']}
           rows={() => S.dispatches.map((x) => {
             const c = calc(x.draft);
-            return [x.id, dt(x.date), C(x.party).name, C(x.draft.billTo).name, x.truck, x.sauda, x.sch || '', x.bags, x.weight, r2(c.toPay), r2(c.bill), x.grand,
-              x.draft.wa ? 'Sent' : '', x.draft.tally ? 'Posted' : 'Not posted', x.draft.maker || '', x.draft.checker || ''];
+            return [x.id, x.state || 'Final', dt(x.date), C(x.party).name, C(x.draft.billTo).name, x.truck, x.sauda, x.sch || '', x.bags, x.weight, r2(c.toPay), r2(c.bill), c.cd, x.grand,
+              waSentText(x), x.draft.tally ? 'Posted' : 'Not posted', x.draft.maker || '', x.draft.checker || ''];
           })} />
         <button onClick={() => dispDialog(defaultDraft())}><Icon n="plus" />Create New Dispatch</button>
       </PageHead>
-      <ListPage k="dispatch" ph="Search dispatches by number, party, truck or sauda…" title="Saved dispatches" what="dispatches" ncol={11} empty="No dispatches yet." items={items}
-        head={<tr><th>Dispatch</th><th>Dispatch date</th><th>Party</th><th>Truck</th><th>Sauda</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Grand total (₹)</th><th>Verification</th><th>Tally</th><th className="r">Actions</th></tr>}
+      <ListPage k="dispatch" ph="Search dispatches by number, party, truck or sauda…" title="Dispatches" what="dispatches" ncol={12} empty="No dispatches yet." items={items}
+        note={`Drafts change nothing until made final. A final dispatch can be corrected for ${EDIT_HOURS} hours after it is saved.`}
+        head={<tr><th>Dispatch</th><th>Dispatch date</th><th>Party</th><th>Truck</th><th>Sauda</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Grand total (₹)</th><th>Status</th><th>WhatsApp</th><th>Tally</th><th className="r">Actions</th></tr>}
         filters={[
-          { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: byName(S.parties).map((c) => [c.id, c.name]) },
-          { k: 'ver', label: 'Verification', all: 'All', opts: [['Checked', 'Checked'], ['Unchecked', 'Unchecked']] },
+          { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) },
+          { k: 'state', label: 'Status', all: 'All', opts: [['Final', 'Final'], ['Draft', 'Draft']] },
+          { k: 'wa', label: 'WhatsApp', all: 'All', opts: [['Sent', 'Sent'], ['Not sent', 'Not sent']] },
           { k: 'tally', label: 'Tally', all: 'All', opts: [['Posted', 'Posted'], ['Not posted', 'Not posted']] },
           { k: 'date', label: 'Dispatch date', type: 'range' },
         ]} />
@@ -48,107 +63,185 @@ export function DispatchList() {
   );
 }
 
-/* ---------- Create New Dispatch (dialog) ---------- */
-export const dispDialog = (draft: DispatchDraft) => openDialog({
-  title: 'Create New Dispatch', desc: 'Actual loading, freight and bill for one truck. This is the last step before Tally.', size: 'xl',
-  body: (close) => <DispForm init={draft} close={close} />,
+/* ---------- Send the summary on WhatsApp, now or later; resend any time ---------- */
+export const waDialog = (x0: Dispatch) => openDialog({
+  title: `Send ${x0.id} on WhatsApp`, desc: 'Choose who gets the dispatch summary. Sent before? You can send it again.', size: 'md',
+  body: (close) => <WaBody x={S.dispatches.find((y) => y.id === x0.id) || x0} close={close} />,
 });
+function WaBody({ x, close }: { x: Dispatch; close: () => void }) {
+  const c = calc(x.draft);
+  const brs = [...new Set(c.sds.map((s) => s.broker).filter(Boolean))].map((b) => B(b));
+  const [to, setTo] = useState<WaTo[]>([]);
+  const who: Record<WaTo, string> = {
+    Party: `${C(x.party).name}${C(x.party).phone ? ' · ' + C(x.party).phone : ''}`,
+    Broker: brs.length ? brs.map((br) => `${br.name}${br.phone ? ' · ' + br.phone : ''}`).join(', ') : 'No broker on this sauda',
+    'Admin group': 'Company WhatsApp group',
+  };
+  const send = () => {
+    if (!to.length) return toast('Choose who to send it to');
+    waSend(x, to);
+    commit();
+    close();
+    toast(`Summary sent to ${to.join(', ')} (simulated)`);
+  };
+  return (
+    <>
+      <div className="dlg-body">
+        <div className="radio col">
+          {WA_TO.map((t) => (
+            <label key={t}><input type="checkbox" disabled={t === 'Broker' && !brs.length} checked={to.includes(t)}
+              onChange={(e) => setTo(e.target.checked ? [...to, t] : to.filter((y) => y !== t))} /><b>{t}</b>&nbsp;<span className="note">{who[t]}</span></label>
+          ))}
+        </div>
+        <h4 style={{ margin: '16px 0 6px' }}>Sent before</h4>
+        {x.wa?.length ? x.wa.map((w, i) => <div key={i} className="note">{w.to} · {w.at}</div>) : <p className="note" style={{ margin: 0 }}>Not sent yet.</p>}
+        <h4 style={{ margin: '16px 0 6px' }}>Message</h4>
+        <pre className="wamsg">{waText(x)}</pre>
+        <p className="note">This layout is a placeholder: it will follow the client's WhatsApp format once they share a sample.</p>
+      </div>
+      <div className="dlg-foot"><button className="ghost" onClick={close}>Cancel</button><button onClick={send}><Icon n="send" />Send</button></div>
+    </>
+  );
+}
+
+/* ---------- Create / continue / correct a dispatch (dialog) ---------- */
+export const dispDialog = (draft: DispatchDraft, id?: string) => {
+  const x = id ? S.dispatches.find((y) => y.id === id) : undefined;
+  return openDialog({
+    title: !x ? 'Create New Dispatch' : x.state === 'Draft' ? `Draft ${x.id}` : `Correct dispatch ${x.id}`,
+    desc: !x || x.state === 'Draft' ? 'Actual loading, freight and bill for one truck. This is the last step before Tally.'
+      : `Corrections are allowed for ${EDIT_HOURS} hours after saving (${leftText(editLeft(x))} left).`,
+    size: 'xl',
+    body: (close) => <DispForm init={draft} close={close} editId={id} />,
+  });
+};
 
 const num = (v: string) => (v === '' ? '' : +v);
 
-function DispForm({ init, close }: { init: DispatchDraft; close: () => void }) {
+function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => void; editId?: string }) {
   const [d, setD] = useState<DispatchDraft>(() => clone(init));
   const set = (p: Partial<DispatchDraft>) => setD((x) => ({ ...x, ...p }));
   const setLine = (i: number, p: Partial<DispatchDraft['lines'][number]>) => set({ lines: d.lines.map((l, j) => (j === i ? { ...l, ...p } : l)) });
+  const ex = editId ? S.dispatches.find((y) => y.id === editId) : undefined;
+  const fixing = ex?.state === 'Final';
   const c = calc(d);
   const sch = S.schedules.find((x) => x.id === d.sch);
-  const schs = S.schedules.filter((l) => l.party === d.party && (l.status !== 'Dispatched' || l.id === d.sch));
+  const sch2 = S.schedules.find((x) => x.id === d.sch2);
+  const schs = S.schedules.filter((l) => l.party === d.party && l.id !== d.sch2 && (l.status !== 'Dispatched' || l.id === d.sch));
+  const schs2 = S.schedules.filter((l) => l.party === d.party && l.id !== d.sch && !!l.sauda && (l.status === 'Approved' || l.id === d.sch2));
   const services = S.products.filter((p) => p.cat === 'Services');
   const [addV, setAddV] = useState(S.variants[0]?.id || '');
   const [addS, setAddS] = useState(services[0]?.id || '');
   const diff = r2(c.bill - c.grand);
   const over = c.lines.filter((l) => l.sch && Math.abs((+l.act - l.sch) / l.sch) > 0.05);
+  const multi = c.sds.length > 1;
+  const brokers = [...new Set(c.sds.map((s) => s.broker).filter(Boolean))];
   const forParty = (p: string) => Object.assign(newDraft(''), { party: p, billTo: p, gst: C(p).gst });
 
-  const save = () => {
-    if (!c.s) return toast('Select a sauda first');
-    if (!d.truck) return toast('Enter the truck number');
-    if (!c.lines.length) return toast('Add at least one item');
-    if (sch && sch.status === 'Dispatched') return toast(`${sch.id} is already dispatched`);
-    if (sch && sch.status !== 'Approved') return toast(`${sch.id} is waiting for approval`);
+  const save = (state: 'Draft' | 'Final') => {
+    if (state === 'Final') {
+      if (!c.sds.length) return toast('Select a sauda first');
+      if (!d.truck) return toast('Enter the truck number');
+      if (!c.lines.length) return toast('Add at least one item');
+      if (fixing && ex && editLeft(ex) <= 0) return toast(`The ${EDIT_HOURS}-hour correction window for ${ex.id} has closed`);
+      if (!fixing) for (const l of [sch, sch2]) {
+        if (l && l.status === 'Dispatched') return toast(`${l.id} is already dispatched`);
+        if (l && l.status !== 'Approved') return toast(`${l.id} is waiting for approval`);
+      }
+    }
     clearSearches();
-    const id = saveDispatch(clone(d));
+    const to = state === 'Final' && !fixing ? d.waTo || [] : [];
+    const id = saveDispatch({ ...clone(d), waTo: [] }, state, editId);
+    const rec = S.dispatches.find((y) => y.id === id)!;
+    if (fixing) (rec.edits = rec.edits || []).push({ at: today(), t: 'Corrected after saving' });
+    if (to.length) waSend(rec, to);
     commit();
     close();
-    toast(`Dispatch ${id} created · ₹${f2(c.grand)}`);
+    toast(state === 'Draft' ? `Draft ${id} saved. It changes nothing until made final.`
+      : fixing ? `Dispatch ${id} corrected` : `Dispatch ${id} created · ₹${f2(c.grand)}${to.length ? ` · WhatsApp sent to ${to.join(', ')} (simulated)` : ''}`);
   };
 
-  const field = (label: string, k: keyof DispatchDraft, o: { type?: string; step?: string; ph?: string; numeric?: boolean; disabled?: boolean } = {}) => (
-    <label>{label}<input type={o.type || 'text'} step={o.step} placeholder={o.ph} disabled={o.disabled} inputMode={o.numeric ? 'decimal' : undefined}
+  const field = (label: string, k: keyof DispatchDraft, o: { type?: string; step?: string; ph?: string; numeric?: boolean } = {}) => (
+    <label>{label}<input type={o.type || 'text'} step={o.step} placeholder={o.ph} inputMode={o.numeric ? 'decimal' : undefined}
       value={d[k] as string | number} onChange={(e) => set({ [k]: o.numeric ? num(e.target.value) : e.target.value } as Partial<DispatchDraft>)} /></label>
   );
-  const partyOpts = S.parties.map((x) => ({ v: x.id, t: x.name }));
+  const pOpts = partyOpts();
+  const schText = (l: (typeof schs)[number]) => `${l.id} · ${l.sauda || 'no sauda'} · ${dt(l.date)} · ${l.status}`;
   return (
     <>
       <div className="dlg-body">
-        <p className="note" style={{ margin: '0 0 12px' }}>{d.sch ? `From schedule ${d.sch}` : 'Entered directly, without a loading schedule'}</p>
-        {sch && sch.status === 'Dispatched' ? <div className="alert a">Schedule {sch.id} is already dispatched ({S.dispatches.find((x) => x.sch === sch.id)?.id || ''}). This copy is for checking the formulas and can't be saved again.</div> : null}
+        <p className="note" style={{ margin: '0 0 12px' }}>{[d.sch, d.sch2].filter(Boolean).length ? `From schedule ${[d.sch, d.sch2].filter(Boolean).join(' + ')}` : 'Entered directly, without a loading schedule'}</p>
+        {fixing ? <div className="alert a">Correcting a saved dispatch: party and schedules are locked. {leftText(editLeft(ex!))} left in the {EDIT_HOURS}-hour window.</div> : null}
+        {!fixing && sch && sch.status === 'Dispatched' ? <div className="alert a">Schedule {sch.id} is already dispatched. This copy is for checking the formulas and can't be saved again.</div> : null}
         {sch && sch.status === 'Waiting for approval' ? <div className="alert">Schedule {sch.id} is waiting for approval. It can be dispatched once approved.</div> : null}
         <section>
           <h3 style={{ marginBottom: 16 }}>Dispatch details</h3>
           <div className="grid">
-            <label>Party *<Combo noun="party" label="Party" value={d.party} options={partyOpts} onChange={(v) => setD(forParty(v))} /></label>
-            <label>Loading schedule<Combo noun="schedule" label="Loading schedule" value={d.sch} pinned={[{ v: '', t: 'None, enter directly' }]}
-              options={schs.map((l) => ({ v: l.id, t: `${l.id} · ${dt(l.date)} · ${l.status}` }))}
+            <label>Party *<Combo noun="party" label="Party" value={d.party} disabled={fixing} options={pOpts} onChange={(v) => setD(forParty(v))} /></label>
+            <label>Loading schedule<Combo noun="schedule" label="Loading schedule" value={d.sch} disabled={fixing} pinned={[{ v: '', t: 'None, enter directly' }]}
+              options={schs.map((l) => ({ v: l.id, t: schText(l) }))}
               onChange={(v) => setD(v ? newDraft(v) : forParty(d.party))} /></label>
-            <label>Sauda *<Combo noun="sauda" label="Sauda" value={d.sauda} placeholder="Select sauda" disabled={!!(sch && sch.sauda)}
+            <label>Second loading schedule<Combo noun="schedule" label="Second loading schedule" value={d.sch2 || ''} disabled={fixing || !d.sch} pinned={[{ v: '', t: 'None' }]}
+              options={schs2.map((l) => ({ v: l.id, t: schText(l) }))} onChange={(v) => setD(withSecond(d, v))} />
+              <span className="note">Another sauda of the same party in the same truck: one bill, freight once.</span></label>
+            <label>Sauda *<Combo noun="sauda" label="Sauda" value={d.sauda} placeholder="Select sauda" disabled={fixing || !!(sch && sch.sauda)}
               options={S.saudas.filter((s) => s.party === d.party && (s.status === 'Open' || s.id === d.sauda)).map((s) => ({ v: s.id, t: s.id }))}
-              onChange={(v) => set({ sauda: v })} /></label>
-            <label>Broker<Combo noun="broker" label="Broker" value={SD(d.sauda)?.broker || ''} disabled pinned={[{ v: '', t: 'Direct, no broker' }]}
-              options={S.brokers.map((b) => ({ v: b.id, t: b.name }))} onChange={() => undefined} /></label>
-            <label>Bill to<Combo noun="party" label="Bill to" value={d.billTo} options={partyOpts} onChange={(v) => set({ billTo: v })} /></label>
-            <label>Ship to<Combo noun="party" label="Ship to" value={d.shipTo} pinned={[{ v: 'SAME', t: 'Same as bill to' }]} options={partyOpts} onChange={(v) => set({ shipTo: v })} /></label>
+              onChange={(v) => set({ sauda: v, lines: d.lines.map((l) => (l.from && l.from === d.sch2 ? l : { ...l, sd: v })) })} /></label>
+            <label>Broker<input disabled value={brokers.map((b) => B(b).name).join(', ') || 'Direct, no broker'} /></label>
+            <label>Bill to<Combo noun="party" label="Bill to" value={d.billTo} options={pOpts} onChange={(v) => set({ billTo: v })} /></label>
+            <label>Ship to<Combo noun="party" label="Ship to" value={d.shipTo} pinned={[{ v: 'SAME', t: 'Same as bill to' }]} options={pOpts} onChange={(v) => set({ shipTo: v })} /></label>
             {field('Truck number (our truck) *', 'truck', { ph: 'e.g. UP14 AB 1234' })}
             {field('Dispatch date *', 'date', { type: 'date' })}
           </div>
           <div className="note" style={{ marginTop: 10 }}>
-            {c.s ? `Sauda ${c.s.id} · ${TYPE[c.s.type]} · ${c.s.terms} · balance ${f0(bal(c.s).u)} ${unitOf(c.s)} (${approx(c.s).trim()}${f0(Math.max(0, bal(c.s).t))} t) · ${B(c.s.broker).name || 'Direct'}`
-              : <Tag t="Select a sauda: dispatch is the last step and needs one" c="w" />}
+            {c.sds.length ? c.sds.map((s) => (
+              <div key={s.id}>Sauda {s.id} · {TYPE[s.type]} · {s.terms} · balance {f0(bal(s).u)} {unitOf(s)} ({approx(s)}{f0(Math.max(0, bal(s).t))} t) · {B(s.broker).name || 'Direct'}</div>
+            )) : <Tag t="Select a sauda: dispatch is the last step and needs one" c="w" />}
+            {multi ? <div>Each item takes its rate from, and is deducted from, its own sauda.</div> : null}
           </div>
         </section>
         <section className="dsec">
           <h3>Freight</h3>
-          <div className="grid">
-            {field('Truck weight (qtl)', 'weight', { type: 'number', numeric: true, disabled: c.exmill })}
-            {field('Freight rate (₹/qtl)', 'frRate', { type: 'number', numeric: true, disabled: c.exmill })}
-            {field('Advance (₹)', 'adv', { type: 'number', numeric: true, disabled: c.exmill })}
-            {field('Balance held till delivery (₹)', 'bal', { type: 'number', numeric: true, disabled: c.exmill })}
-            {field('GST on taxable items (%)', 'gst', { type: 'number', step: '0.5', numeric: true })}
-          </div>
-          <div className="radio" style={{ marginTop: 12 }}>
-            <label><input type="checkbox" checked={d.own} disabled={c.exmill} onChange={(e) => set({ own: e.target.checked })} />We pay the freight ourselves (e.g. Maida Loose in bulkers)</label>
-          </div>
-          <div style={{ marginTop: 12 }}>
-            {c.exmill ? <div className="alert a">Ex-Mill sauda: freight is locked, so it can't be entered by mistake.</div> : d.own ? (
-              <>
-                <div className="facts">
-                  <div><span className="note">Freight total (we pay)</span><b>₹{f2(c.frTotal)}</b></div>
-                  <div><span className="note">Advance + balance</span><b>₹{f2((+d.adv || 0) + (+d.bal || 0))}</b></div>
-                  <div><span className="note">To pay by party</span><b>₹0.00</b></div>
-                </div>
-                <div className="formula">We pay the trucker, so nothing is deducted from the bill.</div>
-              </>
-            ) : (
-              <>
-                <div className="facts">
-                  <div><span className="note">Freight total</span><b>₹{f2(c.frTotal)}</b></div>
-                  <div><span className="note">To pay (party pays trucker)</span><b>₹{f2(c.toPay)}</b></div>
-                  <div><span className="note">To pay per qtl</span><b>₹{f2(c.perQ)}</b></div>
-                </div>
-                <div className="formula">To pay = weight × rate − advance − balance = {f0(d.weight)} × {f0(d.frRate)} − {f0(d.adv)} − {f0(d.bal)}</div>
-              </>
-            )}
-          </div>
+          {c.exmill ? (
+            <>
+              <div className="alert a" style={{ marginTop: 12 }}>{multi ? 'Every sauda in this truck is Ex-Mill' : 'Ex-Mill sauda'}: no freight to enter.</div>
+              <div className="grid" style={{ marginTop: 12 }}>{field('GST on taxable items (%)', 'gst', { type: 'number', step: '0.5', numeric: true })}</div>
+            </>
+          ) : (
+            <>
+              <div className="grid">
+                {field('Truck weight (qtl)', 'weight', { type: 'number', numeric: true })}
+                {field('Freight rate (₹/qtl)', 'frRate', { type: 'number', numeric: true })}
+                {field('Advance (₹)', 'adv', { type: 'number', numeric: true })}
+                {field('Balance held till delivery (₹)', 'bal', { type: 'number', numeric: true })}
+                {field('GST on taxable items (%)', 'gst', { type: 'number', step: '0.5', numeric: true })}
+              </div>
+              <div className="radio" style={{ marginTop: 12 }}>
+                <label><input type="checkbox" checked={d.own} onChange={(e) => set({ own: e.target.checked })} />We pay the freight ourselves (e.g. Maida Loose in bulkers)</label>
+              </div>
+              <div style={{ marginTop: 12 }}>
+                {d.own ? (
+                  <>
+                    <div className="facts">
+                      <div><span className="note">Freight total (we pay)</span><b>₹{f2(c.frTotal)}</b></div>
+                      <div><span className="note">Advance + balance</span><b>₹{f2((+d.adv || 0) + (+d.bal || 0))}</b></div>
+                      <div><span className="note">To pay by party</span><b>₹0.00</b></div>
+                    </div>
+                    <div className="formula">We pay the trucker, so nothing is deducted from the bill.</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="facts">
+                      <div><span className="note">Freight total</span><b>₹{f2(c.frTotal)}</b></div>
+                      <div><span className="note">To pay (party pays trucker)</span><b>₹{f2(c.toPay)}</b></div>
+                      <div><span className="note">To pay per qtl</span><b>₹{f2(c.perQ)}</b></div>
+                    </div>
+                    <div className="formula">To pay = weight × rate − advance − balance = {f0(d.weight)} × {f0(d.frRate)} − {f0(d.adv)} − {f0(d.bal)}</div>
+                  </>
+                )}
+              </div>
+            </>
+          )}
         </section>
         <section className="dsec">
           <h3>Item-wise details</h3>
@@ -163,15 +256,16 @@ function DispForm({ init, close }: { init: DispatchDraft; close: () => void }) {
                   const below = [l.v.unit === 'ton' ? 'in tons' : '', l.sch && df ? `${df > 0 ? '+' : ''}${f0(df)}%` : ''].filter(Boolean).join(' · ');
                   return (
                     <tr key={i}>
-                      <td>{l.v.name}{!l.si && c.s ? <> <Tag t="Not in sauda" c="w" /></> : null}</td>
+                      <td>{l.v.name}{multi ? <span className="note"> · {l.sx?.id || d.sauda}</span> : null}{!l.si && l.sx ? <> <Tag t="Not in sauda" c="w" /></> : null}</td>
                       <td className="n">{l.v.qtl}</td>
                       <td className="n"><span className="fld">{l.sch ?? '—'}{l.v.unit === 'ton' && l.sch != null ? <span className="below">in tons</span> : null}</span></td>
                       <td className="n"><span className="fld"><input className="num" type="number" inputMode="decimal" aria-label="Actual" value={l.act} onChange={(e) => setLine(i, { act: num(e.target.value) })} />
                         {below ? <span className={'below' + (Math.abs(df) > 5 ? ' warn' : '')}>{below}</span> : null}</span></td>
                       <td className="n"><span className="fld"><NumIn className="num" aria-label="Sauda rate" value={l.ov !== '' ? l.ov : l.base}
                         onCommit={(v) => setLine(i, { ov: v === '' || (l.si && +v === +l.si.rate) ? '' : +v })} />
-                        {l.ov !== '' ? <span className="below edited">edited</span> : l.si ? <span className="below">{BASIS[l.basis][0]}</span> : null}</span></td>
-                      <td className="n">{l.katte || ''}</td><td className="n">{f2(l.rpu)}</td><td className="n">{l.rg != null ? f2(l.rg) : ''}</td>
+                        {l.ov !== '' ? <span className="below edited">edited</span> : l.si ? <span className="below">{BASIS[l.basis]?.[0]}</span> : null}</span></td>
+                      <td className="n">{l.katte ? <span className="fld">{f2(l.katte)}{l.v.packs ? <span className="below">{l.v.packs} packs</span> : null}</span> : ''}</td>
+                      <td className="n">{f2(l.rpu)}</td><td className="n">{l.rg != null ? f2(l.rg) : ''}</td>
                       <td className="n">{f2(l.fpb)}</td><td className="n"><b>{f2(l.net)}</b></td><td className="n">{f2(l.amt)}</td>
                       <td><button className="sm ghost" aria-label="Remove item" onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
                     </tr>
@@ -184,7 +278,7 @@ function DispForm({ init, close }: { init: DispatchDraft; close: () => void }) {
           </div>
           <div className="addrow">
             <Combo noun="variant" label="Item to add" value={addV} options={S.variants.map((v) => ({ v: v.id, t: v.name }))} onChange={setAddV} style={{ maxWidth: 260 }} />
-            <button className="sm ghost" onClick={() => addV && set({ lines: [...d.lines, { v: addV, sch: null, act: 0, ov: '' }] })}><Icon n="plus" />Add item</button>
+            <button className="sm ghost" onClick={() => addV && set({ lines: [...d.lines, { v: addV, sch: null, act: 0, ov: '', sd: d.sauda }] })}><Icon n="plus" />Add item</button>
           </div>
           <h3 className="sub">Services</h3>
           <p className="note">Services such as Grinding are added at billing, not at sauda.</p>
@@ -204,28 +298,46 @@ function DispForm({ init, close }: { init: DispatchDraft; close: () => void }) {
             <Combo noun="service" label="Service to add" value={addS} options={services.map((p) => ({ v: p.id, t: p.name }))} onChange={setAddS} style={{ maxWidth: 260 }} />
             <button className="sm ghost" onClick={() => addS && set({ svc: [...(d.svc || []), { p: addS, amt: 0 }] })}><Icon n="plus" />Add service</button>
           </div>
-          <p className="formula">Rate/unit = (sauda rate + katte rate) ÷ rate-basis kg × bag kg. Rate + GST only for taxable items. Freight/bag = to-pay ÷ loaded weight × bag weight. Net = rate − freight/bag. Amount = actual bags × net.</p>
+          <p className="formula">Rate/unit = sauda rate ÷ rate-basis kg × bag kg, then + katte (small packs; a bag of packs adds it per pack). Rate + GST only for taxable items. Freight/bag = to-pay ÷ loaded weight × bag weight. Net = rate − freight/bag. Amount = actual bags × net.</p>
         </section>
         <section className="dsec sum">
           <div>
             <h3>Checks</h3>
             <div style={{ marginTop: 10 }}>
-              {([[!!c.s, 'Sauda linked'], [!c.s || !c.lines.some((l) => !l.si), 'All items are in the sauda'], [!over.length, 'Actual within 5% of schedule'],
+              {([[c.sds.length > 0, 'Sauda linked'], [!c.lines.some((l) => l.sx && !l.si), 'All items are in their sauda'], [!over.length, 'Actual within 5% of schedule'],
                 [Math.abs(diff) < 1, 'Bill amount reconciles'], [!!d.truck, 'Truck number entered'], [!!(d.maker && d.checker), 'Maker and checker signed']] as [boolean, string][]).map(([ok, t]) => (
                 <div key={t} style={{ marginBottom: 4 }}><Tag t={ok ? 'OK' : 'Check'} c={ok ? 'o' : 'w'} /> {t}</div>
               ))}
             </div>
             <div className="grid" style={{ marginTop: 12 }}>{field('Maker', 'maker')}{field('Checked by', 'checker')}</div>
             <div className="radio" style={{ marginTop: 12 }}>
-              <label><input type="checkbox" checked={d.wa} onChange={(e) => set({ wa: e.target.checked })} />WhatsApp sent</label>
               <label><input type="checkbox" checked={d.tally} onChange={(e) => set({ tally: e.target.checked })} />Posted to Tally</label>
             </div>
+            {fixing ? null : (
+              <>
+                <span className="note" style={{ display: 'block', marginTop: 14 }}>Send the summary on WhatsApp when saved</span>
+                <div className="radio" style={{ marginTop: 4 }}>
+                  {WA_TO.map((t) => (
+                    <label key={t}><input type="checkbox" disabled={t === 'Broker' && !brokers.length} checked={(d.waTo || []).includes(t)}
+                      onChange={(e) => set({ waTo: e.target.checked ? [...(d.waTo || []), t] : (d.waTo || []).filter((y) => y !== t) })} />{t}</label>
+                  ))}
+                </div>
+                <span className="note">Or send it later (and again) from the dispatch list.</span>
+              </>
+            )}
           </div>
           <div className="tot">
             <h3>Totals</h3>
             <div><span>Total amount (before freight)</span><b>{f2(c.gross)}</b></div>
             <div><span>Less freight to pay</span><span>− {f2(c.toPay)}</span></div>
             <div className="big"><span>Bill amount</span><span>{f2(c.bill)}</span></div>
+            {c.cdPct ? (
+              <>
+                <div><span>Cash discount, CD {c.cdPct}% if paid within {c.cdDays || '—'} days</span><span>− {f2(c.cd)}</span></div>
+                <div><span>Payable after CD</span><b>{f2(c.afterCd)}</b></div>
+                <p className="note" style={{ margin: '0 0 6px' }}>CD comes from the party master and can't be edited here.</p>
+              </>
+            ) : null}
             <div><span>Total of item amounts</span><span>{f2(c.total)}</span></div>
             <div><span>TCS</span><input className="num" type="number" inputMode="decimal" aria-label="TCS" value={d.tcs} onChange={(e) => set({ tcs: num(e.target.value) })} /></div>
             <div><span>Other</span><input className="num" type="number" inputMode="decimal" aria-label="Other" value={d.other} onChange={(e) => set({ other: num(e.target.value) })} /></div>
@@ -236,9 +348,10 @@ function DispForm({ init, close }: { init: DispatchDraft; close: () => void }) {
         </section>
       </div>
       <div className="dlg-foot">
-        <span className="note">Saving deducts the loaded bags and weight from the sauda.</span>
+        <span className="note">{fixing ? 'Saving updates this dispatch.' : 'Create deducts the loaded bags from the sauda. A draft changes nothing.'}</span>
         <button className="ghost" onClick={close}>Cancel</button>
-        <button onClick={save}>Create Dispatch</button>
+        {fixing ? null : <button className="ghost" onClick={() => save('Draft')}><Icon n="save" />Save as draft</button>}
+        <button onClick={() => save('Final')}>{fixing ? 'Save changes' : 'Create Dispatch'}</button>
       </div>
     </>
   );
@@ -250,21 +363,40 @@ export function DispatchView({ id }: { id: string }) {
   const x = S.dispatches.find((y) => y.id === id);
   useEffect(() => { if (!x) go('dispatch'); }, [x]);
   if (!x) return null;
-  const d = x.draft, c = calc(d);
+  const d = x.draft, c = calc(d), left = editLeft(x), draft = x.state === 'Draft';
   return (
     <>
-      <PageHead title={`Dispatch ${x.id}`} lead={`${C(x.party).name} · ${x.truck} · ${dt(x.date)} · read-only`}>
+      <PageHead title={`${draft ? 'Draft' : 'Dispatch'} ${x.id}`} lead={`${C(x.party).name} · ${x.truck || 'no truck yet'} · ${dt(x.date)}`}>
         <button className="ghost" onClick={() => go('dispatch')}><Icon n="left" />Back to dispatches</button>
         <button className="ghost" onClick={() => window.print()}><Icon n="print" />Print / save as PDF</button>
-        {d.tally ? null : <button onClick={() => { d.tally = true; commit(); toast(`Dispatch ${x.id} posted to Tally (simulated)`); }}>Post to Tally</button>}
+        {draft ? (
+          <>
+            <button className="danger" onClick={() => confirmDialog({
+              title: 'Delete draft', text: `Delete draft ${x.id}? It has not changed any sauda.`,
+              onOk: () => { S.dispatches = S.dispatches.filter((y) => y.id !== x.id); commit(); go('dispatch'); toast(`Draft ${x.id} deleted`); },
+            })}><Icon n="trash" />Delete draft</button>
+            <button onClick={() => dispDialog(d, x.id)}><Icon n="pencil" />Continue draft</button>
+          </>
+        ) : (
+          <>
+            <button className="ghost" disabled={left <= 0} title={left <= 0 ? `Corrections are allowed for ${EDIT_HOURS} hours after saving` : undefined}
+              onClick={() => dispDialog(d, x.id)}><Icon n="pencil" />{left > 0 ? `Correct (${leftText(left)} left)` : 'Correction window closed'}</button>
+            <button className="ghost" onClick={() => waDialog(x)}><Icon n="send" />Send on WhatsApp</button>
+            {d.tally ? null : <button onClick={() => { d.tally = true; commit(); toast(`Dispatch ${x.id} posted to Tally (simulated)`); }}>Post to Tally</button>}
+          </>
+        )}
       </PageHead>
+      {draft ? <div className="alert a noprint" style={{ marginBottom: 18 }}>This is a draft: it has not been deducted from any sauda. Continue it and click Create Dispatch to make it final.</div> : null}
       <div className="card noprint"><h3 className="ih"><Icon n="dispatch" />Dispatch details</h3>
         <DL rows={[
-          ['Dispatch', <b>{x.id}</b>], ['Dispatch date', dt(x.date)], ['Party', C(x.party).name], ['Bill to', C(d.billTo).name],
-          ['Ship to', d.shipTo === 'SAME' ? 'Same as bill to' : C(d.shipTo).name], ['Truck', x.truck], ['Sauda', x.sauda || '—'], ['Schedule', x.sch || '—'],
+          ['Dispatch', <b>{x.id}</b>], ['Status', stateTag(x)], ['Dispatch date', dt(x.date)], ['Party', C(x.party).name], ['Bill to', C(d.billTo).name],
+          ['Ship to', d.shipTo === 'SAME' ? 'Same as bill to' : C(d.shipTo).name], ['Truck', x.truck || '—'], ['Sauda', x.sauda || '—'], ['Schedule', x.sch || '—'],
           ['Bags', f0(x.bags)], ['Weight (qtl)', f2(x.weight)], ['Freight to pay (₹)', f2(c.toPay)], ['Grand total (₹)', <b>{f2(x.grand)}</b>],
+          ['Cash discount (₹)', c.cdPct ? `${f2(c.cd)} (${c.cdPct}% in ${c.cdDays || '—'} days)` : '—'],
           ['Verification', d.checker ? <><Tag t="Checked" c="o" /> <span className="note">by {d.checker}</span></> : <Tag t="Unchecked" c="a" />],
-          ['Tally', d.tally ? <Tag t="Posted" c="o" /> : <Tag t="Not posted" c="a" />], ['Made by', d.maker || '—'], ['WhatsApp', d.wa ? 'Sent' : 'Not sent'],
+          ['Tally', d.tally ? <Tag t="Posted" c="o" /> : <Tag t="Not posted" c="a" />], ['Made by', d.maker || '—'],
+          ['WhatsApp', x.wa?.length ? x.wa.map((w) => `${w.to} (${w.at})`).join(', ') : 'Not sent'],
+          ...((x.edits || []).length ? [['Corrections', x.edits!.map((e) => `${dt(e.at)}: ${e.t}`).join('; ')] as [string, string]] : []),
         ]} />
       </div>
       <div className="card">
@@ -277,7 +409,7 @@ export function DispatchView({ id }: { id: string }) {
 
 function Sheet({ x }: { x: Dispatch }) {
   const d = x.draft, c = calc(d), p = C(d.party);
-  const k10 = p.katte?.['0.1'] ?? V('V2').katte, k5 = p.katte?.['0.05'] ?? V('V11').katte;
+  const k10 = p.katte?.['0.1'] ?? V('V2').katte, k5 = p.katte?.['0.05'] ?? V('V14').katte;
   return (
     <div className="sheet">
       <table><tbody>
@@ -286,13 +418,13 @@ function Sheet({ x }: { x: Dispatch }) {
         <tr className="h"><td><b>Bill to</b></td><td colSpan={3}>{C(d.billTo).name}</td><td><b>Ship to</b></td><td colSpan={2}>{d.shipTo === 'SAME' ? 'SAME' : C(d.shipTo).name}</td>
           <td><b>Freight rate</b></td><td>{f2(c.perQ)}</td><td><b>Advance</b></td><td>{f0(d.adv)}</td><td><b>Freight to pay</b></td><td>{f0(c.toPay)}</td></tr>
         <tr className="h"><td><b>A10 rate</b></td><td>{k10}</td><td><b>A5 rate</b></td><td>{k5}</td><td><b>Balance</b></td><td>{f0(d.bal)}</td><td><b>GST rate</b></td><td>{d.gst}</td>
-          <td><b>Broker</b></td><td colSpan={4}>{B(c.s?.broker).name || 'Direct'}</td></tr>
+          <td><b>Broker</b></td><td colSpan={4}>{[...new Set(c.sds.map((s) => B(s.broker).name || 'Direct'))].join(', ')}</td></tr>
       </tbody></table>
       <table style={{ marginTop: 8 }}>
         <thead><tr><th>Particulars</th><th>Bag weight</th><th>Katte</th><th>Sauda rate</th><th>Rate / unit</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead>
         <tbody>
           {c.lines.map((l, i) => (
-            <tr key={i}><td>{l.v.name}</td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.base)}</td><td className="n">{f2(l.rpu)}</td>
+            <tr key={i}><td>{l.v.name}{c.sds.length > 1 ? ` (${l.sx?.id || d.sauda})` : ''}</td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.base)}</td><td className="n">{f2(l.rpu)}</td>
               <td className="n">{l.rg != null ? f2(l.rg) : ''}</td><td className="n">{f2(l.fpb)}</td><td className="n">{f2(l.net)}</td><td className="n">{f2(l.amt)}</td></tr>
           ))}
           {c.svc.map((s, i) => <tr key={'s' + i}><td>{P(s.p).name} (service)</td><td colSpan={7}></td><td className="n">{f2(s.amt)}</td></tr>)}
@@ -300,9 +432,10 @@ function Sheet({ x }: { x: Dispatch }) {
         </tbody>
       </table>
       <table style={{ marginTop: 8 }}><tbody>
-        <tr><td><b>Sauda no.</b></td><td>{d.sauda}</td><td><b>Total amount</b></td><td className="n">{f2(c.gross)}</td><td><b>Total</b></td><td className="n">{f2(c.total)}</td></tr>
-        <tr><td><b>WhatsApp</b></td><td>{d.wa ? 'Sent' : '—'}</td><td><b>Freight to pay</b></td><td className="n">{f2(c.toPay)}</td><td><b>TCS / Other</b></td><td className="n">{f2(d.tcs)} / {f2(d.other)}</td></tr>
+        <tr><td><b>Sauda no.</b></td><td>{x.sauda}</td><td><b>Total amount</b></td><td className="n">{f2(c.gross)}</td><td><b>Total</b></td><td className="n">{f2(c.total)}</td></tr>
+        <tr><td><b>WhatsApp</b></td><td>{waSentText(x) || '—'}</td><td><b>Freight to pay</b></td><td className="n">{f2(c.toPay)}</td><td><b>TCS / Other</b></td><td className="n">{f2(d.tcs)} / {f2(d.other)}</td></tr>
         <tr><td><b>Tally entry</b></td><td>{d.tally ? 'Done' : '—'}</td><td><b>Bill amount</b></td><td className="n"><b>{f2(c.bill)}</b></td><td><b>Round off · Grand total</b></td><td className="n">{f2(c.round)} · <b>{f2(c.grand)}</b></td></tr>
+        {c.cdPct ? <tr><td><b>CD</b></td><td>{c.cdPct}% in {c.cdDays || '—'} days</td><td><b>Cash discount</b></td><td className="n">{f2(c.cd)}</td><td><b>Payable after CD</b></td><td className="n">{f2(c.afterCd)}</td></tr> : null}
         <tr><td><b>Maker sign</b></td><td>{d.maker}</td><td><b>Checked by sign</b></td><td colSpan={3}>{d.checker}</td></tr>
       </tbody></table>
     </div>

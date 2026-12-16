@@ -1,16 +1,18 @@
 import { S } from './store';
-import { addDays, clone, dt, f0, r2, today } from '../lib/format';
+import { addDays, clone, dt, f0, f2, r2, today } from '../lib/format';
 import type {
-  BasisKey, Broker, DispatchDraft, Party, Product, Sauda, SaudaFields, SaudaType, SchedItem, Schedule, Variant,
+  BasisKey, Broker, Dispatch, DispatchDraft, DraftLine, Party, Product, Sauda, SaudaFields, SaudaType, SchedItem, Schedule, Variant, WaTo,
 } from './types';
 
 export const BASIS: Record<BasisKey, [string, number]> = {
-  qtl: ['per quintal', 100], '50kg': ['per 50 kg', 50], '88kg': ['per 88 kg', 88], '89kg': ['per 89 kg', 89],
-  qtl1: ['per qtl + 1 kg', 101], qtl2: ['per qtl + 2 kg', 102], bag: ['per bag', 0],
+  qtl: ['per quintal', 100], '50kg': ['per 50 kg', 50], '49kg': ['per 49 kg', 49], '48kg': ['per 48 kg', 48], '45kg': ['per 45 kg', 45],
+  '44kg': ['per 44 kg', 44], '88kg': ['per 88 kg', 88], '89kg': ['per 89 kg', 89], qtl1: ['per qtl + 1 kg', 101], qtl2: ['per qtl + 2 kg', 102],
 };
 export const TYPE: Record<SaudaType, string> = { truck: 'By truck', ton: 'By ton', bags: 'By bags' };
-/** tons per bag, an estimate until the truck is loaded */
-export const BAG_EST = 0.05;
+/** kg in one bag of a by-bags sauda (50 kg if not given) */
+export const bagKg = (s: { bagKg?: number | string }) => +(s.bagKg ?? 0) || 50;
+/** kg in one unit of a variant (a loose ton is 1,000 kg) */
+export const kgOf = (v: Variant) => v.qtl * 100;
 
 const none = {} as never;
 export const P = (id?: string): Product => S.products.find((x) => x.id === id) || none;
@@ -25,12 +27,18 @@ export const unitOf = (s: { type: SaudaType }) => (s.type === 'bags' ? 'bags' : 
 /* ---------- quantities, always also in tons ---------- */
 export const perTruckT = (s: SaudaFields) => (s.truckUnit === 'quintal' ? (+s.truckWt || 0) / 10 : +s.truckWt || 0);
 export const toTons = (s: SaudaFields, q: number | string) =>
-  s.type === 'ton' ? +q : s.type === 'truck' ? +q * perTruckT(s) : +q * BAG_EST;
-export const dispOf = (s: Sauda) => S.dispatches.filter((d) => d.sauda === s.id);
+  s.type === 'ton' ? +q : s.type === 'truck' ? +q * perTruckT(s) : (+q * bagKg(s)) / 1000;
+/** the sauda a dispatch line is lifted from */
+export const lineSd = (d: DispatchDraft, l: DraftLine) => l.sd || d.sauda;
+/** final dispatches (drafts change nothing) */
+export const finals = () => S.dispatches.filter((d) => d.state !== 'Draft');
+export const dispOf = (s: Sauda) => finals().filter((d) => d.draft.lines.some((l) => lineSd(d.draft, l) === s.id));
+/* The sauda goes down by weight: bags of another size count in that ratio (1,000 bags of 44 kg = 44,000 kg). */
 export const lifted = (s: Sauda) => {
   const ds = dispOf(s);
-  const t = ds.reduce((a, d) => a + d.weight / 10, 0);
-  const u = s.type === 'truck' ? ds.length : s.type === 'ton' ? t : ds.reduce((a, d) => a + d.bags, 0);
+  const kg = ds.reduce((a, d) => a + d.draft.lines.reduce((b, l) => b + (lineSd(d.draft, l) === s.id ? (+l.act || 0) * kgOf(V(l.v)) : 0), 0), 0);
+  const t = kg / 1000;
+  const u = s.type === 'truck' ? ds.length : s.type === 'ton' ? t : kg / bagKg(s);
   return { u, t };
 };
 export const bal = (s: Sauda) => {
@@ -41,8 +49,10 @@ export const pendSched = (s: Sauda) => S.schedules.filter((l) => l.sauda === s.i
 export const schQty = (s: Sauda, items: SchedItem[]) =>
   items.reduce((a, it) => {
     const v = V(it.v), q = +it.q || 0;
-    return a + (s.type === 'bags' ? (v.unit === 'bag' ? q : 0) : s.type === 'ton' ? (v.unit === 'ton' ? q : (q * v.qtl) / 10) : 0);
+    return a + (s.type === 'bags' ? (q * kgOf(v)) / bagKg(s) : s.type === 'ton' ? (q * kgOf(v)) / 1000 : 0);
   }, 0);
+export const pendingNew = (sid: string) =>
+  S.approvals.find((a) => a.kind === 'New sauda' && a.sauda === sid && a.status === 'Pending');
 export const pendingEdit = (sid: string) =>
   S.approvals.find((a) => a.kind === 'Sauda edit' && a.sauda === sid && a.status === 'Pending');
 export const pend = () => S.approvals.filter((a) => a.status === 'Pending').length;
@@ -50,9 +60,10 @@ export const pend = () => S.approvals.filter((a) => a.status === 'Pending').leng
 export const saudaOverdue = (s: Sauda) => s.status === 'Open' && bal(s).u > 0 && !!s.loadBy && s.loadBy < today();
 export const saudaStatusKey = (s: Sauda): string[] =>
   s.status !== 'Open' ? [s.status] : bal(s).u <= 0 ? ['Completed']
-    : [pendingEdit(s.id) ? 'Edit waiting for approval' : 'Open', ...(saudaOverdue(s) ? ['Overdue'] : [])];
+    : [pendingEdit(s.id) ? 'Edit waiting for approval' : 'Open', ...(saudaOverdue(s) ? ['Overdue'] : []),
+      ...(s.approved === false ? ['Not approved yet'] : s.approved === 'rejected' ? ['Approval rejected'] : [])];
 export const SAUDA_NOTE =
-  'Bag saudas are estimated in tons at 50 kg a bag until loaded; lifted tons come from the actual loaded weight.';
+  'By-bags saudas go down by weight: bags of another size count in that ratio. Lifted tons come from the actual loaded weight.';
 
 /* ---------- alerts: what needs attention ---------- */
 export type Alert = ['w' | 'a', string];
@@ -88,12 +99,13 @@ export const partyPan = (c: Party) => c.pan || fromGst(c.gstin).pan;
 /* ---------- sauda edits: what changed, in words ---------- */
 export const blankSauda = (): SaudaFields => ({
   type: 'ton', party: '', broker: '', qty: '', truckWt: 17, truckUnit: 'ton', terms: 'Ex-Mill',
-  items: [{ p: 'P1', rate: '', basis: '50kg' }], loadBy: addDays(10), remark: '',
+  items: [{ p: 'P1', rate: '', basis: '50kg' }], loadBy: addDays(10), remark: '', bagKg: 50,
 });
 export const diffSauda = (a: SaudaFields, b: SaudaFields) => {
   const L: string[] = [];
   if (a.type !== b.type) L.push(`Type: ${TYPE[a.type]} → ${TYPE[b.type]}`);
   if (+a.qty !== +b.qty) L.push(`Quantity: ${f0(a.qty)} ${unitOf(a)} → ${f0(b.qty)} ${unitOf(b)}`);
+  if (b.type === 'bags' && bagKg(a) !== bagKg(b)) L.push(`Weight of one bag: ${bagKg(a)} kg → ${bagKg(b)} kg`);
   if (b.type === 'truck' && (+a.truckWt !== +b.truckWt || a.truckUnit !== b.truckUnit))
     L.push(`Weight per truck: ${a.truckWt || '—'} ${a.truckUnit} → ${b.truckWt} ${b.truckUnit}`);
   if (a.broker !== b.broker) L.push(`Broker: ${B(a.broker).name || 'Direct'} → ${B(b.broker).name || 'Direct'}`);
@@ -127,44 +139,56 @@ export const schWhyNoDispatch = (l: Schedule) =>
     : l.status !== 'Approved' ? `Waiting: ${l.status.toLowerCase()}` : '';
 
 /* ---------- dispatch: the client's Excel formulas ---------- */
+const linesOf = (l: Schedule): DraftLine[] =>
+  l.items.map((i) => ({ v: i.v, sch: +i.q, act: +i.q, ov: i.rate === '' || i.rate == null ? '' : i.rate, sd: l.sauda, from: l.id }));
 export const newDraft = (schId: string): DispatchDraft => {
   const l = S.schedules.find((x) => x.id === schId);
   const p = l ? l.party : 'C1';
   return {
     party: p, sch: l ? l.id : '', sauda: l ? l.sauda : '', billTo: p, shipTo: 'SAME', truck: '', date: today(), weight: '', frRate: '',
     adv: 0, bal: 0, gst: C(p).gst, tcs: 0, other: 0, wa: false, tally: false, maker: '', checker: '',
-    own: !!l && l.items.some((i) => V(i.v).unit === 'ton'), svc: [],
-    lines: l ? l.items.map((i) => ({ v: i.v, sch: +i.q, act: +i.q, ov: i.rate === '' || i.rate == null ? '' : i.rate })) : [],
+    own: !!l && l.items.some((i) => V(i.v).unit === 'ton'), svc: [], waTo: [],
+    lines: l ? linesOf(l) : [],
   };
+};
+/** Put a second loading schedule (another sauda of the same party) in the same truck, or take it out. */
+export const withSecond = (d: DispatchDraft, schId: string): DispatchDraft => {
+  const keep = d.lines.filter((x) => !d.sch2 || x.from !== d.sch2);
+  const l = S.schedules.find((x) => x.id === schId);
+  return { ...d, sch2: l ? l.id : '', lines: l ? [...keep, ...linesOf(l)] : keep };
 };
 export const defaultDraft = () => {
   const l = S.schedules.find((x) => x.status === 'Approved' && x.sauda);
   return l ? newDraft(l.id) : newDraft('');
 };
-/** The sample truck from the client's sheet (CT 2206), to check the formulas against. */
+/** The sample truck from the client's dispatch summary Excel (UK06 CB 7977): grand total 3,81,420. */
 export const sampleDraft = () => {
-  const d = newDraft('L-0412');
-  Object.assign(d, { truck: 'UP14 CT 2206', weight: 170, frRate: 95, adv: 0, bal: 1500, maker: 'Dispatch desk', checker: 'Accounts', wa: true, tally: true });
+  const d = newDraft('L-0415');
+  Object.assign(d, { truck: 'UK06 CB 7977', weight: 200, frRate: 105, adv: 0, bal: 1500, maker: 'Dispatch desk', checker: 'Accounts', tally: true });
   d.date = addDays(-1);
-  d.lines.find((x) => x.v === 'V1')!.act = 172;
-  d.lines.find((x) => x.v === 'V2')!.ov = 1611;
   return d;
 };
 
 export const calc = (d: DispatchDraft) => {
-  const s = SD(d.sauda), party = C(d.party), exmill = !!s && s.terms === 'Ex-Mill';
+  const s = SD(d.sauda), party = C(d.party);
+  const ids = [...new Set([...(d.sauda ? [d.sauda] : []), ...d.lines.map((l) => lineSd(d, l))].filter(Boolean))];
+  const sds = ids.map((x) => SD(x)).filter((x): x is Sauda => !!x);
+  /* Freight is asked only if any sauda in the truck is FOR. */
+  const exmill = sds.length > 0 && sds.every((x) => x.terms === 'Ex-Mill');
+  const katteOf = (qtl: number, dflt: number) => party.katte?.[String(qtl)] ?? dflt ?? 0;
   const lines = d.lines.map((l) => {
-    const v = V(l.v);
-    const si = s && s.items.find((i) => i.p === v.p);
+    const v = V(l.v), sx = SD(lineSd(d, l));
+    const si = sx && sx.items.find((i) => i.p === v.p);
     const base = l.ov !== '' ? +l.ov : si ? +si.rate : 0;
     const basis: BasisKey = si ? si.basis : '50kg';
-    const katte = v.unit === 'bag' ? party.katte?.[String(v.qtl)] ?? v.katte ?? 0 : 0;
-    const kg = v.qtl * 100;
-    const bk = BASIS[basis][1] || kg;
-    const rpu = r2(((base + katte) / bk) * kg);
+    /* Katte is added after the rate is turned into the bag's weight; a bag of small packs adds it per pack. */
+    const katte = v.packs ? katteOf(v.packQtl || 0, v.katte) * v.packs : v.unit === 'bag' ? katteOf(v.qtl, v.katte) : 0;
+    const kg = kgOf(v);
+    const bk = BASIS[basis]?.[1] || kg;
+    const rpu = r2(r2((base / bk) * kg) + katte);
     const g = v.tax ? +d.gst : 0;
     const rg = rpu * (1 + g / 100);
-    return { ...l, v, si, base, basis, katte, rpu, rg: v.tax ? r2(rg) : null, rgRaw: v.tax ? rg : rpu, wt: (+l.act || 0) * v.qtl, fpb: 0, net: 0, amt: 0 };
+    return { ...l, v, sx, si, base, basis, katte, rpu, rg: v.tax ? r2(rg) : null, rgRaw: v.tax ? rg : rpu, wt: (+l.act || 0) * v.qtl, fpb: 0, net: 0, amt: 0 };
   });
   const totWt = lines.reduce((a, l) => a + l.wt, 0);
   const frTotal = exmill ? 0 : (+d.weight || 0) * (+d.frRate || 0);
@@ -182,20 +206,53 @@ export const calc = (d: DispatchDraft) => {
   const total = r2(lines.reduce((a, l) => a + l.amt, 0) + svcT);
   const pre = total + (+d.tcs || 0) + (+d.other || 0);
   const grand = Math.round(pre);
+  const bill = r2(gross - toPay);
+  /* Cash discount from the party master, if paid within the CD days. Shown, not deducted; the exact CD formula comes from the client. */
+  const cdPct = +(party.cd || 0);
+  const cd = cdPct ? r2((bill * cdPct) / 100) : 0;
   return {
-    s, exmill, lines, totWt, frTotal, toPay, perQ, gross: r2(gross), bill: r2(gross - toPay), total, round: r2(grand - pre), grand, svc, svcT,
+    s, sds, exmill, lines, totWt, frTotal, toPay, perQ, gross: r2(gross), bill, total, round: r2(grand - pre), grand, svc, svcT,
+    cdPct, cdDays: +(party.cdDays || 0), cd, afterCd: r2(bill - cd),
     bags: lines.reduce((a, l) => a + (l.v.unit === 'bag' ? +l.act || 0 : 0), 0),
   };
 };
 export type Calc = ReturnType<typeof calc>;
 
-export const saveDispatch = (d: DispatchDraft) => {
+export const EDIT_HOURS = 6;
+/** ms left to correct a dispatch: drafts any time, a final one for 6 hours after it is saved */
+export const editLeft = (x: Dispatch) => (x.state === 'Draft' ? Infinity : x.finalAt ? x.finalAt + EDIT_HOURS * 36e5 - Date.now() : 0);
+
+/** Save a dispatch as a draft (changes nothing) or final (deducts from the saudas, schedules become dispatched). id: update that one. */
+export const saveDispatch = (d: DispatchDraft, state: 'Draft' | 'Final' = 'Final', id?: string) => {
   const c = calc(d);
-  const id = 'D-' + S.seq.d++;
-  S.dispatches.push({ id, date: d.date, party: d.party, sch: d.sch, truck: d.truck, sauda: d.sauda, bags: c.bags, weight: r2(c.totWt), grand: c.grand, draft: clone(d) });
-  const l = S.schedules.find((x) => x.id === d.sch);
-  if (l) l.status = 'Dispatched';
-  return id;
+  const was = id ? S.dispatches.find((x) => x.id === id) : undefined;
+  const rec = {
+    date: d.date, party: d.party, sch: [d.sch, d.sch2].filter(Boolean).join(', '), truck: d.truck, sauda: c.sds.map((x) => x.id).join(', ') || d.sauda,
+    bags: c.bags, weight: r2(c.totWt), grand: c.grand, draft: clone(d), state,
+    finalAt: state === 'Final' ? was?.finalAt || Date.now() : undefined,
+  };
+  let nid = id || '';
+  if (was) Object.assign(was, rec);
+  else { nid = 'D-' + S.seq.d++; S.dispatches.push({ id: nid, ...rec, wa: [], edits: [] }); }
+  if (state === 'Final') for (const sid of [d.sch, d.sch2]) { const l = S.schedules.find((x) => x.id === sid); if (l) l.status = 'Dispatched'; }
+  return nid;
+};
+export const waSend = (x: Dispatch, to: WaTo[]) => {
+  const at = new Date().toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  x.wa = [...(x.wa || []), ...to.map((t) => ({ to: t, at }))];
+  x.draft.wa = true;
+};
+/** The WhatsApp message: product-wise, payment and CD. The client's exact format will replace this. */
+export const waText = (x: Dispatch) => {
+  const d = x.draft, c = calc(d), p = C(d.party);
+  const L = [`*Dispatch ${x.id}* · ${dt(d.date)}`, `Party: ${p.name}`, `Truck: ${d.truck} · Sauda ${x.sauda}`, ''];
+  for (const l of c.lines) if (+l.act) L.push(`${l.v.name}: ${f0(l.act)} ${l.v.unit === 'ton' ? 't' : 'bags'} × ₹${f2(l.net)} = ₹${f2(l.amt)}`);
+  L.push('', `Total weight: ${f2(c.totWt)} qtl`, `Bill amount: ₹${f2(c.bill)}`);
+  if (c.toPay) L.push(`Freight to pay (trucker): ₹${f2(c.toPay)}`);
+  L.push(`Grand total: ₹${f2(c.grand)}`);
+  if (c.cdPct) L.push(`CD ${c.cdPct}% if paid within ${c.cdDays || '—'} days: ₹${f2(c.cd)} (pay ₹${f2(c.afterCd)})`);
+  if (p.payDays) L.push(`Payment due in ${p.payDays} days`);
+  return L.join('\n');
 };
 
 /* ---------- usage checks before delete ---------- */
@@ -204,3 +261,17 @@ export const usedV = (id: string) =>
 export const usedP = (id: string) =>
   S.saudas.some((s) => s.items.some((i) => i.p === id)) || S.variants.some((v) => v.p === id && usedV(v.id)) ||
   S.dispatches.some((d) => (d.draft.svc || []).some((x) => x.p === id));
+
+/** The client's Excel truck starts out dispatched yesterday (so its 6-hour edit window has closed). */
+export const seedSample = () => {
+  const id = saveDispatch(sampleDraft());
+  const x = S.dispatches.find((y) => y.id === id)!;
+  x.finalAt = Date.now() - 864e5;
+  waSend(x, ['Party']);
+  x.wa = x.wa!.map((w) => ({ ...w, at: dt(x.date) }));
+};
+
+/** Party choices for dropdowns: the official name, and the nickname after a dot (search matches the start of either). */
+export const partyOpts = () => S.parties.map((c) => ({ v: c.id, t: c.nick ? `${c.name} · ${c.nick}` : c.name }));
+/** the name used day to day in lists; bills keep the official name */
+export const pName = (id?: string) => { const c = C(id); return c.nick || c.name; };

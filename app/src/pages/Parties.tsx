@@ -6,36 +6,68 @@ import { confirmDialog, Dash, FormBody, Icon, openDialog, PageHead, Tag, toast, 
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 import { useState } from 'react';
 
-/* Like the reference: first choose Registered or Unregistered, then fill the details. */
+/* Katte rate override by bag size (kg → key in quintals) */
+const KATTE: [string, string][] = [['5', '0.05'], ['10', '0.1'], ['20', '0.2'], ['25', '0.25'], ['26', '0.26']];
+const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
+/* PAN check: the format is checked here; the live system asks the PAN service whether it is active and linked with Aadhaar. */
+const panCheck = (p: string) => !p ? '' : p.length < 10 ? '' : PAN_RE.test(p.toUpperCase())
+  ? 'Format OK · active / Aadhaar-linked status comes from the PAN service in the live system' : 'Not a valid PAN (should look like ABCDE1234F)';
+
+/* Like the reference: first choose Registered or Unregistered, then fill the details. Only name and location are required. */
 function partyForm(c: Party | null, reg: boolean, back?: () => void): FormOpts {
+  const pan = c ? partyPan(c) : '';
   return {
     submit: c ? 'Update Party' : 'Create Party', back,
     fields: [
+      { k: 'h1', label: 'Party', type: 'heading' },
       ...(reg || c ? [{ k: 'gstin', label: 'GSTIN/UIN', req: reg && !c, span: true, max: 15, upper: true, value: c?.gstin, ph: '15 characters, e.g. 09ABCDE1234F1Z5',
-        hint: 'State and PAN are filled in from the GSTIN. In the live system, Fetch details also fills the name and address from the GST portal.' }] : []),
-      { k: 'name', label: 'Party name', req: true, span: true, value: c?.name, ph: 'Enter party name' },
-      { k: 'phone', label: 'Phone number', type: 'tel', value: c?.phone, ph: 'Enter phone number' },
-      { k: 'pan', label: 'PAN/IT No', upper: true, max: 10, value: c ? partyPan(c) : '', ph: 'PAN or IT number' },
+        hint: 'State and PAN are filled in from the GSTIN. In the live system the registered name is also filled from the GST portal.' }] : []),
+      { k: 'name', label: 'Party name (official)', req: true, span: true, value: c?.name, ph: 'Name as on GST / bills' },
+      { k: 'nick', label: 'Nickname', value: c?.nick, ph: 'Name used day to day', hint: 'Shown in lists and reports; bills keep the official name.' },
+      { k: 'loc', label: 'Location', req: true, value: c?.loc, ph: 'e.g. Delhi NCR' },
       { k: 'addr', label: 'Address', span: true, value: c?.addr, ph: 'Address' },
       { k: 'state', label: 'State', value: c ? partyState(c) : '', ph: 'State' },
-      { k: 'loc', label: 'Location', req: true, value: c?.loc, ph: 'e.g. Delhi NCR' },
+      { k: 'pan', label: 'PAN/IT No', upper: true, max: 10, value: pan, ph: 'PAN or IT number' },
+      { k: 'panStatus', label: 'PAN check', span: true, readonly: true, value: panCheck(pan), ph: 'Enter a PAN to check it' },
+      { k: 'owners', label: 'Proprietor / partners', span: true, value: c?.owners, ph: 'e.g. Ramesh Goyal (proprietor)', hint: 'So TDS deductions can be traced to the right firm.' },
+      { k: 'places', label: 'Additional places of business', type: 'list', ph: 'place of business', value: JSON.stringify(c?.places || []),
+        cols: [['addr', 'Address'], ['loc', 'Location'], ['state', 'State']] },
+      { k: 'h2', label: 'Phone and contacts', type: 'heading' },
+      { k: 'phone', label: 'Primary phone', type: 'tel', value: c?.phone, ph: 'Main number' },
+      { k: 'phone2', label: 'Second phone', type: 'tel', value: c?.phone2, ph: 'Optional' },
+      { k: 'phone3', label: 'Third phone', type: 'tel', value: c?.phone3, ph: 'Optional' },
+      { k: 'contact', label: 'Contact person', value: c?.contact, ph: 'Name' },
+      { k: 'contactPh', label: 'Contact person phone', type: 'tel', value: c?.contactPh, ph: 'Number' },
+      { k: 'accountant', label: 'Accountant', value: c?.accountant, ph: 'Name' },
+      { k: 'accountantPh', label: 'Accountant phone', type: 'tel', value: c?.accountantPh, ph: 'Number' },
+      { k: 'h3', label: 'Payment and rates', type: 'heading' },
+      { k: 'payDays', label: 'Payment terms (days)', type: 'number', value: c?.payDays ?? '', ph: 'e.g. 15' },
+      { k: 'cd', label: 'Cash discount, CD (%)', type: 'number', step: '0.1', value: c?.cd ?? '', ph: 'e.g. 1.5' },
+      { k: 'cdDays', label: 'CD if paid within (days)', type: 'number', value: c?.cdDays ?? '', ph: 'e.g. 7' },
       { k: 'gst', label: 'GST on taxable items (%)', type: 'number', step: '0.5', value: c ? c.gst : '2.5' },
-      { k: 'k10', label: 'Katte rate, 10 kg (₹)', type: 'number', value: c?.katte?.['0.1'] ?? '', ph: 'Product default' },
-      { k: 'k5', label: 'Katte rate, 5 kg (₹)', type: 'number', value: c?.katte?.['0.05'] ?? '', ph: 'Product default' },
+      ...KATTE.map(([kg, q]) => ({ k: 'k' + kg, label: `Katte rate, ${kg} kg (₹)`, type: 'number', value: c?.katte?.[q] ?? '', ph: 'Product default' })),
     ],
     onField: (k, v) => {
+      if (k === 'pan') return { panStatus: panCheck(v) };
       if (k !== 'gstin') return;
       const x = fromGst(v);
-      return { ...(x.state ? { state: x.state } : {}), ...(v.length >= 12 ? { pan: x.pan } : {}) };
+      return { ...(x.state ? { state: x.state } : {}), ...(v.length >= 12 ? { pan: x.pan, panStatus: panCheck(x.pan) } : {}) };
     },
     save: (v) => {
       const g = v.gstin || '';
       if (g && !GSTIN_RE.test(g)) return { err: 'GSTIN should be 15 characters, like 09ABCDE1234F1Z5' };
+      if (v.pan && !PAN_RE.test(v.pan) && !/^\d+$/.test(v.pan)) return { err: 'PAN should look like ABCDE1234F' };
       if (S.parties.some((x) => x !== c && x.name.toLowerCase() === v.name.toLowerCase())) return { err: `A party named ${v.name} already exists` };
       const k: Record<string, number> = {};
-      if (v.k10 !== '') k['0.1'] = +v.k10;
-      if (v.k5 !== '') k['0.05'] = +v.k5;
-      const rec = { name: v.name, addr: v.addr, gstin: g, phone: v.phone, pan: v.pan, state: v.state, loc: v.loc, gst: +v.gst, katte: k };
+      for (const [kg, q] of KATTE) if (v['k' + kg] !== '') k[q] = +v['k' + kg];
+      const n = (x: string): number | '' => (x === '' ? '' : +x);
+      let places: Party['places'] = [];
+      try { places = (JSON.parse(v.places || '[]') as NonNullable<Party['places']>).filter((p) => p.addr || p.loc); } catch { places = []; }
+      const rec = {
+        name: v.name, nick: v.nick, addr: v.addr, gstin: g, phone: v.phone, phone2: v.phone2, phone3: v.phone3, pan: v.pan, state: v.state, loc: v.loc, gst: +v.gst, katte: k,
+        contact: v.contact, contactPh: v.contactPh, accountant: v.accountant, accountantPh: v.accountantPh, owners: v.owners,
+        payDays: n(v.payDays), cd: n(v.cd), cdDays: n(v.cdDays), places,
+      };
       if (c) Object.assign(c, rec); else S.parties.push({ id: 'C' + Date.now(), ...rec });
       commit();
       return `Party ${v.name} ${c ? 'updated' : 'created'}`;
@@ -68,18 +100,21 @@ const partyDialog = (c: Party | null) => {
   return h;
 };
 
-const HEAD = ['Party name', 'GSTIN/UIN', 'PAN/IT No', 'State', 'Location', 'Address', 'Phone', 'Registration', 'GST (%)', 'Katte rate 10 kg', 'Katte rate 5 kg'];
+const HEAD = ['Party name', 'Nickname', 'GSTIN/UIN', 'PAN/IT No', 'State', 'Location', 'Address', 'Phone', 'Phone 2', 'Phone 3', 'Contact person', 'Contact phone', 'Accountant', 'Accountant phone',
+  'Proprietor / partners', 'Payment days', 'CD (%)', 'CD days', 'Registration', 'GST (%)', 'Katte rate 5 kg', 'Katte rate 10 kg', 'Katte rate 20 kg', 'Katte rate 25 kg', 'Katte rate 26 kg', 'Other places of business'];
 const used = (id: string) => S.saudas.some((s) => s.party === id) || S.schedules.some((s) => s.party === id) || S.dispatches.some((d) => d.party === id);
 
 export default function Parties() {
   useStore();
   const items: Item[] = byName(S.parties).map((c) => ({
     key: c.id, f: { reg: c.gstin ? 'Registered' : 'Unregistered', state: partyState(c), loc: c.loc },
-    text: [c.name, c.gstin, partyPan(c), partyState(c), c.loc, c.addr, c.phone].join(' '),
+    text: [c.name, c.nick, c.gstin, partyPan(c), partyState(c), c.loc, c.addr, c.phone, c.phone2, c.phone3, c.contact, c.accountant].join(' '),
     node: (
       <tr>
-        <td><b>{c.name}</b></td><td>{c.gstin ? <Tag t={c.gstin} c="m" /> : <Dash />}</td><td>{partyPan(c) || <Dash />}</td><td>{partyState(c) || <Dash />}</td>
-        <td>{c.loc}</td><td className="wrap">{c.addr || <Dash />}</td><td>{c.phone || <Dash />}</td><td>{c.gstin ? 'Registered' : 'Unregistered'}</td><td className="n">{c.gst}</td>
+        <td><b>{c.name}</b>{c.nick ? <div className="note">{c.nick}</div> : null}</td><td>{c.gstin ? <Tag t={c.gstin} c="m" /> : <Dash />}</td><td>{partyPan(c) || <Dash />}</td>
+        <td>{c.loc}{partyState(c) ? <div className="note">{partyState(c)}</div> : null}{c.places?.length ? <div className="note">+{c.places.length} more place{c.places.length > 1 ? 's' : ''}</div> : null}</td>
+        <td>{[c.phone, c.phone2, c.phone3].filter(Boolean).join(', ') || <Dash />}{c.contact ? <div className="note">Contact: {c.contact} {c.contactPh}</div> : null}</td>
+        <td>{c.payDays ? c.payDays + ' days' : <Dash />}{c.cd ? <div className="note">CD {c.cd}% in {c.cdDays || '—'} days</div> : null}</td><td className="n">{c.gst}</td>
         <td>{Object.keys(c.katte).length ? Object.entries(c.katte).map(([w, r]) => `${f0(+w * 100)} kg: ₹${r}`).join(', ') : <span className="note">Product default</span>}</td>
         <td className="r"><div className="row">
           <button className="sm ghost" onClick={() => partyDialog(C(c.id))}><Icon n="pencil" />Edit</button>
@@ -95,7 +130,9 @@ export default function Parties() {
     <>
       <PageHead title="Parties" lead="Customers, their GST rate and any katte rate override.">
         <IOButtons name="parties" what="parties" head={HEAD}
-          rows={() => S.parties.map((c) => [c.name, c.gstin || '', partyPan(c), partyState(c), c.loc, c.addr, c.phone || '', c.gstin ? 'Registered' : 'Unregistered', c.gst, c.katte?.['0.1'] ?? '', c.katte?.['0.05'] ?? ''])}
+          rows={() => S.parties.map((c) => [c.name, c.nick || '', c.gstin || '', partyPan(c), partyState(c), c.loc, c.addr, c.phone || '', c.phone2 || '', c.phone3 || '', c.contact || '', c.contactPh || '',
+            c.accountant || '', c.accountantPh || '', c.owners || '', c.payDays ?? '', c.cd ?? '', c.cdDays ?? '', c.gstin ? 'Registered' : 'Unregistered', c.gst,
+            ...KATTE.map(([, q]) => c.katte?.[q] ?? ''), (c.places || []).map((p) => [p.addr, p.loc, p.state].filter(Boolean).join(', ')).join('; ')])}
           imp={(recs) => {
             let n = 0, sk = 0, bad = 0;
             for (const r of recs) {
@@ -104,9 +141,12 @@ export default function Parties() {
               const g = (r['gstin/uin'] || r['gstin'] || '').toUpperCase();
               if (g && !GSTIN_RE.test(g)) { bad++; continue; }
               const k: Record<string, number> = {};
-              if (r['katte rate 10 kg']) k['0.1'] = +r['katte rate 10 kg'];
-              if (r['katte rate 5 kg']) k['0.05'] = +r['katte rate 5 kg'];
+              for (const [kg, q] of KATTE) if (r[`katte rate ${kg} kg`]) k[q] = +r[`katte rate ${kg} kg`];
+              const num = (x?: string): number | '' => (x ? +x : '');
               S.parties.push({ id: 'C' + Date.now() + n, name, gstin: g, pan: (r['pan/it no'] || '').toUpperCase(), state: r['state'] || '', loc: r['location'] || '', addr: r['address'] || '',
+                nick: r['nickname'] || '', phone2: r['phone 2'] || '', phone3: r['phone 3'] || '', contact: r['contact person'] || '', contactPh: r['contact phone'] || '',
+                accountant: r['accountant'] || '', accountantPh: r['accountant phone'] || '', owners: r['proprietor / partners'] || '',
+                payDays: num(r['payment days']), cd: num(r['cd (%)']), cdDays: num(r['cd days']),
                 phone: r['phone'] || '', gst: r['gst (%)'] === '' || r['gst (%)'] == null ? 2.5 : +r['gst (%)'], katte: k });
               n++;
             }
@@ -114,9 +154,9 @@ export default function Parties() {
           }} />
         <button onClick={() => partyDialog(null)}><Icon n="plus" />Create New Party</button>
       </PageHead>
-      <ListPage k="parties" ph="Search parties by name, phone, GSTIN, PAN or location…" title="Parties" what="parties" ncol={11} empty="No parties yet." items={items}
+      <ListPage k="parties" ph="Search parties by name, nickname, phone, GSTIN, PAN or location…" title="Parties" what="parties" ncol={9} empty="No parties yet." items={items}
         note="GST % is applied only to taxable items. Party katte rate wins over the product default; not kept at broker level."
-        head={<tr><th>Party</th><th>GSTIN/UIN</th><th>PAN/IT No</th><th>State</th><th>Location</th><th>Address</th><th>Phone</th><th>Registration</th><th className="n">GST (%)</th><th>Katte rate override</th><th className="r">Actions</th></tr>}
+        head={<tr><th>Party</th><th>GSTIN/UIN</th><th>PAN/IT No</th><th>Location</th><th>Phone</th><th>Payment terms</th><th className="n">GST (%)</th><th>Katte rate override</th><th className="r">Actions</th></tr>}
         filters={[
           { k: 'reg', label: 'Registration', all: 'All', opts: [['Registered', 'Registered'], ['Unregistered', 'Unregistered']] },
           { k: 'state', label: 'State', combo: 'state', all: 'All states', opts: uniq(S.parties.map(partyState)).map((v) => [v, v]) },

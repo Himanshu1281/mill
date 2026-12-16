@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { commit, S } from '../data/store';
 import {
-  BASIS, BAG_EST, blankSauda, byName, C, diffSauda, nextApprovalId, pendingEdit, perTruckT, TYPE,
+  B, BASIS, bagKg, blankSauda, byName, C, partyOpts, diffSauda, nextApprovalId, pendingEdit, perTruckT, TYPE,
 } from '../data/logic';
 import type { BasisKey, Sauda, SaudaFields, SaudaType } from '../data/types';
 import { clone, f0, today } from '../lib/format';
@@ -27,7 +27,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
   const setItem = (i: number, patch: Partial<SaudaFields['items'][number]>) => set({ items: F.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) });
   const PG = !!ctx.page;
   const q = +F.qty || 0;
-  const est = F.type === 'ton' ? '' : F.type === 'truck' ? `≈ ${f0(q * perTruckT(F))} t` : `≈ ${f0(q * BAG_EST)} t (estimate at 50 kg/bag)`;
+  const est = F.type === 'ton' ? '' : F.type === 'truck' ? `≈ ${f0(q * perTruckT(F))} t` : `= ${f0((q * bagKg(F)) / 1000)} t (${bagKg(F)} kg a bag)`;
   const sellable = S.products.filter((p) => p.cat !== 'Services');
   const free = sellable.filter((p) => !F.items.some((i) => i.p === p.id));
   const [addP, setAddP] = useState('');
@@ -37,16 +37,24 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
     if (!F.party) return toast('Select a party');
     if (!+F.qty) return toast('Enter the quantity');
     if (F.type === 'truck' && !+F.truckWt) return toast('Enter the approx. weight per truck');
+    if (F.type === 'bags' && !+(F.bagKg ?? 0)) return toast('Enter the weight of one bag');
     if (!F.items.length || F.items.some((i) => !+i.rate)) return toast('Enter a rate for every product');
     if (new Set(F.items.map((i) => i.p)).size !== F.items.length) return toast('The same product is listed twice');
-    const out: SaudaFields = { ...F, qty: +F.qty, truckWt: F.type === 'truck' ? +F.truckWt : '', items: F.items.map((i) => ({ ...i, rate: +i.rate })) };
+    const out: SaudaFields = { ...F, qty: +F.qty, truckWt: F.type === 'truck' ? +F.truckWt : '', bagKg: F.type === 'bags' ? +(F.bagKg ?? 0) : undefined, items: F.items.map((i) => ({ ...i, rate: +i.rate })) };
     if (!ctx.edit) {
       clearSearches();
-      const id = 'S-' + S.seq.s++;
-      S.saudas.push({ ...out, id, date: today(), status: 'Open', history: [{ at: today(), by: 'Booked', lines: ['Sauda booked'] }] });
+      /* A broker with its own series numbers its saudas (e.g. RK-101); others use the mill's S- series. */
+      const br = B(out.broker);
+      const id = br.series ? `${br.series}-${br.next || 1}` : 'S-' + S.seq.s++;
+      if (br.series) br.next = (br.next || 1) + 1;
+      /* A new sauda goes to Approvals; work on it is not held up, but it shows Not approved yet until approved. */
+      const aid = nextApprovalId();
+      S.saudas.push({ ...out, id, date: today(), status: 'Open', approved: false, history: [{ at: today(), by: 'Booked', lines: ['Sauda booked, sent for approval (' + aid + ')'] }] });
+      S.approvals.push({ id: aid, kind: 'New sauda', sauda: id, from: ctx.from || 'Sauda booking', at: today(), status: 'Pending', changes: null,
+        lines: [`${C(out.party).name} · ${TYPE[out.type]} · ${f0(out.qty)} ${out.type === 'bags' ? 'bags' : out.type === 'ton' ? 't' : 'trucks'} · ${out.terms}`] });
       commit();
       ctx.onDone(id);
-      toast('Sauda ' + id + ' created');
+      toast(`Sauda ${id} created, sent for approval (${aid})`);
       return;
     }
     const lines = diffSauda(base, out);
@@ -61,7 +69,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
 
   const partyField = (
     <label>Select party *
-      <Combo noun="party" label="Select party" value={F.party} disabled={ctx.edit} options={S.parties.map((c) => ({ v: c.id, t: c.name }))} onChange={(v) => set({ party: v })} />
+      <Combo noun="party" label="Select party" value={F.party} disabled={ctx.edit} options={partyOpts()} onChange={(v) => set({ party: v })} />
     </label>
   );
   const top = (
@@ -80,6 +88,11 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
       <label>{F.type === 'bags' ? 'Total bags (all items)' : F.type === 'ton' ? 'Quantity (t)' : 'Number of trucks'} *
         <input type="number" inputMode="decimal" value={F.qty} onChange={(e) => set({ qty: e.target.value })} />
         <span className="note">{est}</span></label>
+      {F.type === 'bags' ? (
+        <label>Weight of one bag (kg) *
+          <input type="number" inputMode="decimal" value={F.bagKg ?? ''} placeholder="e.g. 44, 49 or 50" onChange={(e) => set({ bagKg: e.target.value })} />
+          <span className="note">The sauda goes down by weight, so bags of another size count in that ratio.</span></label>
+      ) : null}
       {F.type === 'truck' ? (
         <label>Approx. weight per truck *
           <div className="row" style={{ flexWrap: 'nowrap' }}>

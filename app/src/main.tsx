@@ -1,12 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
-import { saveDispatch, sampleDraft } from './data/logic';
+import { seedSample } from './data/logic';
 import { commit } from './data/store';
 import './styles.css';
 
 /* The client's sample truck starts out dispatched, so the dispatch list and sheet have something to show. */
-saveDispatch(sampleDraft());
+seedSample();
 commit();
 
 /* On phones, tables turn into label / value cards: each cell gets its column name to show beside the value. */

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { commit, replaceState, S } from '../data/store';
 import { seed } from '../data/seed';
-import { B, BASIS, bal, C, P, partyPan, partyState, pendingEdit, saudaOverdue, sampleDraft, saveDispatch, toTons, TYPE, unitOf, lifted } from '../data/logic';
+import { B, BASIS, bagKg, bal, C, P, partyPan, partyState, pendingEdit, saudaOverdue, seedSample, toTons, TYPE, unitOf, lifted } from '../data/logic';
 import type { Sauda, Schedule } from '../data/types';
 import { dt, f0, f2 } from '../lib/format';
 import { closeAllDialogs, DL, openDialog, Tag } from '../ui/kit';
@@ -10,20 +10,23 @@ import { closeAllDialogs, DL, openDialog, Tag } from '../ui/kit';
 export const resetData = () => {
   closeAllDialogs();
   replaceState(seed());
-  saveDispatch(sampleDraft());
+  seedSample();
   commit();
 };
 
 export const saudaStatus = (s: Sauda) => {
   const b = bal(s);
-  return s.status !== 'Open' ? <Tag t={s.status} c="m" /> : b.u <= 0 ? <Tag t="Completed" c="o" />
+  const main = s.status !== 'Open' ? <Tag t={s.status} c="m" /> : b.u <= 0 ? <Tag t="Completed" c="o" />
     : pendingEdit(s.id) ? <Tag t="Edit waiting for approval" c="a" /> : <Tag t="Open" c="o" />;
+  /* a new sauda not yet approved: work goes on, but it stays marked until reviewed */
+  const ap = s.approved === false ? <Tag t="Not approved yet" c="a" /> : s.approved === 'rejected' ? <Tag t="Approval rejected" c="w" /> : null;
+  return ap ? <>{main} {ap}</> : main;
 };
 export const schStatus = (l: Schedule) => (
   <Tag t={l.status} c={l.status === 'Approved' || l.status === 'Dispatched' ? 'o' : l.status === 'Rejected' ? 'w' : 'a'} />
 );
-export const approx = (s: Sauda) => (s.type === 'bags' ? '≈ ' : '');
-export const bookedText = (s: Sauda) => `${f0(s.qty)} ${unitOf(s)}${s.type === 'truck' ? ` × ${s.truckWt} ${s.truckUnit}` : ''}`;
+export const approx = (_s: Sauda) => '';
+export const bookedText = (s: Sauda) => `${f0(s.qty)} ${unitOf(s)}${s.type === 'truck' ? ` × ${s.truckWt} ${s.truckUnit}` : s.type === 'bags' ? ` × ${bagKg(s)} kg` : ''}`;
 
 /** The sauda's facts, as on the view dialog and the schedule page. */
 export const saudaFacts = (s: Sauda): [string, ReactNode][] => {
@@ -44,8 +47,9 @@ export function PartyBox({ id, title = true }: { id: string; title?: boolean }) 
     <>
       {title ? <h4>Party details</h4> : null}
       <DL rows={[
-        ['Party name', c.name], ['Address', c.addr], ['State', partyState(c)], ['Location', c.loc],
+        ['Party name', c.name], ...(c.nick ? [['Nickname', c.nick] as [string, string]] : []), ['Address', c.addr], ['State', partyState(c)], ['Location', c.loc],
         ['Registration type', c.gstin ? 'Registered' : 'Unregistered'], ['GSTIN', c.gstin], ['PAN/IT No', partyPan(c)], ['GST on taxable items', c.gst + '%'],
+        ['Payment terms', c.payDays ? c.payDays + ' days' : '—'], ['Cash discount', c.cd ? `${c.cd}% if paid within ${c.cdDays || '—'} days` : '—'],
       ]} />
     </>
   );

@@ -1,5 +1,5 @@
 export type SaudaType = 'truck' | 'ton' | 'bags';
-export type BasisKey = 'qtl' | '50kg' | '88kg' | '89kg' | 'qtl1' | 'qtl2' | 'bag';
+export type BasisKey = 'qtl' | '50kg' | '49kg' | '48kg' | '45kg' | '44kg' | '88kg' | '89kg' | 'qtl1' | 'qtl2';
 
 export interface Product { id: string; name: string; hsn: string; cat: string }
 export interface Variant {
@@ -8,23 +8,45 @@ export interface Variant {
   qtl: number; colour: string;
   /** bardana weight in quintals */
   bardana: number; tax: boolean; katte: number; unit: 'bag' | 'ton';
+  /** a bag made of small packs, e.g. 5 packs of 10 kg: the katte rate is added per pack */
+  packs?: number; packQtl?: number;
 }
+export interface Place { addr: string; loc: string; state: string }
 export interface Party {
   id: string; name: string; addr: string; gstin: string; loc: string; gst: number;
   /** katte rate override by bag weight, e.g. { '0.1': 10 } */
   katte: Record<string, number>;
   phone?: string; pan?: string; state?: string;
+  /** the name used day to day; the official (GST) name stays on bills */
+  nick?: string; phone2?: string; phone3?: string;
+  contact?: string; contactPh?: string; accountant?: string; accountantPh?: string;
+  /** proprietor or partners, so TDS can be traced to the firm */
+  owners?: string;
+  /** payment due in days; cash discount % if paid within cdDays */
+  payDays?: number | ''; cd?: number | ''; cdDays?: number | '';
+  panStatus?: string; places?: Place[];
 }
-export interface Broker { id: string; name: string; phone: string; comm: string }
+export interface Broker {
+  id: string; name: string; phone: string; comm: string;
+  phone2?: string; phone3?: string; addr?: string; aadhaar?: string; pan?: string;
+  /** commission as a % of the bill or a ₹ amount per bag */
+  commType?: '%' | 'bag'; commVal?: number | '';
+  /** sauda numbers for this broker: prefix and next number, e.g. RK-101 */
+  series?: string; next?: number;
+}
 export interface SaudaItem { p: string; rate: number | string; basis: BasisKey }
 export interface HistoryEntry { at: string; by: string; lines: string[] }
 export interface SaudaFields {
   type: SaudaType; party: string; broker: string; qty: number | string;
   truckWt: number | string; truckUnit: 'ton' | 'quintal'; terms: 'Ex-Mill' | 'FOR';
   items: SaudaItem[]; loadBy: string; remark: string;
+  /** by-bags saudas: the weight of one bag in kg (sauda balance goes down by weight) */
+  bagKg?: number | string;
 }
 export interface Sauda extends SaudaFields {
   id: string; date: string; status: 'Open' | 'Cancelled' | 'Closed'; history: HistoryEntry[];
+  /** a new sauda waits for approval, but work on it is not blocked */
+  approved?: boolean | 'rejected';
 }
 export type SchedStatus = 'Sauda not linked' | 'Waiting for approval' | 'Approved' | 'Rejected' | 'Dispatched';
 export interface SchedItem { v: string; q: number | string; rate?: number | string }
@@ -33,19 +55,35 @@ export interface Schedule {
   status: SchedStatus; approvals: string[]; items: SchedItem[];
   log?: { at: string; t: string }[];
 }
-export interface DraftLine { v: string; sch: number | null; act: number | string; ov: number | string }
+export interface DraftLine {
+  v: string; sch: number | null; act: number | string; ov: number | string;
+  /** the sauda this line is lifted from (its rate, and its balance goes down); the schedule it came from */
+  sd?: string; from?: string;
+}
+export type WaTo = 'Party' | 'Broker' | 'Admin group';
+export interface WaSend { to: WaTo; at: string }
 export interface DispatchDraft {
-  party: string; sch: string; sauda: string; billTo: string; shipTo: string; truck: string; date: string;
+  party: string; sch: string; sauda: string;
+  /** a second loading schedule in the same truck (another sauda of the same party) */
+  sch2?: string; billTo: string; shipTo: string; truck: string; date: string;
   weight: number | string; frRate: number | string; adv: number | string; bal: number | string; gst: number | string;
   tcs: number | string; other: number | string; wa: boolean; tally: boolean; maker: string; checker: string;
-  own: boolean; svc: { p: string; amt: number | string }[]; lines: DraftLine[];
+  own: boolean;
+  /** who to send the summary to on WhatsApp when it is saved */
+  waTo?: WaTo[];
+  svc: { p: string; amt: number | string }[]; lines: DraftLine[];
 }
 export interface Dispatch {
   id: string; date: string; party: string; sch: string; truck: string; sauda: string;
   bags: number; weight: number; grand: number; draft: DispatchDraft;
+  /** Draft: saved but not final, changes nothing yet. Final: deducted from the sauda. */
+  state?: 'Draft' | 'Final';
+  /** when it was made final (ms), for the 6-hour edit window */
+  finalAt?: number;
+  wa?: WaSend[]; edits?: { at: string; t: string }[];
 }
 export interface Approval {
-  id: string; kind: 'Sauda edit' | 'Quantity variance'; sauda: string; ref?: string; from: string; at: string;
+  id: string; kind: 'New sauda' | 'Sauda edit' | 'Quantity variance'; sauda: string; ref?: string; from: string; at: string;
   status: 'Pending' | 'Approved' | 'Rejected' | 'Withdrawn'; reason?: string;
   changes?: SaudaFields | null; lines: string[];
 }

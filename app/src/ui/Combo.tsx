@@ -52,8 +52,11 @@ function ComboPop(p: Parameters<typeof Combo>[0] & { anchor: HTMLButtonElement; 
   }, [p.options, p.noun]);
   const list = useMemo(() => {
     const s = query.trim().toLowerCase();
-    return s ? rest.filter((o) => o.t.toLowerCase().includes(s)) : rest;
-  }, [rest, query]);
+    if (!s) return rest;
+    /* Parties match from the first letter of the name or nickname (typing S shows parties starting with S). */
+    if (p.noun === 'party') return rest.filter((o) => o.t.toLowerCase().split(' · ').some((x) => x.startsWith(s)));
+    return rest.filter((o) => o.t.toLowerCase().includes(s));
+  }, [rest, query, p.noun]);
   const items = [...(query.trim() ? [] : p.pinned || []), ...list.slice(0, shown)];
 
   // open on the current value

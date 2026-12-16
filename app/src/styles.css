@@ -476,3 +476,14 @@ aside .brand{position:relative}
 @media (max-width:360px){
  .stack td:has(.combo,input,select){grid-template-columns:minmax(0,1fr);row-gap:4px;padding-block:4px}
 }
+/* form sections and repeatable rows */
+.fgrid .fhead{margin:10px 0 -4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);border-top:1px solid var(--line);padding-top:14px}
+.fgrid .fhead:first-child{border-top:0;padding-top:0;margin-top:0}
+.fgrid input.ro{background:var(--soft);color:var(--mut)}
+.lfield{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.lfield .lbl{font-size:13px;font-weight:500}
+.lrow{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;width:100%}
+.lrow label{margin:0}
+@media (max-width:640px){.lrow{grid-template-columns:1fr;border:1px solid var(--line);border-radius:8px;padding:10px}}
+.wamsg{white-space:pre-wrap;font:13px/1.5 ui-monospace,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px;margin:0;max-height:260px;overflow:auto}
+.radio.col{flex-direction:column;align-items:flex-start}

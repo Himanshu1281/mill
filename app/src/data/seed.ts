@@ -21,7 +21,7 @@ export const seed = (): State => ({
     { id: 'P3', name: 'Tandoori Atta', hsn: '1101', cat: 'Atta' }, { id: 'P4', name: 'Maida', hsn: '1101', cat: 'Maida' },
     { id: 'P5', name: 'Rawa', hsn: '1103', cat: 'Suji / Rawa' }, { id: 'P6', name: 'Suji', hsn: '1103', cat: 'Suji / Rawa' },
     { id: 'P7', name: 'Dalia', hsn: '1104', cat: 'Dalia' }, { id: 'P8', name: 'Chokar', hsn: '2302', cat: 'Chokar' },
-    { id: 'P9', name: 'Grinding', hsn: '9988', cat: 'Services' },
+    { id: 'P10', name: 'Superfine Maida', hsn: '1101', cat: 'Maida' }, { id: 'P9', name: 'Grinding', hsn: '9988', cat: 'Services' },
   ],
   variants: [
     { id: 'V1', p: 'P1', name: 'Chakki Atta 49 kg', qtl: 0.49, colour: 'Orange', bardana: 0.15, tax: false, katte: 0, unit: 'bag' },
@@ -36,23 +36,39 @@ export const seed = (): State => ({
     { id: 'V10', p: 'P6', name: 'Suji 49 kg', qtl: 0.49, colour: 'Brown', bardana: 0.15, tax: false, katte: 0, unit: 'bag' },
     { id: 'V11', p: 'P7', name: 'Dalia 5 kg', qtl: 0.05, colour: 'Pink', bardana: 0.03, tax: true, katte: 7, unit: 'bag' },
     { id: 'V12', p: 'P8', name: 'Chokar 49 kg', qtl: 0.49, colour: 'Jute', bardana: 0.15, tax: false, katte: 0, unit: 'bag' },
+    /* sizes from the client's dispatch summary Excel */
+    { id: 'V13', p: 'P4', name: 'Maida Ist 50 kg', qtl: 0.5, colour: 'White', bardana: 0.15, tax: false, katte: 0, unit: 'bag' },
+    { id: 'V14', p: 'P1', name: 'Chakki Atta 5 kg', qtl: 0.05, colour: 'Orange', bardana: 0.03, tax: true, katte: 8, unit: 'bag' },
+    { id: 'V15', p: 'P4', name: 'Maida Ist 44 kg', qtl: 0.44, colour: 'White', bardana: 0.15, tax: false, katte: 0, unit: 'bag' },
+    { id: 'V16', p: 'P4', name: 'MPM 50 kg', qtl: 0.5, colour: 'Yellow', bardana: 0.15, tax: false, katte: 0, unit: 'bag' },
+    { id: 'V17', p: 'P5', name: 'Rawa 50 kg', qtl: 0.5, colour: 'Brown', bardana: 0.15, tax: false, katte: 0, unit: 'bag' },
+    { id: 'V18', p: 'P6', name: 'Suji 50 kg', qtl: 0.5, colour: 'Brown', bardana: 0.15, tax: false, katte: 0, unit: 'bag' },
+    { id: 'V19', p: 'P1', name: 'Chakki Atta 50 kg', qtl: 0.5, colour: 'Orange', bardana: 0.15, tax: false, katte: 0, unit: 'bag' },
+    { id: 'V20', p: 'P2', name: 'Mill Atta 50 kg', qtl: 0.5, colour: 'Blue', bardana: 0.15, tax: false, katte: 0, unit: 'bag' },
+    { id: 'V21', p: 'P3', name: 'Tandoori Atta 44 kg', qtl: 0.44, colour: 'Red', bardana: 0.15, tax: false, katte: 0, unit: 'bag' },
+    { id: 'V22', p: 'P7', name: 'Dalia 50 kg', qtl: 0.5, colour: 'Pink', bardana: 0.15, tax: false, katte: 0, unit: 'bag' },
+    /* a 50 kg bag made of small packs: katte is added per pack */
+    { id: 'V23', p: 'P10', name: 'Superfine Maida A (5 × 10 kg)', qtl: 0.5, colour: 'White', bardana: 0.15, tax: true, katte: 10, unit: 'bag', packs: 5, packQtl: 0.1 },
+    { id: 'V24', p: 'P10', name: 'Superfine Maida B (10 × 5 kg)', qtl: 0.5, colour: 'White', bardana: 0.15, tax: true, katte: 8, unit: 'bag', packs: 10, packQtl: 0.05 },
   ],
   parties: [
-    { id: 'C1', name: 'Goyal Store Loni', addr: 'Loni, Ghaziabad', gstin: '09ABCDE1234F1Z5', loc: 'Delhi NCR', gst: 2.5, katte: { '0.1': 10, '0.05': 8 } },
-    { id: 'C2', name: 'Sharma Foods', addr: 'Rajpur Road, Dehradun', gstin: '05FGHIJ5678K1Z2', loc: 'Dehradun', gst: 2.5, katte: {} },
+    { id: 'C1', name: 'Goyal Store Loni', nick: 'Goyal Loni', addr: 'Loni, Ghaziabad', gstin: '09ABCDE1234F1Z5', loc: 'Delhi NCR', gst: 2.5, katte: { '0.1': 10, '0.05': 8 },
+      phone: '98xxxxxx31', contact: 'Ramesh Goyal', contactPh: '98xxxxxx32', accountant: 'Sunil', accountantPh: '98xxxxxx33', owners: 'Ramesh Goyal (proprietor)',
+      payDays: 15, cd: 1.5, cdDays: 7, places: [{ addr: 'Godown, Tronica City', loc: 'Delhi NCR', state: 'Uttar Pradesh' }] },
+    { id: 'C2', name: 'Sharma Foods', addr: 'Rajpur Road, Dehradun', gstin: '05FGHIJ5678K1Z2', loc: 'Dehradun', gst: 2.5, katte: {}, payDays: 30, cd: 1, cdDays: 10 },
     { id: 'C3', name: 'Bansal Traders', addr: 'Kichha Road, Rudrapur', gstin: '05KLMNO9012P1Z8', loc: 'Rudrapur', gst: 2.5, katte: { '0.1': 7 } },
     ...MORE_PARTIES.map(([name, loc, addr], i) => ({ id: 'C' + (10 + i), name, addr, gstin: '', loc, gst: 2.5, katte: {} })),
   ],
   brokers: [
-    { id: 'B1', name: 'R.K. Brokers', phone: '98xxxxxx10', comm: '₹2 / bag' },
-    { id: 'B2', name: 'Mehta & Sons', phone: '98xxxxxx22', comm: '₹1.5 / qtl' },
+    { id: 'B1', name: 'R.K. Brokers', phone: '98xxxxxx10', comm: '₹2 / bag', commType: 'bag', commVal: 2, addr: 'Mandi Road, Meerut', series: 'RK', next: 101 },
+    { id: 'B2', name: 'Mehta & Sons', phone: '98xxxxxx22', comm: '0.5%', commType: '%', commVal: 0.5 },
   ],
   saudas: [
     {
       id: 'S-1043', date: addDays(-12), party: 'C1', broker: 'B1', type: 'bags', qty: 1000, truckWt: '', truckUnit: 'ton', terms: 'FOR', status: 'Open',
       items: [{ p: 'P5', rate: 1691, basis: '50kg' }, { p: 'P6', rate: 1691, basis: '50kg' }, { p: 'P1', rate: 1571, basis: '50kg' },
         { p: 'P2', rate: 1611, basis: '50kg' }, { p: 'P3', rate: 1651, basis: '50kg' }, { p: 'P7', rate: 1643, basis: '50kg' }],
-      loadBy: addDays(5), remark: 'Rates fixed till loading date.', history: [],
+      loadBy: addDays(5), remark: 'Rates fixed till loading date.', history: [], bagKg: 50,
     },
     {
       id: 'S-1044', date: addDays(-20), party: 'C2', broker: 'B2', type: 'truck', qty: 5, truckWt: 17, truckUnit: 'ton', terms: 'Ex-Mill', status: 'Open',
@@ -62,6 +78,11 @@ export const seed = (): State => ({
       id: 'S-1045', date: addDays(-3), party: 'C3', broker: '', type: 'ton', qty: 25, truckWt: '', truckUnit: 'ton', terms: 'FOR', status: 'Open',
       items: [{ p: 'P4', rate: 3120, basis: 'qtl' }, { p: 'P8', rate: 2150, basis: 'qtl1' }], loadBy: addDays(10), remark: 'Direct party sauda, no broker.', history: [],
     },
+    {
+      id: 'S-1046', date: addDays(-4), party: 'C1', broker: 'B1', type: 'bags', qty: 1000, bagKg: 49, truckWt: '', truckUnit: 'ton', terms: 'FOR', status: 'Open',
+      items: [{ p: 'P4', rate: 1620, basis: '50kg' }, { p: 'P5', rate: 1650, basis: '50kg' }, { p: 'P1', rate: 2670, basis: '89kg' }],
+      loadBy: addDays(8), remark: 'Rates from the client\'s dispatch summary Excel.', history: [],
+    },
   ],
   schedules: [
     {
@@ -70,8 +91,10 @@ export const seed = (): State => ({
     },
     { id: 'L-0413', party: 'C3', sauda: '', broker: '', date: addDays(1), instr: 'Phone order this morning; sauda to be linked.', status: 'Sauda not linked', approvals: [], items: [{ v: 'V8', q: 12 }] },
     { id: 'L-0414', party: 'C1', sauda: 'S-1043', broker: 'B1', date: today(), instr: '', status: 'Approved', approvals: [], items: [{ v: 'V1', q: 100 }, { v: 'V4', q: 50 }] },
+    { id: 'L-0415', party: 'C1', sauda: 'S-1046', broker: 'B1', date: addDays(-1), instr: 'Truck UK06 CB 7977, as in the Excel.', status: 'Approved', approvals: [],
+      items: [{ v: 'V6', q: 100 }, { v: 'V13', q: 50 }, { v: 'V9', q: 70 }, { v: 'V2', q: 100 }, { v: 'V14', q: 100 }] },
   ],
   dispatches: [],
   approvals: [{ id: 'A-07', kind: 'Sauda edit', sauda: 'S-1044', from: 'Sauda list', at: addDays(-1), status: 'Pending', changes: null, lines: ['Rate: Chakki Atta ₹2,980 → ₹2,950 per 88 kg'] }],
-  seq: { s: 1046, l: 415, d: 101, a: 8 },
+  seq: { s: 1047, l: 416, d: 101, a: 8 },
 });

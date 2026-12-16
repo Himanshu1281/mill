@@ -174,6 +174,9 @@ export function NumIn({ value, onCommit, ...rest }: { value: string | number; on
 export interface Field {
   k: string; label: string; req?: boolean; span?: boolean; type?: string; step?: string; max?: number; upper?: boolean;
   value?: string | number; ph?: string; hint?: string; opts?: [string, string][]; combo?: string;
+  /** type 'list': repeatable rows of these columns; the value is JSON (an array of objects) */
+  cols?: [string, string][];
+  readonly?: boolean;
 }
 export interface FormOpts {
   submit: string; fields: Field[];
@@ -192,6 +195,7 @@ export function FormBody({ o, close }: { o: FormOpts; close: () => void }) {
     for (const f of o.fields) {
       out[f.k] = (v[f.k] || '').trim();
       if (f.upper) out[f.k] = out[f.k].toUpperCase();
+      if (f.type === 'heading') continue;
       if (f.req && !out[f.k]) { refs.current[f.k]?.focus(); toast(`Enter ${f.label.replace(/ \(.*\)$/, '').toLowerCase()}`); return; }
     }
     const msg = o.save(out);
@@ -202,9 +206,11 @@ export function FormBody({ o, close }: { o: FormOpts; close: () => void }) {
   return (
     <>
       <div className="dlg-body"><div className="fgrid">
-        {o.fields.map((f) => (
+        {o.fields.map((f) => f.type === 'heading' ? <h4 key={f.k} className="span2 fhead">{f.label}</h4> : f.type === 'list' ? (
+          <ListField key={f.k} f={f} value={v[f.k]} onChange={(x) => change(f.k, x)} />
+        ) : (
           <label key={f.k} className={f.span ? 'span2' : ''}>{f.label}{f.req ? ' *' : ''}
-            {f.type === 'select' ? (
+            {f.readonly ? <input readOnly tabIndex={-1} className="ro" value={v[f.k]} placeholder={f.ph} /> : f.type === 'select' ? (
               f.combo ? <ComboLazy noun={f.combo} label={f.label} value={v[f.k]} opts={f.opts || []} onChange={(x) => change(f.k, x)} />
                 : <select ref={(e) => { refs.current[f.k] = e; }} value={v[f.k]} onChange={(e) => change(f.k, e.target.value)}>{(f.opts || []).map(([a, b]) => <option key={a} value={a}>{b}</option>)}</select>
             ) : f.type === 'textarea' ? (
@@ -228,3 +234,26 @@ export function FormBody({ o, close }: { o: FormOpts; close: () => void }) {
 }
 export const formDialog = (o: FormOpts & { title: string; desc?: string; size?: DlgSize }) =>
   openDialog({ title: o.title, desc: o.desc, size: o.size || 'md', body: (close) => <FormBody o={o} close={close} /> });
+
+/* Repeatable rows, e.g. additional places of business: each row has the field's columns; Add and Remove. */
+function ListField({ f, value, onChange }: { f: Field; value: string; onChange: (v: string) => void }) {
+  let rows: Record<string, string>[] = [];
+  try { rows = JSON.parse(value || '[]'); } catch { rows = []; }
+  const cols = f.cols || [];
+  const put = (r: Record<string, string>[]) => onChange(JSON.stringify(r));
+  return (
+    <div className="span2 lfield">
+      <span className="lbl">{f.label}</span>
+      {rows.map((r, i) => (
+        <div className="lrow" key={i}>
+          {cols.map(([k, l]) => (
+            <label key={k}>{l}<input value={r[k] || ''} onChange={(e) => put(rows.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))} /></label>
+          ))}
+          <button type="button" className="sm ghost" aria-label="Remove" onClick={() => put(rows.filter((_, j) => j !== i))}><Icon n="trash" />Remove</button>
+        </div>
+      ))}
+      <button type="button" className="sm ghost" onClick={() => put([...rows, Object.fromEntries(cols.map(([k]) => [k, '']))])}><Icon n="plus" />Add {f.ph || 'row'}</button>
+      {f.hint ? <span className="note">{f.hint}</span> : null}
+    </div>
+  );
+}

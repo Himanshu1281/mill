@@ -7,7 +7,7 @@ import { closeAllDialogs, DialogHost, Icon, toast, ToastHost } from './ui/kit';
 import { resetData } from './pages/shared';
 import Dashboard from './pages/Dashboard';
 import { SaudaList, SaudaNew } from './pages/Sauda';
-import { ScheduleList, ScheduleView } from './pages/Schedule';
+import { ScheduleList, ScheduleNew, ScheduleView } from './pages/Schedule';
 import { DispatchList, DispatchView } from './pages/Dispatch';
 import Approvals from './pages/Approvals';
 import Products from './pages/Products';
@@ -21,7 +21,7 @@ const NAV: [string, [string, string][]][] = [
   ['Sales masters', [['products', 'Products & variants'], ['parties', 'Parties'], ['brokers', 'Brokers']]],
 ];
 /** sub-pages light up their section in the menu */
-const SECTION: Record<string, string> = { 'sauda-new': 'sauda', 'schedule-view': 'schedule', 'dispatch-view': 'dispatch' };
+const SECTION: Record<string, string> = { 'sauda-new': 'sauda', 'schedule-view': 'schedule', 'schedule-new': 'schedule', 'dispatch-view': 'dispatch' };
 
 /* A menu item turns red (overdue / waiting) or amber (due soon) when it needs attention, like the reference. */
 const navFlag = (k: string, al: ReturnType<typeof alerts>) => {
@@ -37,6 +37,7 @@ function Page({ k, arg }: { k: string; arg: string }) {
     case 'sauda-new': return <SaudaNew type={arg} />;
     case 'schedule': return <ScheduleList />;
     case 'schedule-view': return <ScheduleView id={arg} />;
+    case 'schedule-new': return <ScheduleNew />;
     case 'dispatch': return <DispatchList />;
     case 'dispatch-view': return <DispatchView id={arg} />;
     case 'approvals': return <Approvals />;

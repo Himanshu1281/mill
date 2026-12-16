@@ -7,13 +7,17 @@ import { Icon, PageHead, Tag, toast } from '../ui/kit';
 const act = (id: string, ok: boolean) => {
   const a = S.approvals.find((x) => x.id === id)!;
   a.status = ok ? 'Approved' : 'Rejected';
+  if (a.kind === 'New sauda') {
+    const s = SD(a.sauda);
+    if (s) { s.approved = ok ? true : 'rejected'; s.history.push({ at: today(), by: ok ? `New sauda approved (${a.id})` : `New sauda rejected (${a.id})`, lines: a.lines }); }
+  }
   if (a.kind === 'Sauda edit') {
     const s = SD(a.sauda);
     if (s) {
       if (ok) {
         if (a.changes) {
-          const { type, broker, qty, truckWt, truckUnit, terms, items, loadBy, remark } = a.changes;
-          Object.assign(s, { type, broker, qty, truckWt, truckUnit, terms, items, loadBy, remark });
+          const { type, broker, qty, truckWt, truckUnit, terms, items, loadBy, remark, bagKg } = a.changes;
+          Object.assign(s, { type, broker, qty, truckWt, truckUnit, terms, items, loadBy, remark, bagKg });
         } else if (a.lines[0]?.startsWith('Rate: Chakki Atta')) {
           const it = s.items.find((i) => i.p === 'P1');
           if (it) it.rate = 2950; // the sample request
@@ -34,7 +38,7 @@ export default function Approvals() {
   useStore();
   return (
     <>
-      <PageHead title="Approvals" lead="Sauda edits and loadings more than 5% over the sauda wait here. A change takes effect only once approved; in the live system the approver also gets a WhatsApp alert." />
+      <PageHead title="Approvals" lead="New saudas, sauda edits and loadings more than 5% over the sauda wait here. A new sauda can be worked on before approval, but stays marked Not approved yet. A change takes effect only once approved; in the live system the approver also gets a WhatsApp alert." />
       <div className="card">
         <h3>Approval requests</h3>
         <div className="scroll">

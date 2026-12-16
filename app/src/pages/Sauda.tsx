@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { commit, S, useStore } from '../data/store';
 import {
-  B, BASIS, bal, blankSauda, byName, C, dispOf, lifted, P, pendingEdit, pendSched, SAUDA_NOTE, saudaOverdue, saudaStatusKey, SD, toTons, TYPE, unitOf, V,
+  B, BASIS, bal, blankSauda, byName, C, partyOpts, pName, dispOf, lifted, P, pendingEdit, pendSched, SAUDA_NOTE, saudaOverdue, saudaStatusKey, SD, toTons, TYPE, unitOf, V,
 } from '../data/logic';
 import type { Sauda, SaudaType } from '../data/types';
 import { dt, f0, f2, r2, today } from '../lib/format';
@@ -14,7 +14,7 @@ import { NEW_SAUDA, SaudaForm, saudaDialog } from './saudaForm';
 /* ---------- the sauda table, shared with the dashboard ---------- */
 export function SaudaHead({ short }: { short?: boolean }) {
   return (
-    <tr><th>Sauda</th><th>Party</th><th>Type</th><th>Booked</th><th className="n">Booked (t)</th><th className="n">Lifted (t)</th>
+    <tr><th>Sauda</th><th>Party</th><th>Broker</th><th>Type</th><th>Booked</th><th className="n">Booked (t)</th><th className="n">Lifted (t)</th>
       <th className="n">Balance (t)</th><th>Progress</th><th>Lift-by date</th><th>Status</th>{short ? null : <th className="r">Actions</th>}</tr>
   );
 }
@@ -24,7 +24,7 @@ export function SaudaRow({ s, short }: { s: Sauda; short?: boolean }) {
   const canClose = s.status === 'Open' && l.u > 0 && b.u > 0 && !pendSched(s).length;
   return (
     <tr>
-      <td><b>{s.id}</b></td><td>{C(s.party).name}</td><td>{TYPE[s.type]}</td><td>{bookedText(s)}</td>
+      <td><b>{s.id}</b></td><td>{pName(s.party)}</td><td>{B(s.broker).name || <span className="note">Direct</span>}</td><td>{TYPE[s.type]}</td><td>{bookedText(s)}</td>
       <td className="n">{approx(s).trim()}{f0(bt)}</td><td className="n">{f0(l.t)}</td>
       <td className="n"><b>{approx(s).trim()}{f0(Math.max(0, b.t))}</b></td>
       <td><div className="bar"><i style={{ width: pc + '%' }} /></div></td>
@@ -110,8 +110,8 @@ export function SaudaList() {
   /* Overdue saudas first (past lift-by date, balance left), then newest first — like the reference's sales register. */
   const order = S.saudas.slice().reverse().sort((a, b) => +saudaOverdue(b) - +saudaOverdue(a));
   const items: Item[] = order.map((s) => ({
-    key: s.id, f: { party: s.party, status: saudaStatusKey(s), type: s.type, loadBy: s.loadBy },
-    text: [s.id, C(s.party).name, TYPE[s.type], B(s.broker).name, ...s.items.map((i) => P(i.p).name)].join(' '),
+    key: s.id, f: { party: s.party, broker: s.broker || '-', status: saudaStatusKey(s), type: s.type, loadBy: s.loadBy },
+    text: [s.id, C(s.party).name, C(s.party).nick || '', TYPE[s.type], B(s.broker).name, ...s.items.map((i) => P(i.p).name)].join(' '),
     node: <SaudaRow s={s} />,
   }));
   return (
@@ -124,11 +124,12 @@ export function SaudaList() {
             s.items.map((i) => `${P(i.p).name} ₹${i.rate} ${BASIS[i.basis][0]}`).join('; ')])} />
         <button onClick={() => saudaDialog(null)}><Icon n="plus" />Create New Sauda</button>
       </PageHead>
-      <ListPage k="sauda" ph="Sauda number, party, broker or item…" title="Saudas (in tons)" what="saudas" ncol={11} empty="No saudas yet." note={SAUDA_NOTE}
+      <ListPage k="sauda" ph="Sauda number, party, broker or item…" title="Saudas (in tons)" what="saudas" ncol={12} empty="No saudas yet." note={SAUDA_NOTE}
         head={<SaudaHead />} items={items}
         filters={[
-          { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: byName(S.parties).map((c) => [c.id, c.name]) },
-          { k: 'status', label: 'Status', all: 'All statuses', opts: ['Open', 'Overdue', 'Edit waiting for approval', 'Completed', 'Closed', 'Cancelled'].map((v) => [v, v]) },
+          { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) },
+          { k: 'broker', label: 'Broker', combo: 'broker', all: 'All brokers', opts: [['-', 'Direct, no broker'] as [string, string], ...byName(S.brokers).map((b) => [b.id, b.name] as [string, string])] },
+          { k: 'status', label: 'Status', all: 'All statuses', opts: ['Open', 'Not approved yet', 'Overdue', 'Edit waiting for approval', 'Completed', 'Closed', 'Cancelled', 'Approval rejected'].map((v) => [v, v]) },
           { k: 'type', label: 'Type', all: 'All types', opts: Object.entries(TYPE) },
           { k: 'loadBy', label: 'Lift-by', type: 'range' },
         ]} />
@@ -140,7 +141,7 @@ export function SaudaList() {
 export function SaudaNew({ type: t }: { type: string }) {
   useStore();
   const type: SaudaType = t in TYPE ? (t as SaudaType) : 'ton';
-  const [base] = useState(() => (NEW_SAUDA.draft && NEW_SAUDA.draft.type === type ? NEW_SAUDA.draft : { ...blankSauda(), type }));
+  const base = useMemo(() => (NEW_SAUDA.draft && NEW_SAUDA.draft.type === type ? NEW_SAUDA.draft : { ...blankSauda(), type }), [type]);
   const leave = () => { NEW_SAUDA.draft = null; NEW_SAUDA.ret = ''; go(NEW_SAUDA.back.startsWith('sauda-new') ? 'sauda' : NEW_SAUDA.back); };
   return (
     <>
