@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { commit, S, useStore } from '../data/store';
 import {
-  B, bal, BASIS, C, calc, defaultDraft, EDIT_HOURS, editLeft, newDraft, P, partyOpts, pName, sampleDraft, saveDispatch, TYPE, unitOf, V,
+  B, bal, BASIS, C, calc, defaultDraft, EDIT_HOURS, editLeft, newDraft, P, partyOpts, pName, sampleDraft, saveDispatch, TYPE, qtyText, V,
   waSend, waText, withSecond,
 } from '../data/logic';
 import type { Dispatch, DispatchDraft, WaTo } from '../data/types';
@@ -10,7 +10,6 @@ import { go } from '../lib/router';
 import { Combo } from '../ui/Combo';
 import { confirmDialog, DL, Icon, NumIn, openDialog, PageHead, Tag, toast } from '../ui/kit';
 import { clearSearches, IOButtons, ListPage, type Item } from '../ui/ListPage';
-import { approx } from './shared';
 
 const WA_TO: WaTo[] = ['Party', 'Broker', 'Admin group'];
 const waSentText = (x: Dispatch) => [...new Set((x.wa || []).map((w) => w.to))].join(', ');
@@ -39,7 +38,7 @@ export function DispatchList() {
   return (
     <>
       <PageHead title="Dispatch summary" lead="Actual loading, freight and bill for one truck. This is the last step before Tally.">
-        <button className="ghost" onClick={() => dispDialog(sampleDraft())}>Check against the client's Excel (UK06 CB 7977)</button>
+        <button className="ghost" onClick={() => dispDialog(sampleDraft())}>Check against your Excel (UK06 CB 7977)</button>
         <IOButtons name="dispatches" what="dispatches"
           head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to pay', 'Bill amount', 'CD', 'Grand total', 'WhatsApp sent to', 'Tally', 'Maker', 'Checked by']}
           rows={() => S.dispatches.map((x) => {
@@ -97,7 +96,7 @@ function WaBody({ x, close }: { x: Dispatch; close: () => void }) {
         {x.wa?.length ? x.wa.map((w, i) => <div key={i} className="note">{w.to} · {w.at}</div>) : <p className="note" style={{ margin: 0 }}>Not sent yet.</p>}
         <h4 style={{ margin: '16px 0 6px' }}>Message</h4>
         <pre className="wamsg">{waText(x)}</pre>
-        <p className="note">This layout is a placeholder: it will follow the client's WhatsApp format once they share a sample.</p>
+        <p className="note">This layout is a placeholder: it will follow your WhatsApp format once you share a sample.</p>
       </div>
       <div className="dlg-foot"><button className="ghost" onClick={close}>Cancel</button><button onClick={send}><Icon n="send" />Send</button></div>
     </>
@@ -133,6 +132,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
   const [addV, setAddV] = useState(S.variants[0]?.id || '');
   const [addS, setAddS] = useState(services[0]?.id || '');
   const diff = r2(c.bill - c.grand);
+  /* Freight per bag is rounded to paise, as in your Excel, so the two totals can differ by up to half a paisa a bag, plus the round off. */
+  const recon = Math.abs(diff) <= 1 + c.bags * 0.005;
   const over = c.lines.filter((l) => l.sch && Math.abs((+l.act - l.sch) / l.sch) > 0.05);
   const multi = c.sds.length > 1;
   const brokers = [...new Set(c.sds.map((s) => s.broker).filter(Boolean))];
@@ -171,7 +172,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
     <>
       <div className="dlg-body">
         <p className="note" style={{ margin: '0 0 12px' }}>{[d.sch, d.sch2].filter(Boolean).length ? `From schedule ${[d.sch, d.sch2].filter(Boolean).join(' + ')}` : 'Entered directly, without a loading schedule'}</p>
-        {fixing ? <div className="alert a">Correcting a saved dispatch: party and schedules are locked. {leftText(editLeft(ex!))} left in the {EDIT_HOURS}-hour window.</div> : null}
+        {fixing ? <div className="alert a">Correcting a saved dispatch: party, schedules and sauda are locked.</div> : null}
         {!fixing && sch && sch.status === 'Dispatched' ? <div className="alert a">Schedule {sch.id} is already dispatched. This copy is for checking the formulas and can't be saved again.</div> : null}
         {sch && sch.status === 'Waiting for approval' ? <div className="alert">Schedule {sch.id} is waiting for approval. It can be dispatched once approved.</div> : null}
         <section>
@@ -182,8 +183,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
               options={schs.map((l) => ({ v: l.id, t: schText(l) }))}
               onChange={(v) => setD(v ? newDraft(v) : forParty(d.party))} /></label>
             <label>Second loading schedule<Combo noun="schedule" label="Second loading schedule" value={d.sch2 || ''} disabled={fixing || !d.sch} pinned={[{ v: '', t: 'None' }]}
-              options={schs2.map((l) => ({ v: l.id, t: schText(l) }))} onChange={(v) => setD(withSecond(d, v))} />
-              <span className="note">Another sauda of the same party in the same truck: one bill, freight once.</span></label>
+              options={schs2.map((l) => ({ v: l.id, t: schText(l) }))} onChange={(v) => setD(withSecond(d, v))} /></label>
             <label>Sauda *<Combo noun="sauda" label="Sauda" value={d.sauda} placeholder="Select sauda" disabled={fixing || !!(sch && sch.sauda)}
               options={S.saudas.filter((s) => s.party === d.party && (s.status === 'Open' || s.id === d.sauda)).map((s) => ({ v: s.id, t: s.id }))}
               onChange={(v) => set({ sauda: v, lines: d.lines.map((l) => (l.from && l.from === d.sch2 ? l : { ...l, sd: v })) })} /></label>
@@ -195,9 +195,10 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
           </div>
           <div className="note" style={{ marginTop: 10 }}>
             {c.sds.length ? c.sds.map((s) => (
-              <div key={s.id}>Sauda {s.id} · {TYPE[s.type]} · {s.terms} · balance {f0(bal(s).u)} {unitOf(s)} ({approx(s)}{f0(Math.max(0, bal(s).t))} t) · {B(s.broker).name || 'Direct'}</div>
+              <div key={s.id}>Sauda {s.id} · {TYPE[s.type]} · {s.terms} · balance {qtyText(s, bal(s).u)} ({f0(Math.max(0, bal(s).t))} t) · {B(s.broker).name || 'Direct'}</div>
             )) : <Tag t="Select a sauda: dispatch is the last step and needs one" c="w" />}
-            {multi ? <div>Each item takes its rate from, and is deducted from, its own sauda.</div> : null}
+            {multi ? <div>Two schedules in one truck: one bill, freight once. Each item takes its rate from, and is deducted from, its own sauda.</div>
+              : d.sch && !fixing ? <div>Another sauda of the same party going in this truck? Pick its schedule as the second loading schedule.</div> : null}
           </div>
         </section>
         <section className="dsec">
@@ -205,7 +206,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
           {c.exmill ? (
             <>
               <div className="alert a" style={{ marginTop: 12 }}>{multi ? 'Every sauda in this truck is Ex-Mill' : 'Ex-Mill sauda'}: no freight to enter.</div>
-              <div className="grid" style={{ marginTop: 12 }}>{field('GST on taxable items (%)', 'gst', { type: 'number', step: '0.5', numeric: true })}</div>
+              <div className="grid" style={{ marginTop: 12, maxWidth: 260 }}>{field('GST on taxable items (%)', 'gst', { type: 'number', step: '0.5', numeric: true })}</div>
             </>
           ) : (
             <>
@@ -305,7 +306,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             <h3>Checks</h3>
             <div style={{ marginTop: 10 }}>
               {([[c.sds.length > 0, 'Sauda linked'], [!c.lines.some((l) => l.sx && !l.si), 'All items are in their sauda'], [!over.length, 'Actual within 5% of schedule'],
-                [Math.abs(diff) < 1, 'Bill amount reconciles'], [!!d.truck, 'Truck number entered'], [!!(d.maker && d.checker), 'Maker and checker signed']] as [boolean, string][]).map(([ok, t]) => (
+                [recon, 'Bill amount reconciles'], [!!d.truck, 'Truck number entered'], [!!(d.maker && d.checker), 'Maker and checker signed']] as [boolean, string][]).map(([ok, t]) => (
                 <div key={t} style={{ marginBottom: 4 }}><Tag t={ok ? 'OK' : 'Check'} c={ok ? 'o' : 'w'} /> {t}</div>
               ))}
             </div>
@@ -343,7 +344,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             <div><span>Other</span><input className="num" type="number" inputMode="decimal" aria-label="Other" value={d.other} onChange={(e) => set({ other: num(e.target.value) })} /></div>
             <div><span>Round off</span><span>{f2(c.round)}</span></div>
             <div className="big"><span>Grand total</span><span>{f2(c.grand)}</span></div>
-            <p>{Math.abs(diff) < 1 ? <Tag t={`Bill amount matches grand total (₹${f2(diff)} rounding)`} c="o" /> : <Tag t={`Bill amount and grand total differ by ₹${f2(diff)}`} c="w" />}</p>
+            <p>{!diff ? <Tag t="Bill amount matches grand total" c="o" /> : recon ? <Tag t={`Bill amount matches grand total (₹${f2(Math.abs(diff))} rounding)`} c="o" />
+              : <Tag t={`Bill amount and grand total differ by ₹${f2(Math.abs(diff))}`} c="w" />}</p>
           </div>
         </section>
       </div>
@@ -400,7 +402,7 @@ export function DispatchView({ id }: { id: string }) {
         ]} />
       </div>
       <div className="card">
-        <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch summary sheet</h3><span className="note">Same layout as the client's Excel sheet.</span><span className="note phone-only">Swipe sideways to see the whole sheet.</span></div></div>
+        <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch summary sheet</h3><span className="note">Same layout as your Excel sheet.</span><span className="note phone-only">Swipe sideways to see the whole sheet.</span></div></div>
         <div className="scroll"><Sheet x={x} /></div>
       </div>
     </>

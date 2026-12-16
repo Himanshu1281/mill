@@ -146,6 +146,7 @@ export function SaudaNew({ type: t }: { type: string }) {
   return (
     <>
       <PageHead title="Create Sauda" lead={`Create a new sauda ${TYPE[type].toLowerCase()}.`}>
+        <button className="ghost" onClick={leave}><Icon n="left" />Back to saudas</button>
         <span className="typebadge">{TYPE[type].toUpperCase()}</span>
       </PageHead>
       <SaudaForm key={type} base={base} ctx={{

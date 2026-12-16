@@ -238,7 +238,8 @@ export const saveDispatch = (d: DispatchDraft, state: 'Draft' | 'Final' = 'Final
   return nid;
 };
 export const waSend = (x: Dispatch, to: WaTo[]) => {
-  const at = new Date().toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const n = new Date();
+  const at = `${dt(today())} ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
   x.wa = [...(x.wa || []), ...to.map((t) => ({ to: t, at }))];
   x.draft.wa = true;
 };
@@ -275,3 +276,8 @@ export const seedSample = () => {
 export const partyOpts = () => S.parties.map((c) => ({ v: c.id, t: c.nick ? `${c.name} · ${c.nick}` : c.name }));
 /** the name used day to day in lists; bills keep the official name */
 export const pName = (id?: string) => { const c = C(id); return c.nick || c.name; };
+/** A sauda quantity in its own unit. Bags of another size count by weight, so a bag balance can be fractional: show it rounded, with ≈. */
+export const qtyText = (s: Sauda, u: number) => {
+  if (s.type !== 'bags' || Number.isInteger(r2(u))) return `${f0(u)} ${unitOf(s)}`;
+  return `≈ ${f0(Math.round(u))} bags`;
+};

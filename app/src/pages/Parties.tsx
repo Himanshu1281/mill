@@ -10,7 +10,7 @@ import { useState } from 'react';
 const KATTE: [string, string][] = [['5', '0.05'], ['10', '0.1'], ['20', '0.2'], ['25', '0.25'], ['26', '0.26']];
 const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
 /* PAN check: the format is checked here; the live system asks the PAN service whether it is active and linked with Aadhaar. */
-const panCheck = (p: string) => !p ? '' : p.length < 10 ? '' : PAN_RE.test(p.toUpperCase())
+const panCheck = (p: string) => !p ? '' : /^\d+$/.test(p) ? 'IT number (not a PAN): no PAN check' : p.length < 10 ? '' : PAN_RE.test(p.toUpperCase())
   ? 'Format OK · active / Aadhaar-linked status comes from the PAN service in the live system' : 'Not a valid PAN (should look like ABCDE1234F)';
 
 /* Like the reference: first choose Registered or Unregistered, then fill the details. Only name and location are required. */
@@ -33,19 +33,20 @@ function partyForm(c: Party | null, reg: boolean, back?: () => void): FormOpts {
       { k: 'places', label: 'Additional places of business', type: 'list', ph: 'place of business', value: JSON.stringify(c?.places || []),
         cols: [['addr', 'Address'], ['loc', 'Location'], ['state', 'State']] },
       { k: 'h2', label: 'Phone and contacts', type: 'heading' },
-      { k: 'phone', label: 'Primary phone', type: 'tel', value: c?.phone, ph: 'Main number' },
-      { k: 'phone2', label: 'Second phone', type: 'tel', value: c?.phone2, ph: 'Optional' },
-      { k: 'phone3', label: 'Third phone', type: 'tel', value: c?.phone3, ph: 'Optional' },
+      { k: 'phone', label: 'Primary phone', type: 'tel', third: true, value: c?.phone, ph: 'Main number' },
+      { k: 'phone2', label: 'Second phone', type: 'tel', third: true, value: c?.phone2, ph: 'Optional' },
+      { k: 'phone3', label: 'Third phone', type: 'tel', third: true, value: c?.phone3, ph: 'Optional' },
       { k: 'contact', label: 'Contact person', value: c?.contact, ph: 'Name' },
       { k: 'contactPh', label: 'Contact person phone', type: 'tel', value: c?.contactPh, ph: 'Number' },
       { k: 'accountant', label: 'Accountant', value: c?.accountant, ph: 'Name' },
       { k: 'accountantPh', label: 'Accountant phone', type: 'tel', value: c?.accountantPh, ph: 'Number' },
-      { k: 'h3', label: 'Payment and rates', type: 'heading' },
-      { k: 'payDays', label: 'Payment terms (days)', type: 'number', value: c?.payDays ?? '', ph: 'e.g. 15' },
-      { k: 'cd', label: 'Cash discount, CD (%)', type: 'number', step: '0.1', value: c?.cd ?? '', ph: 'e.g. 1.5' },
-      { k: 'cdDays', label: 'CD if paid within (days)', type: 'number', value: c?.cdDays ?? '', ph: 'e.g. 7' },
-      { k: 'gst', label: 'GST on taxable items (%)', type: 'number', step: '0.5', value: c ? c.gst : '2.5' },
-      ...KATTE.map(([kg, q]) => ({ k: 'k' + kg, label: `Katte rate, ${kg} kg (₹)`, type: 'number', value: c?.katte?.[q] ?? '', ph: 'Product default' })),
+      { k: 'h3', label: 'Payment terms', type: 'heading' },
+      { k: 'payDays', label: 'Payment due in (days)', type: 'number', third: true, value: c?.payDays ?? '', ph: 'e.g. 15' },
+      { k: 'cd', label: 'Cash discount, CD (%)', type: 'number', step: '0.1', third: true, value: c?.cd ?? '', ph: 'e.g. 1.5' },
+      { k: 'cdDays', label: 'CD if paid within (days)', type: 'number', third: true, value: c?.cdDays ?? '', ph: 'e.g. 7' },
+      { k: 'h4', label: 'GST and katte rates', type: 'heading' },
+      { k: 'gst', label: 'GST on taxable items (%)', type: 'number', step: '0.5', third: true, value: c ? c.gst : '2.5' },
+      ...KATTE.map(([kg, q]) => ({ k: 'k' + kg, label: `Katte rate, ${kg} kg (₹)`, type: 'number', third: true, value: c?.katte?.[q] ?? '', ph: 'Product default' })),
     ],
     onField: (k, v) => {
       if (k === 'pan') return { panStatus: panCheck(v) };

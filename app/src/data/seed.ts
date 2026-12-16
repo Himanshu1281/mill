@@ -81,7 +81,7 @@ export const seed = (): State => ({
     {
       id: 'S-1046', date: addDays(-4), party: 'C1', broker: 'B1', type: 'bags', qty: 1000, bagKg: 49, truckWt: '', truckUnit: 'ton', terms: 'FOR', status: 'Open',
       items: [{ p: 'P4', rate: 1620, basis: '50kg' }, { p: 'P5', rate: 1650, basis: '50kg' }, { p: 'P1', rate: 2670, basis: '89kg' }],
-      loadBy: addDays(8), remark: 'Rates from the client\'s dispatch summary Excel.', history: [],
+      loadBy: addDays(8), remark: 'Rates as in your dispatch summary Excel.', history: [],
     },
   ],
   schedules: [

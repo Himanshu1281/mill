@@ -224,8 +224,10 @@ body.modal-open{overflow:hidden}
 .dlg-body+.dlg-foot{padding-top:4px}
 .dlg-foot .note{margin-right:auto}
 .dlg.lg .dlg-foot,.dlg.xl .dlg-foot{border-top-color:var(--line);padding-top:16px}
-.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.fgrid .span2{grid-column:span 2}
+.fgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.fgrid>*{grid-column:span 3;min-width:0}
+.fgrid>.span2{grid-column:1/-1}
+.fgrid>.third{grid-column:span 2}
 .fgrid label .note{font-weight:400}
 .fgrid input::placeholder{text-transform:none}
 .dsec{margin-top:24px;padding-top:24px;border-top:1px solid var(--line)}
@@ -238,7 +240,7 @@ body.modal-open{overflow:hidden}
 .choice b{font-size:16px;font-weight:700;letter-spacing:.02em}
 .choice small{color:var(--mut);font-weight:400;font-size:13px}
 .toast{z-index:100}
-@media(max-width:640px){.fgrid,.choice{grid-template-columns:1fr}.fgrid .span2{grid-column:auto}.dlg-back{padding:0;place-items:end stretch}.dlg{max-height:94vh;border-radius:12px 12px 0 0}}
+@media(max-width:640px){.fgrid,.choice{grid-template-columns:1fr}.fgrid>*,.fgrid>.span2,.fgrid>.third{grid-column:auto}.dlg-back{padding:0;place-items:end stretch}.dlg{max-height:94vh;border-radius:12px 12px 0 0}}
 /* list card: first column stays put when the table scrolls sideways (like the reference) */
 .sticky1 th:first-child,.sticky1 td:first-child{position:sticky;left:0;z-index:1;background:var(--bg);box-shadow:1px 0 0 var(--line)}
 tbody tr:hover td:first-child{background:light-dark(#f8fafc,#0f172a)}
@@ -461,8 +463,8 @@ aside .brand{position:relative}
  .linkrow>button{flex:1 1 100%}
  .linkrow>.note{flex:1 1 100%;text-align:center}
 }
-.phone-only{display:none}
-@media (max-width:640px){.card .hd .note.phone-only{display:block}}
+.phone-only{display:none!important}
+@media (max-width:640px){.card .hd .note.phone-only{display:block!important}}
 @media (max-width:640px){
  .stack .tag{white-space:normal;text-align:left}
 }
@@ -481,9 +483,12 @@ aside .brand{position:relative}
 .fgrid .fhead:first-child{border-top:0;padding-top:0;margin-top:0}
 .fgrid input.ro{background:var(--soft);color:var(--mut)}
 .lfield{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
-.lfield .lbl{font-size:13px;font-weight:500}
+.lfield .lbl{font-size:14px;font-weight:500}
 .lrow{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;width:100%}
 .lrow label{margin:0}
 @media (max-width:640px){.lrow{grid-template-columns:1fr;border:1px solid var(--line);border-radius:8px;padding:10px}}
 .wamsg{white-space:pre-wrap;font:13px/1.5 ui-monospace,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px;margin:0;max-height:260px;overflow:auto}
-.radio.col{flex-direction:column;align-items:flex-start}
+.radio.col{flex-direction:column;align-items:stretch}
+.fgrid input.ro.bad{color:var(--warn)}
+.fgrid input.ro.good{color:var(--ok)}
+@media (max-width:640px){.dlg-foot>.note{display:none}}

@@ -172,7 +172,7 @@ export function NumIn({ value, onCommit, ...rest }: { value: string | number; on
 
 /* ---------- A two-column form in a dialog: labels with * for required fields, Cancel and Create at the bottom right ---------- */
 export interface Field {
-  k: string; label: string; req?: boolean; span?: boolean; type?: string; step?: string; max?: number; upper?: boolean;
+  k: string; label: string; req?: boolean; span?: boolean; /** three to a row */ third?: boolean; type?: string; step?: string; max?: number; upper?: boolean;
   value?: string | number; ph?: string; hint?: string; opts?: [string, string][]; combo?: string;
   /** type 'list': repeatable rows of these columns; the value is JSON (an array of objects) */
   cols?: [string, string][];
@@ -209,8 +209,8 @@ export function FormBody({ o, close }: { o: FormOpts; close: () => void }) {
         {o.fields.map((f) => f.type === 'heading' ? <h4 key={f.k} className="span2 fhead">{f.label}</h4> : f.type === 'list' ? (
           <ListField key={f.k} f={f} value={v[f.k]} onChange={(x) => change(f.k, x)} />
         ) : (
-          <label key={f.k} className={f.span ? 'span2' : ''}>{f.label}{f.req ? ' *' : ''}
-            {f.readonly ? <input readOnly tabIndex={-1} className="ro" value={v[f.k]} placeholder={f.ph} /> : f.type === 'select' ? (
+          <label key={f.k} className={f.span ? 'span2' : f.third ? 'third' : ''}>{f.label}{f.req ? ' *' : ''}
+            {f.readonly ? <input readOnly tabIndex={-1} className={'ro' + (/^Not /.test(v[f.k] || '') ? ' bad' : v[f.k] ? ' good' : '')} value={v[f.k]} placeholder={f.ph} /> : f.type === 'select' ? (
               f.combo ? <ComboLazy noun={f.combo} label={f.label} value={v[f.k]} opts={f.opts || []} onChange={(x) => change(f.k, x)} />
                 : <select ref={(e) => { refs.current[f.k] = e; }} value={v[f.k]} onChange={(e) => change(f.k, e.target.value)}>{(f.opts || []).map(([a, b]) => <option key={a} value={a}>{b}</option>)}</select>
             ) : f.type === 'textarea' ? (

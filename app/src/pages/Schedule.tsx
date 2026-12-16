@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { commit, S, useStore } from '../data/store';
 import {
-  B, BASIS, bal, byName, P, C, partyOpts, pName, firstVar, lifted, nextApprovalId, pendingEdit, pendSched, saudaProducts, schBags, schQty, SD, schWhyNoDispatch, schWt, toTons, TYPE, unitOf, V, newDraft,
+  B, BASIS, bal, byName, P, C, partyOpts, pName, qtyText, firstVar, lifted, nextApprovalId, pendingEdit, pendSched, saudaProducts, schBags, schQty, SD, schWhyNoDispatch, schWt, toTons, TYPE, unitOf, V, newDraft,
 } from '../data/logic';
 import type { Schedule } from '../data/types';
 import { addDays, dt, f0, f2, r2, today } from '../lib/format';
@@ -140,11 +140,12 @@ function SchedForm({ close }: { close: () => void }) {
   return (
     <>
       <div className="card">
+        <h3 className="ih"><Icon n="schedule" />Schedule details</h3>
         <div className="grid g3">
           <label>Party *<Combo noun="party" label="Party" value={L.party} options={partyOpts()}
             onChange={(v) => set({ party: v, sauda: '', broker: '', items: [{ v: 'V1', q: '', rate: '' }] })} /></label>
           <label>Sauda<Combo noun="sauda" label="Sauda" value={L.sauda} pinned={[{ v: '', t: 'No sauda yet, link later' }]}
-            options={saudaOpts.map((x) => ({ v: x.id, t: `${x.id} · ${TYPE[x.type]} · ${f0(bal(x).u)} ${unitOf(x)} left` }))}
+            options={saudaOpts.map((x) => ({ v: x.id, t: `${x.id} · ${TYPE[x.type]} · ${qtyText(x, bal(x).u)} left` }))}
             onChange={(v) => {
               const x = SD(v);
               set(x ? { sauda: v, broker: x.broker, items: x.items.map((i) => ({ v: firstVar(i.p) || '', q: '', rate: '' })).filter((i) => i.v) } : { sauda: v });
@@ -166,8 +167,8 @@ function SchedForm({ close }: { close: () => void }) {
               </div>
               <div className="facts">
                 <div><span className="note">Booked</span><b>{f0(s.qty)} {unitOf(s)}</b><span className="note">{approx(s).trim()}{f0(toTons(s, s.qty))} t</span></div>
-                <div><span className="note">Lifted</span><b>{f0(lifted(s).u)} {unitOf(s)}</b><span className="note">{f0(lifted(s).t)} t</span></div>
-                <div><span className="note">Balance</span><b>{f0(bal(s).u)} {unitOf(s)}</b><span className="note">{approx(s).trim()}{f0(Math.max(0, bal(s).t))} t</span></div>
+                <div><span className="note">Lifted</span><b>{qtyText(s, lifted(s).u)}</b><span className="note">{f0(lifted(s).t)} t</span></div>
+                <div><span className="note">Balance</span><b>{qtyText(s, bal(s).u)}</b><span className="note">{approx(s).trim()}{f0(Math.max(0, bal(s).t))} t</span></div>
                 <div><span className="note">Other open schedules</span><b>{pendSched(s).length}</b><span className="note">{pendSched(s).map((x) => x.id).join(', ') || 'none'}</span></div>
                 <div><span className="note">Lift-by date</span><b>{dt(s.loadBy)}</b><span className="note">{B(s.broker).name || 'Direct'}, locked</span></div>
               </div>
@@ -175,7 +176,9 @@ function SchedForm({ close }: { close: () => void }) {
             </div>
           )}
         </div>
-        <h3 className="sub">Item-wise details</h3>
+      </div>
+      <div className="card">
+        <h3 className="ih"><Icon n="products" />Item-wise details</h3>
         <p className="note">Always bag-wise; Maida Loose in tons. {s ? 'Items come from the sauda; for any other item, edit the sauda first (needs approval).' : 'No sauda: any item can be added.'} Rate is optional.</p>
         <div className="scroll">
           <table className="stack">
@@ -204,7 +207,10 @@ function SchedForm({ close }: { close: () => void }) {
           <Combo noun="variant" label="Item to add" value={addPick} options={addList.map((o) => ({ v: o.id, t: vName(o) }))} onChange={setAddV} style={{ maxWidth: 260 }} />
           <button className="sm ghost" onClick={() => addPick && set({ items: [...L.items, { v: addPick, q: '', rate: '' }] })}><Icon n="plus" />Add item</button>
         </div>
-        <label style={{ marginTop: 16 }}>Loading instruction<textarea placeholder="e.g. load Atta first, then Suji" value={L.instr} onChange={(e) => set({ instr: e.target.value })} /></label>
+      </div>
+      <div className="card">
+        <h3 className="ih"><Icon n="truck" />Loading instruction</h3>
+        <label>Instruction for the loading team<textarea placeholder="e.g. load Atta first, then Suji" value={L.instr} onChange={(e) => set({ instr: e.target.value })} /></label>
         <div style={{ marginTop: 12 }}>{iss.map((x, i) => <div key={i} className={'alert ' + (x.k === 'ok' ? 'o' : x.k === 'pen' ? 'a' : '')}>{x.t}</div>)}</div>
       </div>
       <div className="pfoot"><button className="ghost" onClick={close}>Cancel</button><button onClick={save}>Create Schedule</button></div>

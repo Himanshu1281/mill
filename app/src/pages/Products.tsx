@@ -120,7 +120,7 @@ export default function Products() {
       </PageHead>
       <ListPage k="products" ph="Search products and variants by name, HSN or category…" what="products" cards empty="No products yet." items={items}
         filters={[{ k: 'cat', label: 'Category', combo: 'category', all: 'All categories', opts: S.cats.map((c) => [c, c]) }]} />
-      <p className="note">Waiting on the client: variant price formula (offset, multiplier, divisor) and location-wise prices.</p>
+      <p className="note">Waiting on you: variant price formula (offset, multiplier, divisor) and location-wise prices.</p>
     </>
   );
 }

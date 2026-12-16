@@ -63,7 +63,9 @@ function ComboPop(p: Parameters<typeof Combo>[0] & { anchor: HTMLButtonElement; 
   useEffect(() => {
     const i = items.findIndex((o) => o.v === p.value && o.v !== '');
     if (i >= 0) setHi(i);
-    inp.current?.focus();
+    /* The pop-up is hidden until it is placed, and a hidden box cannot take focus: focus once it shows. */
+    const f = setTimeout(() => inp.current?.focus({ preventScroll: true }), 0);
+    return () => clearTimeout(f);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
