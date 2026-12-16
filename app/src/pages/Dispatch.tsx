@@ -8,7 +8,7 @@ import type { Dispatch, DispatchDraft, WaTo } from '../data/types';
 import { clone, dt, f0, f2, r2, today } from '../lib/format';
 import { go } from '../lib/router';
 import { Combo } from '../ui/Combo';
-import { confirmDialog, DL, Icon, NumIn, openDialog, PageHead, Tag, toast } from '../ui/kit';
+import { confirmDialog, DL, formDialog, Icon, NumIn, openDialog, PageHead, Tag, toast } from '../ui/kit';
 import { clearSearches, IOButtons, ListPage, type Item } from '../ui/ListPage';
 
 const WA_TO: WaTo[] = ['Party', 'Broker', 'Admin group'];
@@ -102,6 +102,37 @@ function WaBody({ x, close }: { x: Dispatch; close: () => void }) {
     </>
   );
 }
+
+/* ---------- Admin: change the cash discount on a saved dispatch, before it goes to the party ----------
+   The dispatch desk can't edit CD. An admin can, with a reason; it is logged, and if the summary was already sent it offers to send again. */
+const cdText = (p: number, days: number) => (p ? `${p}% if paid within ${days || '—'} days` : 'no CD');
+export const cdDialog = (x: Dispatch) => {
+  const c = calc(x.draft);
+  return formDialog({
+    title: `Change CD on ${x.id}`,
+    desc: `Admin only. Now: ${cdText(c.cdPct, c.cdDays)} (₹${f2(c.cd)} on a bill of ₹${f2(c.bill)}). The party master is not changed.`,
+    submit: 'Save CD', size: 'sm',
+    fields: [
+      { k: 'cd', label: 'Cash discount, CD (%)', type: 'number', step: '0.1', value: c.cdPct },
+      { k: 'days', label: 'CD if paid within (days)', type: 'number', value: c.cdDays || '' },
+      { k: 'why', label: 'Reason for the change', req: true, span: true, ph: 'e.g. agreed 1% with the party on the phone' },
+    ],
+    save: (v) => {
+      const p = +v.cd || 0, days = +v.days || 0;
+      if (p < 0 || p > 100) return { err: 'CD should be between 0 and 100%' };
+      if (p === c.cdPct && days === c.cdDays) return { err: 'Nothing changed' };
+      x.draft.cdPct = p; x.draft.cdDays = days;
+      (x.edits = x.edits || []).push({ at: today(), t: `CD changed by admin: ${cdText(c.cdPct, c.cdDays)} → ${cdText(p, days)}. Reason: ${v.why}` });
+      commit();
+      if (x.wa?.length) setTimeout(() => confirmDialog({
+        title: 'Send the corrected summary?', ok: 'Choose who to send to', cancel: 'Not now',
+        text: `${x.id} was already sent to ${[...new Set(x.wa!.map((w) => w.to))].join(', ')} with the old CD. Send the corrected summary again?`,
+        onOk: () => waDialog(x),
+      }), 0);
+      return `CD on ${x.id} changed to ${cdText(p, days)}`;
+    },
+  });
+};
 
 /* ---------- Create / continue / correct a dispatch: a full page ----------
    #dispatch-new            a new dispatch
@@ -357,7 +388,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
               <>
                 <div><span>Cash discount, CD {c.cdPct}% if paid within {c.cdDays || '—'} days</span><span>− {f2(c.cd)}</span></div>
                 <div><span>Payable after CD</span><b>{f2(c.afterCd)}</b></div>
-                <p className="note" style={{ margin: '0 0 6px' }}>CD comes from the party master and can't be edited here.</p>
+                <p className="note" style={{ margin: '0 0 6px' }}>CD comes from the party master and can't be edited here. If it needs changing, an admin changes it on the saved dispatch, before it is sent to the party.</p>
               </>
             ) : null}
             <div><span>Total of item amounts</span><span>{f2(c.total)}</span></div>
@@ -404,6 +435,7 @@ export function DispatchView({ id }: { id: string }) {
           <>
             <button className="ghost" disabled={left <= 0} title={left <= 0 ? `Corrections are allowed for ${EDIT_HOURS} hours after saving` : undefined}
               onClick={() => dispOpen(x.id)}><Icon n="pencil" />{left > 0 ? `Correct (${leftText(left)} left)` : 'Correction window closed'}</button>
+            <button className="ghost" onClick={() => cdDialog(x)}><Icon n="pencil" />Change CD (admin)</button>
             <button className="ghost" onClick={() => waDialog(x)}><Icon n="send" />Send on WhatsApp</button>
             {d.tally ? null : <button onClick={() => { d.tally = true; commit(); toast(`Dispatch ${x.id} posted to Tally (simulated)`); }}>Post to Tally</button>}
           </>

@@ -218,11 +218,11 @@ export const calc = (d: DispatchDraft) => {
   const grand = Math.round(pre);
   const bill = r2(gross - toPay);
   /* Cash discount from the party master, if paid within the CD days. Shown, not deducted; the exact CD formula comes from the client. */
-  const cdPct = +(party.cd || 0);
+  const cdPct = d.cdPct ?? +(party.cd || 0);
   const cd = cdPct ? r2((bill * cdPct) / 100) : 0;
   return {
     s, sds, exmill, lines, totWt, frTotal, toPay, perQ, gross: r2(gross), bill, total, round: r2(grand - pre), grand, svc, svcT,
-    cdPct, cdDays: +(party.cdDays || 0), cd, afterCd: r2(bill - cd),
+    cdPct, cdDays: d.cdDays ?? +(party.cdDays || 0), cd, afterCd: r2(bill - cd),
     bags: lines.reduce((a, l) => a + (l.v.unit === 'bag' ? +l.act || 0 : 0), 0),
   };
 };
@@ -233,7 +233,10 @@ export const EDIT_HOURS = 6;
 export const editLeft = (x: Dispatch) => (x.state === 'Draft' ? Infinity : x.finalAt ? x.finalAt + EDIT_HOURS * 36e5 - Date.now() : 0);
 
 /** Save a dispatch as a draft (changes nothing) or final (deducts from the saudas, schedules become dispatched). id: update that one. */
-export const saveDispatch = (d: DispatchDraft, state: 'Draft' | 'Final' = 'Final', id?: string) => {
+export const saveDispatch = (d0: DispatchDraft, state: 'Draft' | 'Final' = 'Final', id?: string) => {
+  /* The CD is copied from the party now, so a later change in the party master doesn't change this bill. */
+  const p = C(d0.party);
+  const d = { ...d0, cdPct: d0.cdPct ?? +(p.cd || 0), cdDays: d0.cdDays ?? +(p.cdDays || 0) };
   const c = calc(d);
   const was = id ? S.dispatches.find((x) => x.id === id) : undefined;
   const rec = {

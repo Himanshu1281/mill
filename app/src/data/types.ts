@@ -77,6 +77,8 @@ export interface DispatchDraft {
   own: boolean;
   /** who to send the summary to on WhatsApp when it is saved */
   waTo?: WaTo[];
+  /** cash discount, copied from the party when the dispatch is saved; afterwards only an admin changes it */
+  cdPct?: number; cdDays?: number;
   svc: { p: string; amt: number | string }[]; lines: DraftLine[];
 }
 export interface Dispatch {
