@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { commit, S, useStore } from '../data/store';
 import {
   B, bal, BASIS, C, calc, defaultDraft, EDIT_HOURS, editLeft, newDraft, P, partyOpts, pName, sampleDraft, saveDispatch, TYPE, qtyText, V,
@@ -30,7 +30,7 @@ export function DispatchList() {
         <td>{x.draft.tally ? <Tag t="Posted" c="o" /> : <Tag t="Not posted" c="a" />}</td>
         <td className="r"><div className="row">
           <button className="sm ghost" onClick={() => go('dispatch-view/' + x.id)}><Icon n="eye" />View</button>
-          {x.state === 'Draft' ? <button className="sm" onClick={() => dispDialog(x.draft, x.id)}><Icon n="pencil" />Continue</button>
+          {x.state === 'Draft' ? <button className="sm" onClick={() => dispOpen(x.id)}><Icon n="pencil" />Continue</button>
             : <button className="sm ghost" onClick={() => waDialog(x)}><Icon n="send" />WhatsApp</button>}
         </div></td></tr>
     ),
@@ -38,7 +38,7 @@ export function DispatchList() {
   return (
     <>
       <PageHead title="Dispatch summary" lead="Actual loading, freight and bill for one truck. This is the last step before Tally.">
-        <button className="ghost" onClick={() => dispDialog(sampleDraft())}>Check against your Excel (UK06 CB 7977)</button>
+        <button className="ghost" onClick={() => dispOpen('sample')}>Check against your Excel (UK06 CB 7977)</button>
         <IOButtons name="dispatches" what="dispatches"
           head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to pay', 'Bill amount', 'CD', 'Grand total', 'WhatsApp sent to', 'Tally', 'Maker', 'Checked by']}
           rows={() => S.dispatches.map((x) => {
@@ -46,7 +46,7 @@ export function DispatchList() {
             return [x.id, x.state || 'Final', dt(x.date), C(x.party).name, C(x.draft.billTo).name, x.truck, x.sauda, x.sch || '', x.bags, x.weight, r2(c.toPay), r2(c.bill), c.cd, x.grand,
               waSentText(x), x.draft.tally ? 'Posted' : 'Not posted', x.draft.maker || '', x.draft.checker || ''];
           })} />
-        <button onClick={() => dispDialog(defaultDraft())}><Icon n="plus" />Create New Dispatch</button>
+        <button onClick={() => dispOpen()}><Icon n="plus" />Create New Dispatch</button>
       </PageHead>
       <ListPage k="dispatch" ph="Search dispatches by number, party, truck or sauda…" title="Dispatches" what="dispatches" ncol={12} empty="No dispatches yet." items={items}
         note={`Drafts change nothing until made final. A final dispatch can be corrected for ${EDIT_HOURS} hours after it is saved.`}
@@ -103,17 +103,33 @@ function WaBody({ x, close }: { x: Dispatch; close: () => void }) {
   );
 }
 
-/* ---------- Create / continue / correct a dispatch (dialog) ---------- */
-export const dispDialog = (draft: DispatchDraft, id?: string) => {
-  const x = id ? S.dispatches.find((y) => y.id === id) : undefined;
-  return openDialog({
-    title: !x ? 'Create New Dispatch' : x.state === 'Draft' ? `Draft ${x.id}` : `Correct dispatch ${x.id}`,
-    desc: !x || x.state === 'Draft' ? 'Actual loading, freight and bill for one truck. This is the last step before Tally.'
-      : `Corrections are allowed for ${EDIT_HOURS} hours after saving (${leftText(editLeft(x))} left).`,
-    size: 'xl',
-    body: (close) => <DispForm init={draft} close={close} editId={id} />,
-  });
-};
+/* ---------- Create / continue / correct a dispatch: a full page ----------
+   #dispatch-new            a new dispatch
+   #dispatch-new/L-0412     from a loading schedule
+   #dispatch-new/sample     the Excel check (UK06 CB 7977)
+   #dispatch-new/D-102      continue a draft, or correct a final dispatch */
+export const dispOpen = (arg = '') => go('dispatch-new' + (arg ? '/' + arg : ''));
+
+export function DispatchNew({ arg }: { arg: string }) {
+  useStore();
+  const x = arg.startsWith('D-') ? S.dispatches.find((y) => y.id === arg) : undefined;
+  const back = () => go(x ? 'dispatch-view/' + x.id : 'dispatch');
+  const init = useMemo(() => (x ? x.draft : arg === 'sample' ? sampleDraft() : arg ? newDraft(arg) : defaultDraft()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [arg]);
+  if (arg.startsWith('D-') && !x) return <><PageHead title="Dispatch not found" /><button className="ghost" onClick={() => go('dispatch')}><Icon n="left" />Back to dispatches</button></>;
+  const title = !x ? 'Create New Dispatch' : x.state === 'Draft' ? `Draft ${x.id}` : `Correct dispatch ${x.id}`;
+  const lead = !x || x.state === 'Draft' ? 'Actual loading, freight and bill for one truck. This is the last step before Tally.'
+    : `Corrections are allowed for ${EDIT_HOURS} hours after saving (${leftText(editLeft(x))} left).`;
+  return (
+    <>
+      <PageHead title={title} lead={lead}>
+        <button className="ghost" onClick={back}><Icon n="left" />{x ? `Back to ${x.id}` : 'Back to dispatches'}</button>
+      </PageHead>
+      <DispForm key={arg} init={init} close={back} editId={x?.id} />
+    </>
+  );
+}
 
 const num = (v: string) => (v === '' ? '' : +v);
 
@@ -157,7 +173,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
     if (fixing) (rec.edits = rec.edits || []).push({ at: today(), t: 'Corrected after saving' });
     if (to.length) waSend(rec, to);
     commit();
-    close();
+    go('dispatch-view/' + id);
     toast(state === 'Draft' ? `Draft ${id} saved. It changes nothing until made final.`
       : fixing ? `Dispatch ${id} corrected` : `Dispatch ${id} created · ₹${f2(c.grand)}${to.length ? ` · WhatsApp sent to ${to.join(', ')} (simulated)` : ''}`);
   };
@@ -170,13 +186,13 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
   const schText = (l: (typeof schs)[number]) => `${l.id} · ${l.sauda || 'no sauda'} · ${dt(l.date)} · ${l.status}`;
   return (
     <>
-      <div className="dlg-body">
+      <div>
         <p className="note" style={{ margin: '0 0 12px' }}>{[d.sch, d.sch2].filter(Boolean).length ? `From schedule ${[d.sch, d.sch2].filter(Boolean).join(' + ')}` : 'Entered directly, without a loading schedule'}</p>
         {fixing ? <div className="alert a">Correcting a saved dispatch: party, schedules and sauda are locked.</div> : null}
         {!fixing && sch && sch.status === 'Dispatched' ? <div className="alert a">Schedule {sch.id} is already dispatched. This copy is for checking the formulas and can't be saved again.</div> : null}
         {sch && sch.status === 'Waiting for approval' ? <div className="alert">Schedule {sch.id} is waiting for approval. It can be dispatched once approved.</div> : null}
-        <section>
-          <h3 style={{ marginBottom: 16 }}>Dispatch details</h3>
+        <section className="card">
+          <h3 className="ih"><Icon n="dispatch" />Dispatch details</h3>
           <div className="grid">
             <label>Party *<Combo noun="party" label="Party" value={d.party} disabled={fixing} options={pOpts} onChange={(v) => setD(forParty(v))} /></label>
             <label>Loading schedule<Combo noun="schedule" label="Loading schedule" value={d.sch} disabled={fixing} pinned={[{ v: '', t: 'None, enter directly' }]}
@@ -201,8 +217,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
               : d.sch && !fixing ? <div>Another sauda of the same party going in this truck? Pick its schedule as the second loading schedule.</div> : null}
           </div>
         </section>
-        <section className="dsec">
-          <h3>Freight</h3>
+        <section className="card">
+          <h3 className="ih"><Icon n="truck" />Freight</h3>
           {c.exmill ? (
             <>
               <div className="alert a" style={{ marginTop: 12 }}>{multi ? 'Every sauda in this truck is Ex-Mill' : 'Ex-Mill sauda'}: no freight to enter.</div>
@@ -244,8 +260,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             </>
           )}
         </section>
-        <section className="dsec">
-          <h3>Item-wise details</h3>
+        <section className="card">
+          <h3 className="ih"><Icon n="products" />Item-wise details</h3>
           <p className="note">Scheduled bags come from the loading schedule; enter the actual bags loaded. Maida Loose in tons. The sauda rate can be changed here if needed.</p>
           <div className="scroll">
             <table className="stack">
@@ -301,7 +317,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
           </div>
           <p className="formula">Rate/unit = sauda rate ÷ rate-basis kg × bag kg, then + katte (small packs; a bag of packs adds it per pack). Rate + GST only for taxable items. Freight/bag = to-pay ÷ loaded weight × bag weight. Net = rate − freight/bag. Amount = actual bags × net.</p>
         </section>
-        <section className="dsec sum">
+        <section className="card sum">
           <div>
             <h3>Checks</h3>
             <div style={{ marginTop: 10 }}>
@@ -349,8 +365,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
           </div>
         </section>
       </div>
-      <div className="dlg-foot">
-        <span className="note">{fixing ? 'Saving updates this dispatch.' : 'Create deducts the loaded bags from the sauda. A draft changes nothing.'}</span>
+      <div className="pfoot">
+        <span className="note pnote">{fixing ? 'Saving updates this dispatch.' : 'Create deducts the loaded bags from the sauda. A draft changes nothing.'}</span>
         <button className="ghost" onClick={close}>Cancel</button>
         {fixing ? null : <button className="ghost" onClick={() => save('Draft')}><Icon n="save" />Save as draft</button>}
         <button onClick={() => save('Final')}>{fixing ? 'Save changes' : 'Create Dispatch'}</button>
@@ -377,12 +393,12 @@ export function DispatchView({ id }: { id: string }) {
               title: 'Delete draft', text: `Delete draft ${x.id}? It has not changed any sauda.`,
               onOk: () => { S.dispatches = S.dispatches.filter((y) => y.id !== x.id); commit(); go('dispatch'); toast(`Draft ${x.id} deleted`); },
             })}><Icon n="trash" />Delete draft</button>
-            <button onClick={() => dispDialog(d, x.id)}><Icon n="pencil" />Continue draft</button>
+            <button onClick={() => dispOpen(x.id)}><Icon n="pencil" />Continue draft</button>
           </>
         ) : (
           <>
             <button className="ghost" disabled={left <= 0} title={left <= 0 ? `Corrections are allowed for ${EDIT_HOURS} hours after saving` : undefined}
-              onClick={() => dispDialog(d, x.id)}><Icon n="pencil" />{left > 0 ? `Correct (${leftText(left)} left)` : 'Correction window closed'}</button>
+              onClick={() => dispOpen(x.id)}><Icon n="pencil" />{left > 0 ? `Correct (${leftText(left)} left)` : 'Correction window closed'}</button>
             <button className="ghost" onClick={() => waDialog(x)}><Icon n="send" />Send on WhatsApp</button>
             {d.tally ? null : <button onClick={() => { d.tally = true; commit(); toast(`Dispatch ${x.id} posted to Tally (simulated)`); }}>Post to Tally</button>}
           </>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { commit, S, useStore } from '../data/store';
 import {
-  B, BASIS, bal, byName, P, C, partyOpts, pName, qtyText, firstVar, lifted, nextApprovalId, pendingEdit, pendSched, saudaProducts, schBags, schQty, SD, schWhyNoDispatch, schWt, toTons, TYPE, unitOf, V, newDraft,
+  B, BASIS, bal, byName, P, C, partyOpts, pName, qtyText, firstVar, lifted, nextApprovalId, pendingEdit, pendSched, saudaProducts, schBags, schQty, SD, schWhyNoDispatch, schWt, toTons, TYPE, unitOf, V,
 } from '../data/logic';
 import type { Schedule } from '../data/types';
 import { addDays, dt, f0, f2, r2, today } from '../lib/format';
@@ -11,7 +11,7 @@ import { confirmDialog, DL, Icon, PageHead, Tag, toast } from '../ui/kit';
 import { clearSearches, IOButtons, ListPage, type Item } from '../ui/ListPage';
 import { histDialog, PartyBox, RatesTable, saudaFacts, schStatus, approx } from './shared';
 import { NEW_SAUDA, saudaDialog } from './saudaForm';
-import { dispDialog } from './Dispatch';
+import { dispOpen } from './Dispatch';
 
 /* Same buttons on every schedule row: View · Dispatch · Delete. A button that can't be used yet is greyed out, with the reason on hover. */
 function SchActions({ l, view = true, after }: { l: Schedule; view?: boolean; after?: () => void }) {
@@ -19,7 +19,7 @@ function SchActions({ l, view = true, after }: { l: Schedule; view?: boolean; af
   return (
     <div className="row">
       {view ? <button className="sm ghost" onClick={() => go('schedule-view/' + l.id)}><Icon n="eye" />View</button> : null}
-      <button className="sm" disabled={!!nd} title={nd || undefined} onClick={() => dispDialog(newDraft(l.id))}><Icon n="dispatch" />Dispatch</button>
+      <button className="sm" disabled={!!nd} title={nd || undefined} onClick={() => dispOpen(l.id)}><Icon n="dispatch" />Dispatch</button>
       <button className="sm danger" disabled={!!ndel} title={ndel || undefined} onClick={() => confirmDialog({
         title: 'Delete Schedule', text: `Are you sure you want to delete loading schedule ${l.id}? This action cannot be undone.`,
         onOk: () => { S.schedules = S.schedules.filter((x) => x.id !== l.id); commit(); toast(`Schedule ${l.id} deleted`); after?.(); },

@@ -492,3 +492,5 @@ aside .brand{position:relative}
 .fgrid input.ro.bad{color:var(--warn)}
 .fgrid input.ro.good{color:var(--ok)}
 @media (max-width:640px){.dlg-foot>.note{display:none}}
+.pfoot>.pnote{margin-right:auto;align-self:center}
+@media (max-width:640px){.pfoot>.pnote{display:none}}
