@@ -1,12 +1,35 @@
 import { commit, S, useStore } from '../data/store';
-import { P, usedP, usedV } from '../data/logic';
-import type { Product } from '../data/types';
-import { f0 } from '../lib/format';
+import { nextApprovalId, P, pendingMaster, usedP, usedV } from '../data/logic';
+import type { Product, Variant } from '../data/types';
+import { f0, r2, today } from '../lib/format';
 import { blockedDialog, confirmDialog, Dash, formDialog, Icon, PageHead, Tag, toast } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
-const productDialog = (p: Product | null) => formDialog({
-  title: p ? 'Edit Product' : 'Create New Product', desc: p ? 'Update product information' : 'A base product (primary). Its variants are the packings.',
+/* ---------- Editing a product or variant that saudas, schedules or dispatches already use goes to Approvals ---------- */
+const show = (k: string, x: unknown) => (k === 'tax' ? (x ? 'Taxable' : 'Exempt') : k === 'bardana' ? f0(+(x as number) * 100) + ' kg' : String(x ?? '') || '—');
+const LABEL: Record<string, string> = { name: 'Name', hsn: 'HSN', cat: 'Category', qtl: 'Bag weight (qtl)', colour: 'Bag colour', bardana: 'Bardana', tax: 'Tax', katte: 'Katte rate (₹)' };
+/** what changed, as approval lines; empty when nothing did */
+const diffLines = <T extends object>(cur: T, set: Partial<T>) => (Object.keys(set) as (keyof T & string)[])
+  .filter((k) => String(cur[k] ?? '') !== String(set[k] ?? ''))
+  .map((k) => `${LABEL[k] || k}: ${show(k, cur[k])} → ${show(k, set[k])}`);
+/** apply now, or send for approval when the item is in use; returns the toast */
+const saveMaster = (kind: 'Product edit' | 'Variant edit', cur: Product | Variant, set: Partial<Product> | Partial<Variant>, inUse: boolean) => {
+  const lines = diffLines(cur, set as Partial<typeof cur>);
+  if (!lines.length) return 'No changes to save';
+  if (!inUse) { Object.assign(cur, set); commit(); return `${cur.name} updated`; }
+  const id = nextApprovalId();
+  S.approvals.push({ id, kind, sauda: '', ref: cur.name, from: 'Products & variants', at: today(), status: 'Pending', lines, master: { id: cur.id, set } });
+  commit();
+  return `Change to ${cur.name} sent for approval (${id}). It takes effect once approved.`;
+};
+const waitingTag = (id: string) => (pendingMaster(id) ? <Tag t="Edit waiting for approval" c="a" /> : null);
+const inUseNote = 'This item is already used on saudas, schedules or dispatches: saving sends the change for approval. It takes effect only once approved.';
+
+const productDialog = (p: Product | null) => {
+  if (p && pendingMaster(p.id)) return toast(`An edit of ${p.name} is already waiting for approval (${pendingMaster(p.id)!.id})`);
+  const inUse = !!p && usedP(p.id);
+  return formDialog({
+  title: p ? 'Edit Product' : 'Create New Product', desc: p ? (inUse ? inUseNote : 'Update product information') : 'A base product (primary). Its variants are the packings.',
   submit: p ? 'Update Product' : 'Create Product',
   fields: [
     { k: 'name', label: 'Product name', req: true, span: true, value: p?.name, ph: 'e.g. Chakki Atta' },
@@ -18,30 +41,39 @@ const productDialog = (p: Product | null) => formDialog({
     if (S.products.some((x) => x !== p && x.name.toLowerCase() === v.name.toLowerCase())) return { err: `A product named ${v.name} already exists` };
     const cat = v.newcat || v.cat;
     if (v.newcat && !S.cats.includes(v.newcat)) S.cats.push(v.newcat);
-    if (p) Object.assign(p, { name: v.name, hsn: v.hsn, cat });
-    else S.products.push({ id: 'P' + Date.now(), name: v.name, hsn: v.hsn, cat });
+    if (p) return saveMaster('Product edit', p, { name: v.name, hsn: v.hsn, cat }, inUse);
+    S.products.push({ id: 'P' + Date.now(), name: v.name, hsn: v.hsn, cat });
     commit();
-    return `Product ${v.name} ${p ? 'updated' : 'created'}`;
+    return `Product ${v.name} created`;
   },
-});
-const variantDialog = (pid: string) => formDialog({
-  title: 'Create New Variant', desc: `For ${P(pid).name}. Bag weight, GST and katte rate flow into dispatch automatically.`, submit: 'Create Variant',
+  });
+};
+const variantDialog = (pid: string, x?: Variant) => {
+  if (x && pendingMaster(x.id)) return toast(`An edit of ${x.name} is already waiting for approval (${pendingMaster(x.id)!.id})`);
+  /* in use: on a schedule or dispatch, or its product is on a sauda */
+  const inUse = !!x && (usedV(x.id) || usedP(pid));
+  return formDialog({
+  title: x ? 'Edit Variant' : 'Create New Variant',
+  desc: x && inUse ? inUseNote : `For ${P(pid).name}. Bag weight, GST and katte rate flow into dispatch automatically.`, submit: x ? 'Update Variant' : 'Create Variant',
   fields: [
-    { k: 'name', label: 'Variant name', req: true, span: true, ph: `e.g. ${P(pid).name} 49 kg` },
-    { k: 'qtl', label: 'Bag weight (qtl)', req: true, type: 'number', step: '0.01', value: '0.49' },
-    { k: 'colour', label: 'Bag colour', ph: 'e.g. Red' },
-    { k: 'bardana', label: 'Bardana (kg)', type: 'number', step: '0.01', value: '0.15' },
-    { k: 'tax', label: 'Tax', type: 'select', value: '0', opts: [['0', 'Exempt'], ['1', 'Taxable']] },
-    { k: 'katte', label: 'Katte rate (₹)', type: 'number', value: '0' },
+    { k: 'name', label: 'Variant name', req: true, span: true, value: x?.name, ph: `e.g. ${P(pid).name} 49 kg` },
+    { k: 'qtl', label: x?.unit === 'ton' ? 'Weight per ton (qtl)' : 'Bag weight (qtl)', req: true, type: 'number', step: '0.01', value: x ? x.qtl : '0.49' },
+    { k: 'colour', label: 'Bag colour', value: x?.colour, ph: 'e.g. Red' },
+    { k: 'bardana', label: 'Bardana (kg)', type: 'number', step: '0.01', value: x ? String(r2(x.bardana * 100)) : '0.15' },
+    { k: 'tax', label: 'Tax', type: 'select', value: x?.tax ? '1' : '0', opts: [['0', 'Exempt'], ['1', 'Taxable']] },
+    { k: 'katte', label: x?.packs ? 'Katte rate per pack (₹)' : 'Katte rate (₹)', type: 'number', value: x ? x.katte : '0' },
   ],
   save: (v) => {
     if (!(+v.qtl > 0)) return { err: 'Enter a bag weight above 0' };
-    if (S.variants.some((x) => x.name.toLowerCase() === v.name.toLowerCase())) return { err: `A variant named ${v.name} already exists` };
-    S.variants.push({ id: 'V' + Date.now(), p: pid, name: v.name, qtl: +v.qtl, colour: v.colour, bardana: +v.bardana / 100, tax: v.tax === '1', katte: +v.katte, unit: 'bag' });
+    if (S.variants.some((y) => y !== x && y.name.toLowerCase() === v.name.toLowerCase())) return { err: `A variant named ${v.name} already exists` };
+    const set = { name: v.name, qtl: +v.qtl, colour: v.colour, bardana: +v.bardana / 100, tax: v.tax === '1', katte: +v.katte };
+    if (x) return saveMaster('Variant edit', x, set, inUse);
+    S.variants.push({ id: 'V' + Date.now(), p: pid, ...set, unit: 'bag' });
     commit();
     return `Variant ${v.name} created`;
   },
-});
+  });
+};
 const HEAD = ['Product', 'HSN', 'Category', 'Variant', 'Sold as', 'Bag weight (qtl)', 'Bag colour', 'Bardana (kg)', 'Tax', 'Katte rate (₹)'];
 
 export default function Products() {
@@ -53,7 +85,7 @@ export default function Products() {
       node: (
         <div className="card">
           <div className="hd">
-            <div><h3>{p.name}</h3><span className="note">HSN {p.hsn || '—'} · {p.cat} · {vs.length} variant{vs.length === 1 ? '' : 's'}</span></div>
+            <div><h3>{p.name} {waitingTag(p.id)}</h3><span className="note">HSN {p.hsn || '—'} · {p.cat} · {vs.length} variant{vs.length === 1 ? '' : 's'}</span></div>
             <div className="row">
               {p.cat !== 'Services' ? <button className="sm ghost" onClick={() => variantDialog(p.id)}><Icon n="plus" />New variant</button> : null}
               <button className="sm ghost" onClick={() => productDialog(p)}><Icon n="pencil" />Edit</button>
@@ -70,12 +102,15 @@ export default function Products() {
                 <thead><tr><th>Variant</th><th>Sold as</th><th className="n">Bag weight (qtl)</th><th>Bag colour</th><th className="n">Bardana (kg)</th><th>Tax</th><th className="n">Katte rate (₹)</th><th className="r">Actions</th></tr></thead>
                 <tbody>{vs.map((v) => (
                   <tr key={v.id}>
-                    <td>{v.name}</td><td>{v.unit === 'ton' ? 'Loose, by ton' : 'Bag'}</td><td className="n">{v.qtl}</td><td>{v.colour || <Dash />}</td>
+                    <td>{v.name}{pendingMaster(v.id) ? <div>{waitingTag(v.id)}</div> : null}</td><td>{v.unit === 'ton' ? 'Loose, by ton' : 'Bag'}</td><td className="n">{v.qtl}</td><td>{v.colour || <Dash />}</td>
                     <td className="n">{f0(v.bardana * 100)}</td><td>{v.tax ? <Tag t="Taxable" c="a" /> : <Tag t="Exempt" c="o" />}</td><td className="n">{v.katte || '—'}</td>
-                    <td className="r"><button className="sm danger" onClick={() => usedV(v.id) ? blockedDialog("Can't delete this variant", `${v.name} is on loading schedules or dispatches, so it can't be deleted. You can still edit it.`) : confirmDialog({
+                    <td className="r"><div className="row">
+                      <button className="sm ghost" onClick={() => variantDialog(p.id, v)}><Icon n="pencil" />Edit</button>
+                      <button className="sm danger" onClick={() => usedV(v.id) ? blockedDialog("Can't delete this variant", `${v.name} is on loading schedules or dispatches, so it can't be deleted. You can still edit it.`) : confirmDialog({
                       title: 'Delete Variant', text: `Are you sure you want to delete variant "${v.name}"? This action cannot be undone.`,
                       onOk: () => { S.variants = S.variants.filter((x) => x.id !== v.id); commit(); toast(`Variant ${v.name} deleted`); },
-                    })}><Icon n="trash" />Delete</button></td>
+                    })}><Icon n="trash" />Delete</button>
+                    </div></td>
                   </tr>
                 ))}</tbody>
               </table>

@@ -36,7 +36,7 @@ export const dispOf = (s: Sauda) => finals().filter((d) => d.draft.lines.some((l
 /* The sauda goes down by weight: bags of another size count in that ratio (1,000 bags of 44 kg = 44,000 kg). */
 export const lifted = (s: Sauda) => {
   const ds = dispOf(s);
-  const kg = ds.reduce((a, d) => a + d.draft.lines.reduce((b, l) => b + (lineSd(d.draft, l) === s.id ? (+l.act || 0) * kgOf(V(l.v)) : 0), 0), 0);
+  const kg = ds.reduce((a, d) => a + d.draft.lines.reduce((b, l) => b + (lineSd(d.draft, l) === s.id ? (+l.act || 0) * kgOf(l.snap || V(l.v)) : 0), 0), 0);
   const t = kg / 1000;
   const u = s.type === 'truck' ? ds.length : s.type === 'ton' ? t : kg / bagKg(s);
   return { u, t };
@@ -55,6 +55,9 @@ export const pendingNew = (sid: string) =>
   S.approvals.find((a) => a.kind === 'New sauda' && a.sauda === sid && a.status === 'Pending');
 export const pendingEdit = (sid: string) =>
   S.approvals.find((a) => a.kind === 'Sauda edit' && a.sauda === sid && a.status === 'Pending');
+/** a product or variant edit waiting for approval */
+export const pendingMaster = (id: string) =>
+  S.approvals.find((a) => (a.kind === 'Product edit' || a.kind === 'Variant edit') && a.master?.id === id && a.status === 'Pending');
 export const pend = () => S.approvals.filter((a) => a.status === 'Pending').length;
 
 export const saudaOverdue = (s: Sauda) => s.status === 'Open' && bal(s).u > 0 && !!s.loadBy && s.loadBy < today();
@@ -177,7 +180,7 @@ export const calc = (d: DispatchDraft) => {
   const exmill = sds.length > 0 && sds.every((x) => x.terms === 'Ex-Mill');
   const katteOf = (qtl: number, dflt: number) => party.katte?.[String(qtl)] ?? dflt ?? 0;
   const lines = d.lines.map((l) => {
-    const v = V(l.v), sx = SD(lineSd(d, l));
+    const v = l.snap || V(l.v), sx = SD(lineSd(d, l));
     const si = sx && sx.items.find((i) => i.p === v.p);
     const base = l.ov !== '' ? +l.ov : si ? +si.rate : 0;
     const basis: BasisKey = si ? si.basis : '50kg';

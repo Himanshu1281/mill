@@ -59,6 +59,8 @@ export interface DraftLine {
   v: string; sch: number | null; act: number | string; ov: number | string;
   /** the sauda this line is lifted from (its rate, and its balance goes down); the schedule it came from */
   sd?: string; from?: string;
+  /** the variant as it was when this dispatch was saved, kept once the variant is later changed */
+  snap?: Variant;
 }
 export type WaTo = 'Party' | 'Broker' | 'Admin group';
 export interface WaSend { to: WaTo; at: string }
@@ -83,7 +85,9 @@ export interface Dispatch {
   wa?: WaSend[]; edits?: { at: string; t: string }[];
 }
 export interface Approval {
-  id: string; kind: 'New sauda' | 'Sauda edit' | 'Quantity variance'; sauda: string; ref?: string; from: string; at: string;
+  id: string; kind: 'New sauda' | 'Sauda edit' | 'Quantity variance' | 'Product edit' | 'Variant edit'; sauda: string; ref?: string; from: string; at: string;
+  /** product or variant edit: what changes once approved */
+  master?: { id: string; set: Partial<Product> | Partial<Variant> };
   status: 'Pending' | 'Approved' | 'Rejected' | 'Withdrawn'; reason?: string;
   changes?: SaudaFields | null; lines: string[];
 }

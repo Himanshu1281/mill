@@ -26,6 +26,14 @@ const act = (id: string, ok: boolean) => {
       s.history.push({ at: today(), by: ok ? `Approved (${a.id}, from ${a.from})` : `Rejected (${a.id})`, lines: a.lines });
     }
   }
+  if ((a.kind === 'Product edit' || a.kind === 'Variant edit') && ok && a.master) {
+    const m = a.master;
+    const v = S.variants.find((x) => x.id === m.id);
+    /* saved dispatches keep the variant as it was, so their bills don't change */
+    if (v) for (const d of S.dispatches) for (const l of d.draft.lines) if (l.v === v.id && !l.snap && d.state !== 'Draft') l.snap = { ...v };
+    const target = v || S.products.find((x) => x.id === m.id);
+    if (target) Object.assign(target, m.set);
+  }
   for (const l of S.schedules.filter((x) => x.approvals?.includes(id))) {
     const st = l.approvals.map((i) => S.approvals.find((x) => x.id === i)?.status);
     l.status = st.includes('Rejected') ? 'Rejected' : st.every((x) => x === 'Approved') ? 'Approved' : 'Waiting for approval';
@@ -38,12 +46,12 @@ export default function Approvals() {
   useStore();
   return (
     <>
-      <PageHead title="Approvals" lead="New saudas, sauda edits and loadings more than 5% over the sauda wait here. A new sauda can be worked on before approval, but stays marked Not approved yet. A change takes effect only once approved; in the live system the approver also gets a WhatsApp alert." />
+      <PageHead title="Approvals" lead="New saudas, sauda edits, loadings more than 5% over the sauda, and edits to products or variants already in use wait here. A new sauda can be worked on before approval, but stays marked Not approved yet. A change takes effect only once approved; in the live system the approver also gets a WhatsApp alert." />
       <div className="card">
         <h3>Approval requests</h3>
         <div className="scroll">
           <table className="stack">
-            <thead><tr><th>Approval</th><th>Type</th><th>Sauda / schedule</th><th>Raised from</th><th>Change</th><th>Raised on</th><th>Status</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Approval</th><th>Type</th><th>Sauda / item</th><th>Raised from</th><th>Change</th><th>Raised on</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
               {S.approvals.length ? S.approvals.slice().reverse().map((a) => (
                 <tr key={a.id}>
