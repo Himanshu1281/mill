@@ -103,6 +103,13 @@ function WaBody({ x, close }: { x: Dispatch; close: () => void }) {
   );
 }
 
+/** bags, weight (qtl) and amount of a set of dispatch lines */
+const tot = (ls: ReturnType<typeof calc>['lines']) => ({
+  bags: ls.reduce((a, l) => a + (l.v.unit === 'bag' ? +l.act || 0 : 0), 0),
+  wt: ls.reduce((a, l) => a + l.wt, 0),
+  amt: ls.reduce((a, l) => a + l.amt, 0),
+});
+
 /* ---------- Admin: change the cash discount while making the dispatch ----------
    The CD comes from the party master. If it needs changing for this bill, an admin changes it here, before the
    dispatch is created and sent, with a reason; the reason is saved in the dispatch's Corrections log. */
@@ -173,6 +180,9 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
   const recon = Math.abs(diff) <= 1 + c.bags * 0.005;
   const over = c.lines.filter((l) => l.sch && Math.abs((+l.act - l.sch) / l.sch) > 0.05);
   const multi = c.sds.length > 1;
+  /* items and samples are shown in separate tables; both go in the bill */
+  const itm = c.lines.filter((l) => !l.smp), smpL = c.lines.filter((l) => l.smp);
+  const [addSm, setAddSm] = useState(S.variants[0]?.id || '');
   const brokers = [...new Set(c.sds.map((s) => s.broker).filter(Boolean))];
   const forParty = (p: string) => Object.assign(newDraft(''), { party: p, billTo: p, gst: C(p).gst });
 
@@ -300,18 +310,19 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
                 <th className="n">Katte (₹)</th><th className="n">Rate/unit (₹)</th><th className="n">Rate + GST (₹)</th><th className="n">Freight/bag (₹)</th><th className="n">Net rate (₹)</th><th className="n">Amount (₹)</th><th></th></tr></thead>
               <tbody>
                 {c.lines.map((l, i) => {
+                  if (l.smp) return null;
                   const df = l.sch ? ((+l.act - l.sch) / l.sch) * 100 : 0;
                   const below = [l.v.unit === 'ton' ? 'in tons' : '', l.sch && df ? `${df > 0 ? '+' : ''}${f0(df)}%` : ''].filter(Boolean).join(' · ');
                   return (
                     <tr key={i}>
-                      <td>{l.v.name}{multi ? <span className="note"> · {l.sx?.id || d.sauda}</span> : null}{l.smp ? <> <Tag t="Sample" c="m" /></> : !l.si && l.sx ? <> <Tag t="Not in sauda" c="w" /></> : null}</td>
+                      <td>{l.v.name}{multi ? <span className="note"> · {l.sx?.id || d.sauda}</span> : null}{!l.si && l.sx ? <> <Tag t="Not in sauda" c="w" /></> : null}</td>
                       <td className="n">{l.v.qtl}</td>
                       <td className="n"><span className="fld">{l.sch ?? '—'}{l.v.unit === 'ton' && l.sch != null ? <span className="below">in tons</span> : null}</span></td>
                       <td className="n"><span className="fld"><input className="num" type="number" inputMode="decimal" aria-label="Actual" value={l.act} onChange={(e) => setLine(i, { act: num(e.target.value) })} />
                         {below ? <span className={'below' + (Math.abs(df) > 5 ? ' warn' : '')}>{below}</span> : null}</span></td>
                       <td className="n"><span className="fld"><NumIn className="num" aria-label="Sauda rate" value={l.ov !== '' ? l.ov : l.base}
-                        onCommit={(v) => setLine(i, { ov: l.smp ? v : v === '' || (l.si && +v === +l.si.rate) ? '' : +v })} />
-                        {l.smp ? <span className="below">sample, a {l.v.unit === 'ton' ? 'ton' : 'bag / pack'}</span> : l.ov !== '' ? <span className="below edited">edited</span> : l.si ? <span className="below">{BASIS[l.basis]?.[0]}</span> : null}</span></td>
+                        onCommit={(v) => setLine(i, { ov: v === '' || (l.si && +v === +l.si.rate) ? '' : +v })} />
+                        {l.ov !== '' ? <span className="below edited">edited</span> : l.si ? <span className="below">{BASIS[l.basis]?.[0]}</span> : null}</span></td>
                       <td className="n">{l.katte ? <span className="fld">{f2(l.katte)}{l.v.packs ? <span className="below">{l.v.packs} packs</span> : null}</span> : ''}</td>
                       <td className="n">{f2(l.rpu)}</td><td className="n">{l.rg != null ? f2(l.rg) : ''}</td>
                       <td className="n">{f2(l.fpb)}</td><td className="n"><b>{f2(l.net)}</b></td><td className="n">{f2(l.amt)}</td>
@@ -319,17 +330,15 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
                     </tr>
                   );
                 })}
-                <tr className="total"><td data-l=""><b>Total</b></td><td></td><td className="n">{f0(c.lines.reduce((a, l) => a + (+(l.sch ?? 0) || 0), 0))}</td><td className="n"><b>{f0(c.bags)}</b></td>
-                  <td colSpan={6} className="n" data-l="Total weight"><span className="wide-only">Total weight </span><b>{f2(c.totWt)} qtl</b> ({f2(c.totWt / 10)} t)</td><td className="n"><b>{f2(c.total)}</b></td><td></td></tr>
+                <tr className="total"><td data-l=""><b>Total</b></td><td></td><td className="n">{f0(itm.reduce((a, l) => a + (+(l.sch ?? 0) || 0), 0))}</td><td className="n"><b>{f0(tot(itm).bags)}</b></td>
+                  <td colSpan={6} className="n" data-l="Total weight"><span className="wide-only">Total weight </span><b>{f2(tot(itm).wt)} qtl</b> ({f2(tot(itm).wt / 10)} t)</td><td className="n"><b>{f2(tot(itm).amt)}</b></td><td></td></tr>
               </tbody>
             </table>
           </div>
           <div className="addrow">
             <Combo noun="variant" label="Item to add" value={addV} options={S.variants.map((v) => ({ v: v.id, t: v.name }))} onChange={setAddV} style={{ maxWidth: 260 }} />
             <button className="sm ghost" onClick={() => addV && set({ lines: [...d.lines, { v: addV, sch: null, act: 0, ov: '', sd: d.sauda }] })}><Icon n="plus" />Add item</button>
-            <button className="sm ghost" onClick={() => addV && set({ lines: [...d.lines, { v: addV, sch: null, act: '', ov: '', sd: d.sauda, smp: true }] })}><Icon n="bag" />Add as sample</button>
           </div>
-          <p className="note" style={{ margin: '6px 0 0' }}>A sample has its own quantity and rate (₹ a bag / pack, typed in) and does not reduce the sauda balance.</p>
           <h3 className="sub">Services</h3>
           <p className="note">Services such as Grinding are added at billing, not at sauda.</p>
           <div className="scroll">
@@ -349,6 +358,37 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             <button className="sm ghost" onClick={() => addS && set({ svc: [...(d.svc || []), { p: addS, amt: 0 }] })}><Icon n="plus" />Add service</button>
           </div>
           <p className="formula">Rate/unit = sauda rate ÷ rate-basis kg × bag kg, then + katte (small packs; a bag of packs adds it per pack). Rate + GST only for taxable items. Freight/bag = to-pay ÷ loaded weight × bag weight. Net = rate − freight/bag. Amount = actual bags × net.</p>
+        </section>
+        <section className="card">
+          <h3 className="ih"><Icon n="bag" />Sample items</h3>
+          <p className="note">Samples sent with this truck. Each has its own quantity and rate (₹ a bag / pack, typed in). They are added to the bill but do not reduce the sauda balance.</p>
+          {smpL.length ? (
+            <div className="scroll">
+              <table className="stack">
+                <thead><tr><th>Sample item (variant)</th><th className="n">Bag weight (qtl)</th><th className="n">Quantity (bags / packs)</th><th className="n">Rate (₹ a bag / pack)</th>
+                  <th className="n">Rate + GST (₹)</th><th className="n">Freight/bag (₹)</th><th className="n">Net rate (₹)</th><th className="n">Amount (₹)</th><th></th></tr></thead>
+                <tbody>
+                  {c.lines.map((l, i) => (!l.smp ? null : (
+                    <tr key={i}>
+                      <td>{l.v.name}</td>
+                      <td className="n">{l.v.qtl}</td>
+                      <td className="n"><input className="num" type="number" inputMode="decimal" aria-label="Sample quantity" value={l.act} onChange={(e) => setLine(i, { act: num(e.target.value) })} /></td>
+                      <td className="n"><NumIn className="num" aria-label="Sample rate" value={l.ov} onCommit={(v) => setLine(i, { ov: v })} /></td>
+                      <td className="n">{l.rg != null ? f2(l.rg) : ''}</td>
+                      <td className="n">{f2(l.fpb)}</td><td className="n"><b>{f2(l.net)}</b></td><td className="n">{f2(l.amt)}</td>
+                      <td><button className="sm ghost" aria-label="Remove sample" onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
+                    </tr>
+                  )))}
+                  <tr className="total"><td data-l=""><b>Total</b></td><td></td><td className="n"><b>{f0(tot(smpL).bags)}</b></td>
+                    <td colSpan={4} className="n" data-l="Total weight"><span className="wide-only">Total weight </span><b>{f2(tot(smpL).wt)} qtl</b></td><td className="n"><b>{f2(tot(smpL).amt)}</b></td><td></td></tr>
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="note" style={{ margin: 0 }}>No samples in this truck.</p>}
+          <div className="addrow">
+            <Combo noun="variant" label="Sample item to add" value={addSm} options={S.variants.map((v) => ({ v: v.id, t: v.name }))} onChange={setAddSm} style={{ maxWidth: 260 }} />
+            <button className="sm ghost" onClick={() => addSm && set({ lines: [...d.lines, { v: addSm, sch: null, act: '', ov: '', sd: d.sauda, smp: true }] })}><Icon n="plus" />Add sample</button>
+          </div>
         </section>
         <section className="card sum">
           <div>
@@ -389,7 +429,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
                 { cdPct: d.cdNote ? +(C(d.party).cd || 0) : c.cdPct, cdDays: d.cdNote ? +(C(d.party).cdDays || 0) : c.cdDays, bill: c.bill }, C(d.party).name,
                 (p, days, note) => set({ cdPct: p, cdDays: days, cdNote: note }))}><Icon n="pencil" />Change CD (admin)</button>
             </div>
-            <div><span>Total of item amounts</span><span>{f2(c.total)}</span></div>
+            <div><span>{smpL.length ? 'Total of item and sample amounts' : 'Total of item amounts'}</span><span>{f2(c.total)}</span></div>
             <div><span>TCS</span><input className="num" type="number" inputMode="decimal" aria-label="TCS" value={d.tcs} onChange={(e) => set({ tcs: num(e.target.value) })} /></div>
             <div><span>Other</span><input className="num" type="number" inputMode="decimal" aria-label="Other" value={d.other} onChange={(e) => set({ other: num(e.target.value) })} /></div>
             <div><span>Round off</span><span>{f2(c.round)}</span></div>
@@ -461,6 +501,7 @@ export function DispatchView({ id }: { id: string }) {
 
 function Sheet({ x }: { x: Dispatch }) {
   const d = x.draft, c = calc(d), p = C(d.party);
+  const itmS = c.lines.filter((l) => !l.smp), smpS = c.lines.filter((l) => l.smp);
   const k10 = p.katte?.['0.1'] ?? V('V2').katte, k5 = p.katte?.['0.05'] ?? V('V14').katte;
   return (
     <div className="sheet">
@@ -475,14 +516,26 @@ function Sheet({ x }: { x: Dispatch }) {
       <table style={{ marginTop: 8 }}>
         <thead><tr><th>Particulars</th><th>Bag weight</th><th>Katte</th><th>Sauda rate</th><th>Rate / unit</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead>
         <tbody>
-          {c.lines.map((l, i) => (
-            <tr key={i}><td>{l.v.name}{l.smp ? ' (sample)' : ''}{c.sds.length > 1 ? ` (${l.sx?.id || d.sauda})` : ''}</td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.base)}</td><td className="n">{f2(l.rpu)}</td>
+          {c.lines.filter((l) => !l.smp).map((l, i) => (
+            <tr key={i}><td>{l.v.name}{c.sds.length > 1 ? ` (${l.sx?.id || d.sauda})` : ''}</td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.base)}</td><td className="n">{f2(l.rpu)}</td>
               <td className="n">{l.rg != null ? f2(l.rg) : ''}</td><td className="n">{f2(l.fpb)}</td><td className="n">{f2(l.net)}</td><td className="n">{f2(l.amt)}</td></tr>
           ))}
           {c.svc.map((s, i) => <tr key={'s' + i}><td>{P(s.p).name} (service)</td><td colSpan={7}></td><td className="n">{f2(s.amt)}</td></tr>)}
-          <tr><td><b>Total weight</b></td><td className="n"><b>{f2(c.totWt)}</b></td><td className="n">{f0(c.bags)}</td><td colSpan={5}></td><td className="n"><b>{f2(c.total)}</b></td></tr>
+          <tr><td><b>Total weight</b></td><td className="n"><b>{f2(tot(itmS).wt)}</b></td><td className="n">{f0(tot(itmS).bags)}</td><td colSpan={5}></td><td className="n"><b>{f2(tot(itmS).amt + c.svc.reduce((a, s) => a + s.amt, 0))}</b></td></tr>
         </tbody>
       </table>
+      {smpS.length ? (
+        <table style={{ marginTop: 8 }}>
+          <thead><tr><th>Sample items</th><th>Bag weight</th><th>Quantity</th><th>Rate</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead>
+          <tbody>
+            {smpS.map((l, i) => (
+              <tr key={i}><td>{l.v.name}</td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.rpu)}</td>
+                <td className="n">{l.rg != null ? f2(l.rg) : ''}</td><td className="n">{f2(l.fpb)}</td><td className="n">{f2(l.net)}</td><td className="n">{f2(l.amt)}</td></tr>
+            ))}
+            <tr><td><b>Total weight</b></td><td className="n"><b>{f2(tot(smpS).wt)}</b></td><td className="n">{f0(tot(smpS).bags)}</td><td colSpan={4}></td><td className="n"><b>{f2(tot(smpS).amt)}</b></td></tr>
+          </tbody>
+        </table>
+      ) : null}
       <table style={{ marginTop: 8 }}><tbody>
         <tr><td><b>Sauda no.</b></td><td>{x.sauda}</td><td><b>Total amount</b></td><td className="n">{f2(c.gross)}</td><td><b>Total</b></td><td className="n">{f2(c.total)}</td></tr>
         <tr><td><b>WhatsApp</b></td><td>{waSentText(x) || '—'}</td><td><b>Freight to pay</b></td><td className="n">{f2(c.toPay)}</td><td><b>TCS / Other</b></td><td className="n">{f2(d.tcs)} / {f2(d.other)}</td></tr>
