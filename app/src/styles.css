@@ -502,3 +502,8 @@ aside .brand{position:relative}
 .mbox svg{width:13px;height:13px}
 /* a field two columns wide, where the grid has room for two */
 @media (min-width:700px){.grid>.w2{grid-column:span 2}}
+
+/* sauda row actions: View, Edit and the red button always in the same columns, same widths */
+.sacts{display:grid!important;grid-template-columns:max-content max-content 9.6em;justify-content:end}
+.sacts>button{justify-content:center}
+@media (max-width:640px){.stack td .sacts{grid-template-columns:repeat(3,40px);justify-content:start}}

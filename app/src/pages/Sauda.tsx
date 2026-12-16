@@ -6,7 +6,7 @@ import {
 import type { Sauda, SaudaType } from '../data/types';
 import { dt, f0, f2, r2, today } from '../lib/format';
 import { go } from '../lib/router';
-import { confirmDialog, DL, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
+import { blockedDialog, confirmDialog, DL, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 import { approx, bookedText, History, PartyBox, saudaFacts, saudaStatus, schStatus } from './shared';
 import { NEW_SAUDA, SaudaForm, saudaDialog } from './saudaForm';
@@ -18,10 +18,21 @@ export function SaudaHead({ short }: { short?: boolean }) {
       <th className="n">Balance (t)</th><th>Progress</th><th>Lift-by date</th><th>Status</th>{short ? null : <th className="r">Actions</th>}</tr>
   );
 }
+/** The red action of an open sauda: Cancel while nothing is lifted, Force close after; explains when schedules are still open. */
+export const endSauda = (s: Sauda) => {
+  const ps = pendSched(s), none = lifted(s).u === 0;
+  if (!ps.length) return none ? cancelSauda(s) : forceClose(s);
+  blockedDialog(`Can't ${none ? 'cancel' : 'close'} ${s.id} yet`,
+    `Loading schedule${ps.length > 1 ? 's' : ''} ${ps.map((x) => x.id).join(', ')} ${ps.length > 1 ? 'are' : 'is'} still open on this sauda. Dispatch or delete ${ps.length > 1 ? 'them' : 'it'} first.`);
+};
+const EndLabel = ({ s }: { s: Sauda }) => (lifted(s).u === 0 ? <><Icon n="trash" />Cancel sauda</> : <><Icon n="lock" />Force close</>);
+
 export function SaudaRow({ s, short }: { s: Sauda; short?: boolean }) {
   const l = lifted(s), b = bal(s), bt = toTons(s, s.qty), pc = Math.min(100, (l.t / bt) * 100 || 0);
-  const canCancel = s.status === 'Open' && l.u === 0 && !pendSched(s).length;
-  const canClose = s.status === 'Open' && l.u > 0 && b.u > 0 && !pendSched(s).length;
+  /* An open sauda always shows View, Edit and one red button in the same places:
+     Cancel sauda while nothing is lifted, Force close after. If it can't be done yet, the button says why. */
+  const open = s.status === 'Open';
+  const none = l.u === 0;
   return (
     <tr>
       <td><b>{s.id}</b></td><td>{pName(s.party)}</td><td>{B(s.broker).name || <span className="note">Direct</span>}</td><td>{TYPE[s.type]}</td><td>{bookedText(s)}</td>
@@ -31,14 +42,13 @@ export function SaudaRow({ s, short }: { s: Sauda; short?: boolean }) {
       <td>{dt(s.loadBy)}{saudaOverdue(s) ? <> <Tag t="Overdue" c="w" /></> : null}</td>
       <td>{saudaStatus(s)}</td>
       {short ? null : (
-        <td className="r"><div className="row">
+        <td className="r"><div className="row sacts">
           <button className="sm ghost" title="View details" onClick={() => saudaView(s)}><Icon n="eye" />View</button>
-          {s.status === 'Open' ? <button className="sm ghost" onClick={() => {
+          {open ? <button className="sm ghost" onClick={() => {
             if (pendingEdit(s.id)) return toast(`An edit of ${s.id} is already waiting for approval`);
             saudaDialog(s);
-          }}><Icon n="pencil" />Edit</button> : null}
-          {canCancel ? <button className="sm danger" onClick={() => cancelSauda(s)}><Icon n="trash" />Cancel sauda</button> : null}
-          {canClose ? <button className="sm danger" onClick={() => forceClose(s)}><Icon n="lock" />Force close</button> : null}
+          }}><Icon n="pencil" />Edit</button> : <span />}
+          {open ? <button className="sm danger" title={none ? 'Cancel sauda' : 'Force close'} onClick={() => endSauda(s)}><EndLabel s={s} /></button> : <span />}
         </div></td>
       )}
     </tr>
@@ -96,6 +106,7 @@ export function saudaView(s0: Sauda) {
           </div>
           <div className="dlg-foot">
             <button className="ghost" onClick={close}>Close</button>
+            {s.status === 'Open' ? <button className="danger" onClick={() => { close(); endSauda(s); }}><EndLabel s={s} /></button> : null}
             {s.status === 'Open' && !pendingEdit(s.id) ? <button onClick={() => { close(); saudaDialog(s); }}><Icon n="pencil" />Edit</button> : null}
           </div>
         </>
