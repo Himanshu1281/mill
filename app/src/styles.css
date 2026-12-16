@@ -494,3 +494,11 @@ aside .brand{position:relative}
 @media (max-width:640px){.dlg-foot>.note{display:none}}
 .pfoot>.pnote{margin-right:auto;align-self:center}
 @media (max-width:640px){.pfoot>.pnote{display:none}}
+
+/* multi-select dropdown: a tick box on each row */
+.combo-list li.ms{display:flex;align-items:center;gap:10px}
+.mbox{flex:none;width:18px;height:18px;border:1.5px solid var(--mut);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;background:var(--bg)}
+.mbox.y{background:var(--pri);border-color:var(--pri);color:var(--prifg)}
+.mbox svg{width:13px;height:13px}
+/* a field two columns wide, where the grid has room for two */
+@media (min-width:700px){.grid>.w2{grid-column:span 2}}

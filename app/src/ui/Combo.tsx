@@ -13,13 +13,17 @@ export function Combo(p: {
   value: string; onChange: (v: string) => void; options: Opt[]; noun: string;
   /** shown first when the search is empty, e.g. "All parties" or "Direct, no broker" */
   pinned?: Opt[]; placeholder?: string; disabled?: boolean; label?: string; style?: CSSProperties;
+  /** pick several: the chosen values; onChange then gets the value clicked (to add or remove) and the list stays open */
+  multi?: string[];
 }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const all = [...(p.pinned || []), ...p.options];
   const cur = all.find((o) => o.v === p.value);
-  const text = cur ? cur.t : p.placeholder || `Choose a ${p.noun}…`;
-  const ph = !cur || (cur.v === '' && !(p.pinned || []).some((o) => o.v === ''));
+  const ms = p.multi || [];
+  const text = p.multi ? (ms.length ? ms.join(', ') : p.placeholder || `Choose ${p.noun}s…`)
+    : cur ? cur.t : p.placeholder || `Choose a ${p.noun}…`;
+  const ph = p.multi ? !ms.length : !cur || (cur.v === '' && !(p.pinned || []).some((o) => o.v === ''));
   return (
     <div className="combo" style={p.style}>
       <button ref={btn} type="button" className="combo-btn" disabled={p.disabled} aria-haspopup="listbox" aria-expanded={open}
@@ -113,6 +117,7 @@ function ComboPop(p: Parameters<typeof Combo>[0] & { anchor: HTMLButtonElement; 
   };
   const pick = (o?: Opt) => {
     if (!o) return;
+    if (p.multi) { p.onChange(o.v); return; }
     p.onClose(true);
     if (o.v !== p.value) p.onChange(o.v);
   };
@@ -142,14 +147,16 @@ function ComboPop(p: Parameters<typeof Combo>[0] & { anchor: HTMLButtonElement; 
       <ul className="combo-list" role="listbox" ref={ul}
         onScroll={(e) => { const u = e.currentTarget; if (u.scrollTop + u.clientHeight >= u.scrollHeight - 8) more(); }}>
         {items.map((o, i) => (
-          <li key={o.v + i} role="option" aria-selected={o.v === p.value} className={i === hi ? 'on' : ''}
-            onMouseDown={(e) => e.preventDefault()} onMouseMove={() => i !== hi && setHi(i)} onClick={() => pick(o)}>{o.t}</li>
+          <li key={o.v + i} role="option" aria-selected={p.multi ? p.multi.includes(o.v) : o.v === p.value} className={(i === hi ? 'on' : '') + (p.multi ? ' ms' : '')}
+            onMouseDown={(e) => e.preventDefault()} onMouseMove={() => i !== hi && setHi(i)} onClick={() => pick(o)}>
+            {p.multi ? <span className={'mbox' + (p.multi.includes(o.v) ? ' y' : '')} aria-hidden="true">{p.multi.includes(o.v) ? <Icon n="check" /> : null}</span> : null}{o.t}</li>
         ))}
         {loading ? <li className="info">Loading more…</li> : null}
         {!list.length ? <li className="info">No {p.noun} found.</li> : null}
       </ul>
       <div className="combo-foot">
-        {list.length ? `Showing ${Math.min(shown, list.length)} of ${list.length}${shown < list.length ? ' · scroll for more' : ''}` : ''}
+        {p.multi ? <button type="button" className="sm" style={{ float: 'right', marginTop: -4 }} onClick={() => p.onClose(true)}>Done</button> : null}
+        {p.multi ? `${p.multi.length} selected · ` : ''}{list.length ? `Showing ${Math.min(shown, list.length)} of ${list.length}${shown < list.length ? ' · scroll for more' : ''}` : ''}
       </div>
     </div>,
     host,

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { commit, S, useStore } from '../data/store';
 import {
   B, bal, BASIS, C, calc, defaultDraft, EDIT_HOURS, editLeft, newDraft, P, partyOpts, pName, sampleDraft, saveDispatch, TYPE, qtyText, V,
-  waSend, waText, withSecond,
+  toggleSchedule, waSend, waText,
 } from '../data/logic';
 import type { Dispatch, DispatchDraft, WaTo } from '../data/types';
 import { clone, dt, f0, f2, r2, today } from '../lib/format';
@@ -140,10 +140,9 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
   const ex = editId ? S.dispatches.find((y) => y.id === editId) : undefined;
   const fixing = ex?.state === 'Final';
   const c = calc(d);
-  const sch = S.schedules.find((x) => x.id === d.sch);
-  const sch2 = S.schedules.find((x) => x.id === d.sch2);
-  const schs = S.schedules.filter((l) => l.party === d.party && l.id !== d.sch2 && (l.status !== 'Dispatched' || l.id === d.sch));
-  const schs2 = S.schedules.filter((l) => l.party === d.party && l.id !== d.sch && !!l.sauda && (l.status === 'Approved' || l.id === d.sch2));
+  /* the schedules in this truck, and the party's schedules that can still go in it */
+  const picked = d.schs.map((id) => S.schedules.find((x) => x.id === id)).filter((l): l is NonNullable<typeof l> => !!l);
+  const schs = S.schedules.filter((l) => l.party === d.party && (l.status !== 'Dispatched' || d.schs.includes(l.id)));
   const services = S.products.filter((p) => p.cat === 'Services');
   const [addV, setAddV] = useState(S.variants[0]?.id || '');
   const [addS, setAddS] = useState(services[0]?.id || '');
@@ -161,7 +160,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
       if (!d.truck) return toast('Enter the truck number');
       if (!c.lines.length) return toast('Add at least one item');
       if (fixing && ex && editLeft(ex) <= 0) return toast(`The ${EDIT_HOURS}-hour correction window for ${ex.id} has closed`);
-      if (!fixing) for (const l of [sch, sch2]) {
+      if (!fixing) for (const l of picked) {
+        if (!l.sauda) return toast(`${l.id} has no sauda linked yet`);
         if (l && l.status === 'Dispatched') return toast(`${l.id} is already dispatched`);
         if (l && l.status !== 'Approved') return toast(`${l.id} is waiting for approval`);
       }
@@ -187,22 +187,21 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
   return (
     <>
       <div>
-        <p className="note" style={{ margin: '0 0 12px' }}>{[d.sch, d.sch2].filter(Boolean).length ? `From schedule ${[d.sch, d.sch2].filter(Boolean).join(' + ')}` : 'Entered directly, without a loading schedule'}</p>
+        <p className="note" style={{ margin: '0 0 12px' }}>{d.schs.length ? `From loading schedule${d.schs.length > 1 ? 's' : ''} ${d.schs.join(' + ')}` : 'Entered directly, without a loading schedule'}</p>
         {fixing ? <div className="alert a">Correcting a saved dispatch: party, schedules and sauda are locked.</div> : null}
-        {!fixing && sch && sch.status === 'Dispatched' ? <div className="alert a">Schedule {sch.id} is already dispatched. This copy is for checking the formulas and can't be saved again.</div> : null}
-        {sch && sch.status === 'Waiting for approval' ? <div className="alert">Schedule {sch.id} is waiting for approval. It can be dispatched once approved.</div> : null}
+        {!fixing ? picked.filter((l) => l.status === 'Dispatched').map((l) => <div key={l.id} className="alert a">Schedule {l.id} is already dispatched. This copy is for checking the formulas and can't be saved again.</div>) : null}
+        {picked.filter((l) => l.status === 'Waiting for approval').map((l) => <div key={l.id} className="alert">Schedule {l.id} is waiting for approval. It can be dispatched once approved.</div>)}
+        {picked.filter((l) => !l.sauda).map((l) => <div key={l.id} className="alert">Schedule {l.id} has no sauda linked. Link one (open the schedule) before dispatch.</div>)}
         <section className="card">
           <h3 className="ih"><Icon n="dispatch" />Dispatch details</h3>
           <div className="grid">
             <label>Party *<Combo noun="party" label="Party" value={d.party} disabled={fixing} options={pOpts} onChange={(v) => setD(forParty(v))} /></label>
-            <label>Loading schedule<Combo noun="schedule" label="Loading schedule" value={d.sch} disabled={fixing} pinned={[{ v: '', t: 'None, enter directly' }]}
-              options={schs.map((l) => ({ v: l.id, t: schText(l) }))}
-              onChange={(v) => setD(v ? newDraft(v) : forParty(d.party))} /></label>
-            <label>Second loading schedule<Combo noun="schedule" label="Second loading schedule" value={d.sch2 || ''} disabled={fixing || !d.sch} pinned={[{ v: '', t: 'None' }]}
-              options={schs2.map((l) => ({ v: l.id, t: schText(l) }))} onChange={(v) => setD(withSecond(d, v))} /></label>
-            <label>Sauda *<Combo noun="sauda" label="Sauda" value={d.sauda} placeholder="Select sauda" disabled={fixing || !!(sch && sch.sauda)}
+            <label className="w2">Loading schedules (one or more)<Combo noun="schedule" label="Loading schedules" value="" multi={d.schs} disabled={fixing}
+              placeholder="None, enter directly" options={schs.map((l) => ({ v: l.id, t: schText(l) }))}
+              onChange={(v) => setD(toggleSchedule(d, v))} /></label>
+            <label>Sauda *<Combo noun="sauda" label="Sauda" value={c.sds.length > 1 ? '' : d.sauda} placeholder={c.sds.length > 1 ? c.sds.map((s) => s.id).join(', ') : 'Select sauda'} disabled={fixing || picked.some((l) => !!l.sauda)}
               options={S.saudas.filter((s) => s.party === d.party && (s.status === 'Open' || s.id === d.sauda)).map((s) => ({ v: s.id, t: s.id }))}
-              onChange={(v) => set({ sauda: v, lines: d.lines.map((l) => (l.from && l.from === d.sch2 ? l : { ...l, sd: v })) })} /></label>
+              onChange={(v) => set({ sauda: v, lines: d.lines.map((l) => (l.from ? l : { ...l, sd: v })) })} /></label>
             <label>Broker<input disabled value={brokers.map((b) => B(b).name).join(', ') || 'Direct, no broker'} /></label>
             <label>Bill to<Combo noun="party" label="Bill to" value={d.billTo} options={pOpts} onChange={(v) => set({ billTo: v })} /></label>
             <label>Ship to<Combo noun="party" label="Ship to" value={d.shipTo} pinned={[{ v: 'SAME', t: 'Same as bill to' }]} options={pOpts} onChange={(v) => set({ shipTo: v })} /></label>
@@ -213,8 +212,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             {c.sds.length ? c.sds.map((s) => (
               <div key={s.id}>Sauda {s.id} · {TYPE[s.type]} · {s.terms} · balance {qtyText(s, bal(s).u)} ({f0(Math.max(0, bal(s).t))} t) · {B(s.broker).name || 'Direct'}</div>
             )) : <Tag t="Select a sauda: dispatch is the last step and needs one" c="w" />}
-            {multi ? <div>Two schedules in one truck: one bill, freight once. Each item takes its rate from, and is deducted from, its own sauda.</div>
-              : d.sch && !fixing ? <div>Another sauda of the same party going in this truck? Pick its schedule as the second loading schedule.</div> : null}
+            {d.schs.length > 1 ? <div>{d.schs.length} schedules in one truck: one bill, freight once. Each item takes its rate from, and is deducted from, its own sauda.</div>
+              : d.schs.length && !fixing ? <div>More schedules of this party going in the same truck? Tick them all in Loading schedules.</div> : null}
           </div>
         </section>
         <section className="card">

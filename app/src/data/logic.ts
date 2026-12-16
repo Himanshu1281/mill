@@ -148,17 +148,24 @@ export const newDraft = (schId: string): DispatchDraft => {
   const l = S.schedules.find((x) => x.id === schId);
   const p = l ? l.party : 'C1';
   return {
-    party: p, sch: l ? l.id : '', sauda: l ? l.sauda : '', billTo: p, shipTo: 'SAME', truck: '', date: today(), weight: '', frRate: '',
+    party: p, schs: l ? [l.id] : [], sauda: l ? l.sauda : '', billTo: p, shipTo: 'SAME', truck: '', date: today(), weight: '', frRate: '',
     adv: 0, bal: 0, gst: C(p).gst, tcs: 0, other: 0, wa: false, tally: false, maker: '', checker: '',
     own: !!l && l.items.some((i) => V(i.v).unit === 'ton'), svc: [], waTo: [],
     lines: l ? linesOf(l) : [],
   };
 };
-/** Put a second loading schedule (another sauda of the same party) in the same truck, or take it out. */
-export const withSecond = (d: DispatchDraft, schId: string): DispatchDraft => {
-  const keep = d.lines.filter((x) => !d.sch2 || x.from !== d.sch2);
+/** Add a loading schedule to the truck (its items come in, from its own sauda), or take it out with its items. */
+export const toggleSchedule = (d: DispatchDraft, schId: string): DispatchDraft => {
   const l = S.schedules.find((x) => x.id === schId);
-  return { ...d, sch2: l ? l.id : '', lines: l ? [...keep, ...linesOf(l)] : keep };
+  if (!l) return d;
+  if (d.schs.includes(schId)) {
+    const schs = d.schs.filter((x) => x !== schId);
+    const lines = d.lines.filter((x) => x.from !== schId);
+    return { ...d, schs, sauda: schs.length || lines.length ? d.sauda : '', lines };
+  }
+  const first = !d.schs.length;
+  return { ...d, schs: [...d.schs, l.id], sauda: first ? l.sauda : d.sauda, lines: [...d.lines, ...linesOf(l)],
+    own: d.own || l.items.some((i) => V(i.v).unit === 'ton') };
 };
 export const defaultDraft = () => {
   const l = S.schedules.find((x) => x.status === 'Approved' && x.sauda);
@@ -230,14 +237,14 @@ export const saveDispatch = (d: DispatchDraft, state: 'Draft' | 'Final' = 'Final
   const c = calc(d);
   const was = id ? S.dispatches.find((x) => x.id === id) : undefined;
   const rec = {
-    date: d.date, party: d.party, sch: [d.sch, d.sch2].filter(Boolean).join(', '), truck: d.truck, sauda: c.sds.map((x) => x.id).join(', ') || d.sauda,
+    date: d.date, party: d.party, sch: d.schs.join(', '), truck: d.truck, sauda: c.sds.map((x) => x.id).join(', ') || d.sauda,
     bags: c.bags, weight: r2(c.totWt), grand: c.grand, draft: clone(d), state,
     finalAt: state === 'Final' ? was?.finalAt || Date.now() : undefined,
   };
   let nid = id || '';
   if (was) Object.assign(was, rec);
   else { nid = 'D-' + S.seq.d++; S.dispatches.push({ id: nid, ...rec, wa: [], edits: [] }); }
-  if (state === 'Final') for (const sid of [d.sch, d.sch2]) { const l = S.schedules.find((x) => x.id === sid); if (l) l.status = 'Dispatched'; }
+  if (state === 'Final') for (const sid of d.schs) { const l = S.schedules.find((x) => x.id === sid); if (l) l.status = 'Dispatched'; }
   return nid;
 };
 export const waSend = (x: Dispatch, to: WaTo[]) => {

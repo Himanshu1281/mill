@@ -65,9 +65,13 @@ export interface DraftLine {
 export type WaTo = 'Party' | 'Broker' | 'Admin group';
 export interface WaSend { to: WaTo; at: string }
 export interface DispatchDraft {
-  party: string; sch: string; sauda: string;
+  party: string;
+  /** the loading schedules going in this truck: any number, each from a sauda of the same party */
+  schs: string[];
+  /** the sauda, when there is no schedule (entered directly) */
+  sauda: string;
   /** a second loading schedule in the same truck (another sauda of the same party) */
-  sch2?: string; billTo: string; shipTo: string; truck: string; date: string;
+  billTo: string; shipTo: string; truck: string; date: string;
   weight: number | string; frRate: number | string; adv: number | string; bal: number | string; gst: number | string;
   tcs: number | string; other: number | string; wa: boolean; tally: boolean; maker: string; checker: string;
   own: boolean;
