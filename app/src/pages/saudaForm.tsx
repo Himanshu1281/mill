@@ -12,6 +12,9 @@ import { clearSearches } from '../ui/ListPage';
 import { PartyBox } from './shared';
 
 /* Where Create Sauda returns to. ret: a schedule waiting for the new sauda (it comes back with it preselected). */
+/** the most bags or packs one sample item can be */
+export const SAMPLE_MAX = 100;
+
 export const NEW_SAUDA: { draft: SaudaFields | null; back: string; ret: string; presel: string } = { draft: null, back: 'sauda', ret: '', presel: '' };
 
 interface Ctx { edit?: boolean; page?: boolean; from?: string; onDone: (id: string | null) => void; back?: () => void }
@@ -43,6 +46,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
     if (!F.items.length || F.items.some((i) => !+i.rate)) return toast('Enter a rate for every product');
     if (new Set(F.items.map((i) => i.p)).size !== F.items.length) return toast('The same product is listed twice');
     if (smps.some((x) => !+x.q || !+x.rate)) return toast('Enter the quantity and rate for every sample item');
+    if (smps.some((x) => +x.q > SAMPLE_MAX)) return toast(`A sample can be at most ${SAMPLE_MAX} bags / packs`);
     if (new Set(smps.map((x) => x.v)).size !== smps.length) return toast('The same sample item is listed twice');
     const out: SaudaFields = { ...F, samples: smps.map((x) => ({ v: x.v, q: +x.q, rate: +x.rate })), qty: +F.qty, truckWt: F.type === 'truck' ? +F.truckWt : '', bagKg: F.type === 'bags' ? +(F.bagKg ?? 0) : undefined, items: F.items.map((i) => ({ ...i, rate: +i.rate })) };
     if (!ctx.edit) {
@@ -152,7 +156,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
               {smps.map((it, i) => (
                 <tr key={i}>
                   <td><Combo noun="variant" label="Sample item" value={it.v} options={S.variants.map((v) => ({ v: v.id, t: v.name }))} onChange={(v) => setSmp(i, { v })} /></td>
-                  <td className="n"><input className="num" type="number" inputMode="decimal" value={it.q} placeholder="0" aria-label="Sample quantity" onChange={(e) => setSmp(i, { q: e.target.value })} /></td>
+                  <td className="n"><input className="num" type="number" inputMode="decimal" value={it.q} placeholder="Up to 100" max={SAMPLE_MAX} aria-label="Sample quantity" onChange={(e) => setSmp(i, { q: e.target.value })} /></td>
                   <td className="n"><input className="num" type="number" inputMode="decimal" value={it.rate} placeholder="0.00" aria-label="Sample rate" onChange={(e) => setSmp(i, { rate: e.target.value })} /></td>
                   <td><button className="sm ghost" onClick={() => set({ samples: smps.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
                 </tr>
@@ -192,7 +196,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
           {table}{addRow}
         </div>
         <div className="card">
-          <div className="hd"><div><h3 className="ih"><Icon n="bag" />Sample items</h3><span className="note">Optional. A sample has its own item, quantity and rate, and does not reduce the sauda balance.</span></div></div>
+          <div className="hd"><div><h3 className="ih"><Icon n="bag" />Sample items</h3><span className="note">Optional. A sample (up to 100 bags / packs) has its own item, quantity and rate, and does not reduce the sauda balance.</span></div></div>
           {samples}
         </div>
         <div className="card">{remark}</div>
@@ -222,7 +226,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
         <p className="note">Base product rates only, entered by hand. Variant rates are worked out at loading and billing.</p>
         {table}{addRow}
         <h3 className="sub">Sample items</h3>
-        <p className="note">Optional. A sample has its own item, quantity and rate, and does not reduce the sauda balance.</p>
+        <p className="note">Optional. A sample (up to 100 bags / packs) has its own item, quantity and rate, and does not reduce the sauda balance.</p>
         {samples}{remark}
         {ctx.edit ? <label style={{ marginTop: 12 }}>Reason for change<input value={reason} placeholder="e.g. party wants Maida in the same truck" onChange={(e) => setReason(e.target.value)} /></label> : null}
       </div>
