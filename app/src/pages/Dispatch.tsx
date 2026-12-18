@@ -37,7 +37,6 @@ export function DispatchList() {
   return (
     <>
       <PageHead title="Dispatch summary" lead="Loading, freight and bill for each truck.">
-        <button className="ghost" onClick={() => dispOpen('sample')}>Check against your Excel (UK06 CB 7977)</button>
         <IOButtons name="dispatches" what="dispatches"
           head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to be deducted', 'Freight to be added', 'Bill amount', 'CD', 'Grand total', 'Amount to receive', 'Driver', 'Driver phone', 'WhatsApp sent to', 'Created by', 'Checked by']}
           rows={() => S.dispatches.map((x) => {
@@ -457,8 +456,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             <div><span>Other</span><input className="num" type="number" inputMode="decimal" aria-label="Other" value={d.other} onChange={(e) => set({ other: num(e.target.value) })} /></div>
             <div><span>Round off</span><span>{f2(c.recRound)}</span></div>
             <div className="big"><span>Amount to receive</span><span>{f2(c.receive)}</span></div>
-            <p>{!diff ? <Tag t="Matches your Excel grand total" c="o" /> : recon ? <Tag t={`Matches your Excel grand total (₹${f2(Math.abs(diff))} rounding)`} c="o" />
-              : <Tag t={`Differs from the Excel grand total by ₹${f2(Math.abs(diff))}`} c="w" />}</p>
+            <p>{!diff ? <Tag t="Bill amount matches the grand total" c="o" /> : recon ? <Tag t={`Bill amount matches the grand total (₹${f2(Math.abs(diff))} rounding)`} c="o" />
+              : <Tag t={`Bill amount differs from the grand total by ₹${f2(Math.abs(diff))}`} c="w" />}</p>
           </div>
         </section>
       </div>
