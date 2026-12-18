@@ -40,9 +40,11 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
     if (F.type === 'bags' && !+(F.bagKg ?? 0)) return toast('Enter the weight of one bag');
     if (+F.qty < 0 || +(F.bagKg ?? 0) < 0 || +F.truckWt < 0 || F.items.some((i) => +i.rate < 0)) return toast("Quantities and rates can't be negative");
     if (!F.date) return toast('Enter the sauda date');
+    if (!F.by?.trim()) return toast('Enter who booked the sauda');
+    try { localStorage.setItem('mill.bookedBy', F.by.trim()); } catch { /* storage off */ }
     if (!F.items.length || F.items.some((i) => !+i.rate)) return toast('Enter a rate for every product');
     if (new Set(F.items.map((i) => i.p)).size !== F.items.length) return toast('The same product is listed twice');
-    const out: SaudaFields = { ...F, qty: +F.qty, truckWt: F.type === 'truck' ? +F.truckWt : '', bagKg: F.type === 'bags' ? +(F.bagKg ?? 0) : undefined, items: F.items.map((i) => ({ ...i, rate: +i.rate })) };
+    const out: SaudaFields = { ...F, by: F.by?.trim(), qty: +F.qty, truckWt: F.type === 'truck' ? +F.truckWt : '', bagKg: F.type === 'bags' ? +(F.bagKg ?? 0) : undefined, items: F.items.map((i) => ({ ...i, rate: +i.rate })) };
     if (!ctx.edit) {
       clearSearches();
       /* A broker with its own series numbers its saudas (e.g. RK-101); others use the mill's S- series. */
@@ -51,7 +53,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
       if (br.series) br.next = (br.next || 1) + 1;
       /* A new sauda goes to Approvals; work on it is not held up, but it shows Not approved yet until approved. */
       const aid = nextApprovalId();
-      S.saudas.push({ ...out, id, date: out.date || today(), status: 'Open', approved: false, history: [{ at: today(), by: 'Booked', lines: ['Sauda booked, sent for approval (' + aid + ')'] }] });
+      S.saudas.push({ ...out, id, date: out.date || today(), status: 'Open', approved: false, history: [{ at: today(), by: 'Booked', lines: ['Sauda booked by ' + out.by + ', sent for approval (' + aid + ')'] }] });
       S.approvals.push({ id: aid, kind: 'New sauda', sauda: id, from: ctx.from || 'Sauda booking', at: today(), status: 'Pending', changes: null,
         lines: [`${C(out.party).name} · ${TYPE[out.type]} · ${f0(out.qty)} ${out.type === 'bags' ? 'bags' : out.type === 'ton' ? 't' : 'trucks'} · ${out.terms}`] });
       commit();
@@ -79,6 +81,8 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
       {partyField}
       <label>Location<input disabled value={C(F.party).loc || ''} placeholder="Select a party first" /></label>
       <label>Sauda date *<input type="date" value={F.date || ''} onChange={(e) => set({ date: e.target.value })} /></label>
+      <label>Booked by *<input value={F.by || ''} placeholder="Your name" list="bookers" onChange={(e) => set({ by: e.target.value })} />
+        <datalist id="bookers">{[...new Set(S.saudas.map((s) => s.by).filter(Boolean))].map((n) => <option key={n} value={n} />)}</datalist></label>
       <label>Party PO no.<input value={F.po || ''} placeholder="Optional, the party's purchase order" onChange={(e) => set({ po: e.target.value })} /></label>
       <label>Lift-by date *<input type="date" value={F.loadBy} onChange={(e) => set({ loadBy: e.target.value })} />
         <span className="note">Saudas past this date go to the top of the sauda list until lifted or closed.</span></label>

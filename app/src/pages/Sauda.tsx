@@ -14,7 +14,7 @@ import { NEW_SAUDA, SaudaForm, saudaDialog } from './saudaForm';
 /* ---------- the sauda table, shared with the dashboard ---------- */
 export function SaudaHead({ short }: { short?: boolean }) {
   return (
-    <tr><th>Sauda</th><th>Sauda date</th><th>Party</th><th>Party PO no.</th><th>Broker</th><th>Type</th><th>Quantity</th><th className="n">Quantity (t)</th><th className="n">Lifted (t)</th>
+    <tr><th>Sauda</th><th>Sauda date</th><th>Booked by</th><th>Party</th><th>Party PO no.</th><th>Broker</th><th>Type</th><th>Quantity</th><th className="n">Quantity (t)</th><th className="n">Lifted (t)</th>
       <th className="n">Balance (t)</th><th>Progress</th><th>Lift-by date</th><th>Status</th>{short ? null : <th className="r">Actions</th>}</tr>
   );
 }
@@ -35,7 +35,7 @@ export function SaudaRow({ s, short }: { s: Sauda; short?: boolean }) {
   const none = l.u === 0;
   return (
     <tr>
-      <td><b>{s.id}</b></td><td>{dt(s.date)}</td><td>{pName(s.party)}</td><td>{s.po || <span className="note">—</span>}</td><td>{B(s.broker).name || <span className="note">Direct</span>}</td><td>{TYPE[s.type]}</td><td>{bookedText(s)}</td>
+      <td><b>{s.id}</b></td><td>{dt(s.date)}</td><td>{s.by || <span className="note">—</span>}</td><td>{pName(s.party)}</td><td>{s.po || <span className="note">—</span>}</td><td>{B(s.broker).name || <span className="note">Direct</span>}</td><td>{TYPE[s.type]}</td><td>{bookedText(s)}</td>
       <td className="n">{approx(s).trim()}{f0(bt)}</td><td className="n">{f0(l.t)}</td>
       <td className="n"><b>{approx(s).trim()}{f0(Math.max(0, b.t))}</b></td>
       <td><div className="bar"><i style={{ width: pc + '%' }} /></div></td>
@@ -176,20 +176,20 @@ export function SaudaList() {
   const order = S.saudas.slice().reverse().sort((a, b) => +saudaOverdue(b) - +saudaOverdue(a));
   const items: Item[] = order.map((s) => ({
     key: s.id, f: { party: s.party, broker: s.broker || '-', status: saudaStatusKey(s), type: s.type, loadBy: s.loadBy },
-    text: [s.id, s.po || '', C(s.party).name, C(s.party).nick || '', TYPE[s.type], B(s.broker).name, ...s.items.map((i) => P(i.p).name)].join(' '),
+    text: [s.id, s.po || '', s.by || '', C(s.party).name, C(s.party).nick || '', TYPE[s.type], B(s.broker).name, ...s.items.map((i) => P(i.p).name)].join(' '),
     node: <SaudaRow s={s} />,
   }));
   return (
     <>
       <PageHead title="Sauda booking" lead="Book a deal by truck, ton or bags with base product rates. Any edit after booking needs approval.">
         <IOButtons name="saudas" what="saudas"
-          head={['Sauda', 'Sauda date', 'Party', 'Party PO no.', 'Broker', 'Type', 'Quantity', 'Unit', 'Booked (t)', 'Lifted (t)', 'Balance (t)', 'Terms', 'Lift-by date', 'Status', 'Item rates']}
-          rows={() => S.saudas.map((s) => [s.id, dt(s.date), C(s.party).name, s.po || '', B(s.broker).name || 'Direct', TYPE[s.type], s.qty, unitOf(s), r2(toTons(s, s.qty)), r2(lifted(s).t),
+          head={['Sauda', 'Sauda date', 'Booked by', 'Party', 'Party PO no.', 'Broker', 'Type', 'Quantity', 'Unit', 'Booked (t)', 'Lifted (t)', 'Balance (t)', 'Terms', 'Lift-by date', 'Status', 'Item rates']}
+          rows={() => S.saudas.map((s) => [s.id, dt(s.date), s.by || '', C(s.party).name, s.po || '', B(s.broker).name || 'Direct', TYPE[s.type], s.qty, unitOf(s), r2(toTons(s, s.qty)), r2(lifted(s).t),
             r2(Math.max(0, bal(s).t)), s.terms, dt(s.loadBy), bal(s).u <= 0 && s.status === 'Open' ? 'Completed' : s.status,
             s.items.map((i) => `${P(i.p).name} ₹${i.rate} ${BASIS[i.basis][0]}`).join('; ')])} />
         <button onClick={() => saudaDialog(null)}><Icon n="plus" />Create New Sauda</button>
       </PageHead>
-      <ListPage k="sauda" ph="Sauda number, party, broker or item…" title="Saudas (in tons)" what="saudas" ncol={14} empty="No saudas yet." note={SAUDA_NOTE}
+      <ListPage k="sauda" ph="Sauda number, party, broker or item…" title="Saudas (in tons)" what="saudas" ncol={15} empty="No saudas yet." note={SAUDA_NOTE}
         head={<SaudaHead />} items={items}
         filters={[
           { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) },

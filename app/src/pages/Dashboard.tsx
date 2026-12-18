@@ -32,7 +32,7 @@ export default function Dashboard() {
         <div className="scroll">
           <table className="stack sticky1">
             <thead><SaudaHead short /></thead>
-            <tbody>{S.saudas.length ? S.saudas.map((s) => <SaudaRow key={s.id} s={s} short />) : <tr><td colSpan={10} className="note">No saudas yet.</td></tr>}</tbody>
+            <tbody>{S.saudas.length ? S.saudas.map((s) => <SaudaRow key={s.id} s={s} short />) : <tr><td colSpan={14} className="note">No saudas yet.</td></tr>}</tbody>
           </table>
         </div>
         <p className="note">{SAUDA_NOTE}</p>

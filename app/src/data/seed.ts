@@ -65,21 +65,21 @@ export const seed = (): State => ({
   ],
   saudas: [
     {
-      id: 'S-1043', date: addDays(-12), party: 'C1', broker: 'B1', type: 'bags', qty: 1000, truckWt: '', truckUnit: 'ton', terms: 'FOR', status: 'Open',
+      id: 'S-1043', by: 'Sales desk', date: addDays(-12), party: 'C1', broker: 'B1', type: 'bags', qty: 1000, truckWt: '', truckUnit: 'ton', terms: 'FOR', status: 'Open',
       items: [{ p: 'P5', rate: 1691, basis: '50kg' }, { p: 'P6', rate: 1691, basis: '50kg' }, { p: 'P1', rate: 1571, basis: '50kg' },
         { p: 'P2', rate: 1611, basis: '50kg' }, { p: 'P3', rate: 1651, basis: '50kg' }, { p: 'P7', rate: 1643, basis: '50kg' }],
       loadBy: addDays(5), remark: 'Rates fixed till loading date.', history: [], bagKg: 50,
     },
     {
-      id: 'S-1044', date: addDays(-20), party: 'C2', broker: 'B2', type: 'truck', qty: 5, truckWt: 17, truckUnit: 'ton', terms: 'Ex-Mill', status: 'Open',
+      id: 'S-1044', by: 'Office', date: addDays(-20), party: 'C2', broker: 'B2', type: 'truck', qty: 5, truckWt: 17, truckUnit: 'ton', terms: 'Ex-Mill', status: 'Open',
       items: [{ p: 'P1', rate: 2980, basis: '88kg' }, { p: 'P4', rate: 3150, basis: 'qtl' }], loadBy: addDays(-2), remark: '', history: [],
     },
     {
-      id: 'S-1045', date: addDays(-3), party: 'C3', broker: '', type: 'ton', qty: 25, truckWt: '', truckUnit: 'ton', terms: 'FOR', status: 'Open',
+      id: 'S-1045', by: 'Sales desk', date: addDays(-3), party: 'C3', broker: '', type: 'ton', qty: 25, truckWt: '', truckUnit: 'ton', terms: 'FOR', status: 'Open',
       items: [{ p: 'P4', rate: 3120, basis: 'qtl' }, { p: 'P8', rate: 2150, basis: 'qtl1' }], loadBy: addDays(10), remark: 'Direct party sauda, no broker.', history: [],
     },
     {
-      id: 'S-1046', date: addDays(-4), party: 'C1', broker: 'B1', type: 'bags', qty: 1000, bagKg: 49, truckWt: '', truckUnit: 'ton', terms: 'FOR', status: 'Open',
+      id: 'S-1046', by: 'Office', date: addDays(-4), party: 'C1', broker: 'B1', type: 'bags', qty: 1000, bagKg: 49, truckWt: '', truckUnit: 'ton', terms: 'FOR', status: 'Open',
       items: [{ p: 'P4', rate: 1620, basis: '50kg' }, { p: 'P5', rate: 1650, basis: '50kg' }, { p: 'P1', rate: 2670, basis: '89kg' }],
       loadBy: addDays(8), remark: 'Rates as in your dispatch summary Excel.', history: [],
     },

@@ -103,8 +103,10 @@ export const partyPan = (c: Party) => c.pan || fromGst(c.gstin).pan;
 /* ---------- sauda edits: what changed, in words ---------- */
 export const blankSauda = (): SaudaFields => ({
   type: 'ton', party: '', broker: '', qty: '', truckWt: 17, truckUnit: 'ton', terms: 'Ex-Mill',
-  items: [{ p: 'P1', rate: '', basis: '50kg' }], loadBy: addDays(10), remark: '', bagKg: 50, date: today(), po: '',
+  items: [{ p: 'P1', rate: '', basis: '50kg' }], loadBy: addDays(10), remark: '', bagKg: 50, date: today(), po: '', by: lastBooker(),
 });
+/** the last name typed in Booked by on this computer, so the next sauda starts with it */
+export const lastBooker = () => { try { return localStorage.getItem('mill.bookedBy') || ''; } catch { return ''; } };
 export const diffSauda = (a: SaudaFields, b: SaudaFields) => {
   const L: string[] = [];
   if (a.type !== b.type) L.push(`Type: ${TYPE[a.type]} → ${TYPE[b.type]}`);
@@ -116,6 +118,7 @@ export const diffSauda = (a: SaudaFields, b: SaudaFields) => {
   if (a.terms !== b.terms) L.push(`Terms: ${a.terms} → ${b.terms}`);
   if ((a.date || '') !== (b.date || '') && b.date) L.push(`Sauda date: ${dt(a.date || '')} → ${dt(b.date)}`);
   if ((a.po || '') !== (b.po || '')) L.push(`Party PO no.: ${a.po || '—'} → ${b.po || '—'}`);
+  if ((a.by || '') !== (b.by || '')) L.push(`Booked by: ${a.by || '—'} → ${b.by || '—'}`);
   if (a.loadBy !== b.loadBy) L.push(`Lift-by date: ${dt(a.loadBy)} → ${dt(b.loadBy)}`);
   for (const it of b.items) {
     const o = a.items.find((x) => x.p === it.p);

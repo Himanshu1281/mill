@@ -50,6 +50,8 @@ export interface SaudaFields {
   bagKg?: number | string;
   /** the sauda date (today by default, can be changed) and the party's purchase-order number (optional) */
   date?: string; po?: string;
+  /** who booked the sauda (a name; there are no logins yet) */
+  by?: string;
 }
 export interface Sauda extends SaudaFields {
   id: string; date: string; status: 'Open' | 'Cancelled' | 'Closed'; history: HistoryEntry[];
