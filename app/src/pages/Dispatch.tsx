@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { commit, S, useStore } from '../data/store';
 import {
+  overLift,
   B, bal, BASIS, C, calc, defaultDraft, EDIT_HOURS, editLeft, newDraft, P, partyOpts, pName, sampleDraft, saveDispatch, TYPE, qtyText, V,
   billRows, MILL, toggleSchedule, waSend, waText,
 } from '../data/logic';
@@ -224,6 +225,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
       /* No dispatch of an item the sauda doesn't have: edit the sauda first (it goes for approval). */
       const notIn = c.lines.find((l) => l.sx && !l.smp && !l.si);
       if (notIn) return toast(`${notIn.v.name} is not in sauda ${notIn.sx!.id}. Edit the sauda to add it (it goes for approval), then dispatch.`);
+      const over = overLift(d, editId || undefined);
+      if (over) return blockedDialog('More than the sauda has left', over);
       if (fixing && ex && editLeft(ex) <= 0) return toast(`The ${EDIT_HOURS}-hour correction window for ${ex.id} has closed`);
       if (!fixing) for (const l of picked) {
         if (!l.sauda) return toast(`${l.id} has no sauda linked yet`);
@@ -272,7 +275,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             <label>Broker<input disabled value={brokers.map((b) => B(b).name).join(', ') || 'Direct, no broker'} /></label>
             <label>Bill to<Combo noun="party" label="Bill to" value={d.billTo} options={pOpts} onChange={(v) => set({ billTo: v })} /></label>
             <label>Ship to<Combo noun="party" label="Ship to" value={d.shipTo} pinned={[{ v: 'SAME', t: 'Same as bill to' }]} options={pOpts} onChange={(v) => set({ shipTo: v })} /></label>
-            {field('Truck number (our truck) *', 'truck', { ph: 'e.g. UP14 AB 1234' })}
+            {field('Truck number *', 'truck', { ph: 'e.g. UP14 AB 1234' })}
             {field('Dispatch date *', 'date', { type: 'date' })}
             {field('Created by *', 'maker', { ph: 'Your name' })}
           </div>
@@ -297,6 +300,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
               <div className="grid" style={{ marginTop: 12 }}>
                 {['Truck weight (qtl)', 'Freight rate (₹/qtl)', 'Advance (₹)', 'Balance held till delivery (₹)'].map((x) => <label key={x}>{x}<input disabled value="" placeholder="Ex-Mill" /></label>)}
                 {field('GST on taxable items (%)', 'gst', { type: 'number', step: '0.5', numeric: true })}
+                {field('Driver name', 'driver', { ph: 'Optional' })}
+                {field('Driver phone', 'driverPh', { ph: "Optional, goes in the party's WhatsApp" })}
               </div>
             </>
           ) : (

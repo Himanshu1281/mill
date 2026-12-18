@@ -46,6 +46,26 @@ export const bal = (s: Sauda) => {
   const l = lifted(s);
   return { u: +s.qty - l.u, t: toTons(s, s.qty) - l.t };
 };
+/** A final dispatch may lift at most 5% over what is left on each of its saudas (as on the loading schedule);
+    more needs the sauda quantity edited first. Returns the problem, or '' when it fits. exceptId: the dispatch being corrected. */
+export const overLift = (d: DispatchDraft, exceptId?: string) => {
+  const ids = [...new Set(d.lines.filter((l) => !l.smp).map((l) => lineSd(d, l)).filter(Boolean))];
+  for (const id of ids) {
+    const s = S.saudas.find((x) => x.id === id);
+    if (!s || s.status !== 'Open') continue;
+    const others = dispOf(s).filter((x) => x.id !== exceptId);
+    if (s.type === 'truck') {
+      if (others.length >= +s.qty) return `Sauda ${s.id} is for ${s.qty} truck${+s.qty === 1 ? '' : 's'} and all are already dispatched. Edit the sauda quantity first (it goes for approval).`;
+      continue;
+    }
+    const kgIn = (dd: DispatchDraft) => dd.lines.reduce((a, l) => a + (lineSd(dd, l) === s.id && !l.smp ? (+l.act || 0) * kgOf(l.snap || V(l.v)) : 0), 0);
+    const toU = (kg: number) => (s.type === 'ton' ? kg / 1000 : kg / bagKg(s));
+    const left = Math.max(0, +s.qty - toU(others.reduce((a, x) => a + kgIn(x.draft), 0)));
+    const now = toU(kgIn(d));
+    if (now > left * 1.05 + 1e-6) return `This truck lifts ${qtyText(s, now)} from sauda ${s.id}, which has only ${qtyText(s, left)} left (up to 5% over is allowed). Edit the sauda quantity first (it goes for approval), or load less.`;
+  }
+  return '';
+};
 export const pendSched = (s: Sauda) => S.schedules.filter((l) => l.sauda === s.id && l.status !== 'Dispatched');
 export const schQty = (s: Sauda, items: SchedItem[]) =>
   items.reduce((a, it) => {
