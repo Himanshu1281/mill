@@ -32,8 +32,8 @@ export const bookedText = (s: Sauda) => `${f0(s.qty)} ${unitOf(s)}${s.type === '
 export const saudaFacts = (s: Sauda): [string, ReactNode][] => {
   const l = lifted(s), b = bal(s);
   return [
-    ['Status', saudaStatus(s)], ['Sauda date', dt(s.date)], ['Party PO no.', s.po || '—'], ['Type', TYPE[s.type]], ['Booked', bookedText(s)],
-    ['Booked (t)', approx(s) + f0(toTons(s, s.qty))], ['Lifted (t)', f0(l.t)], ['Balance (t)', approx(s) + f0(Math.max(0, b.t))],
+    ['Status', saudaStatus(s)], ['Sauda date', dt(s.date)], ['Party PO no.', s.po || '—'], ['Type', TYPE[s.type]], ['Quantity', bookedText(s)],
+    ['Quantity (t)', approx(s) + f0(toTons(s, s.qty))], ['Lifted (t)', f0(l.t)], ['Balance (t)', approx(s) + f0(Math.max(0, b.t))],
     ['Lift-by date', <>{dt(s.loadBy)}{saudaOverdue(s) ? <> <Tag t="Overdue" c="w" /></> : null}</>],
     ['Freight terms', s.terms], ['Broker', B(s.broker).name || 'Direct'],
   ];

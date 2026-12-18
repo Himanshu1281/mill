@@ -205,14 +205,15 @@ export const calc = (d: DispatchDraft) => {
     return { ...l, v, sx, si, base, basis, katte, rpu, rg: v.tax ? r2(rg) : null, rgRaw: v.tax ? rg : rpu, wt: (+l.act || 0) * v.qtl, fpb: 0, net: 0, amt: 0 };
   });
   const totWt = lines.reduce((a, l) => a + l.wt, 0);
-  const frTotal = exmill ? 0 : (+d.weight || 0) * (+d.frRate || 0);
+  /* Truck weight comes from the items' total weight unless it is changed (e.g. a minimum weight for the truck). */
+  const truckWt = d.weight === '' || d.weight == null ? r2(totWt) : +d.weight;
+  const frTotal = exmill ? 0 : truckWt * (+d.frRate || 0);
   const toPay = exmill || d.own ? 0 : Math.max(0, frTotal - (+d.adv || 0) - (+d.bal || 0));
-  /* Freight to be deducted (the party pays the trucker) or to be added (we pay and charge the party). */
-  const add = !!d.frAdd && !d.own, sign = add ? 1 : -1;
+  const sign = -1;
   const perQ = totWt ? toPay / totWt : 0;
   for (const l of lines) {
     l.fpb = r2(perQ * l.v.qtl);
-    const nr = l.rgRaw + sign * l.fpb;
+    const nr = l.rgRaw - l.fpb;
     l.net = r2(nr);
     l.amt = r2((+l.act || 0) * nr);
   }
@@ -222,20 +223,20 @@ export const calc = (d: DispatchDraft) => {
   const total = r2(lines.reduce((a, l) => a + l.amt, 0) + svcT);
   const pre = total + (+d.tcs || 0) + (+d.other || 0);
   const grand = Math.round(pre);
-  const bill = r2(gross + sign * toPay);
-  /* The bill as the client sends it: total before freight and GST, CD on that total (to the rupee), GST, freight, round off. */
+  /* Freight to be added: some parties won't pay the driver in cash, so we pay and add it to the bill. */
+  const frAdd = +(d.frAddAmt || 0);
+  const bill = r2(gross + sign * toPay + frAdd);
+  /* The bill as the client sends it: total, CD on the amount before freight (to the rupee), GST, freight, round off. */
   const sub = r2(lines.reduce((a, l) => a + (+l.act || 0) * l.rpu, 0));
   const gstAmt = r2(gross - svcT - sub);
-  const supply = r2(lines.reduce((a, l) => a + (l.v.tax ? 0 : (+l.act || 0) * l.rpu), 0));
-  const taxable = r2(sub - supply);
   const cdPct = d.cdPct ?? +(party.cd || 0);
-  const cd = cdPct ? Math.round((sub * cdPct) / 100) : 0;
+  const cd = cdPct ? Math.round((gross * cdPct) / 100) : 0;
   const preRec = bill - cd + (+d.tcs || 0) + (+d.other || 0);
   const receive = Math.round(preRec);
   return {
     s, sds, exmill, lines, totWt, frTotal, toPay, perQ, gross: r2(gross), bill, total, round: r2(grand - pre), grand, svc, svcT,
     cdPct, cdDays: d.cdDays ?? +(party.cdDays || 0), cd, afterCd: receive, receive, recRound: r2(receive - preRec),
-    sub, gstAmt, supply, taxable, frAdd: add,
+    sub, gstAmt, frAdd, truckWt,
     bags: lines.reduce((a, l) => a + (l.v.unit === 'bag' ? +l.act || 0 : 0), 0),
   };
 };
@@ -257,12 +258,6 @@ export const saveDispatch = (d0: DispatchDraft, state: 'Draft' | 'Final' = 'Fina
     bags: c.bags, weight: r2(c.totWt), grand: c.grand, draft: clone(d), state,
     finalAt: state === 'Final' ? was?.finalAt || Date.now() : undefined,
   };
-  /* Bill of supply number for every final dispatch; a tax invoice number too if any item has GST. */
-  if (state === 'Final') {
-    const fy = (() => { const [y, m] = d.date.split('-').map(Number); const a = m >= 4 ? y : y - 1; return `${String(a).slice(2)}-${String(a + 1).slice(2)}`; })();
-    rec.draft.billNo = was?.draft.billNo || d0.billNo || `BSCR/${fy}/${S.seq.bs++}`;
-    rec.draft.taxNo = was?.draft.taxNo || d0.taxNo || (c.taxable ? `TIR/${fy}/${S.seq.ti++}` : undefined);
-  }
   let nid = id || '';
   if (was) Object.assign(was, rec);
   else { nid = 'D-' + S.seq.d++; S.dispatches.push({ id: nid, ...rec, wa: [], edits: [] }); }
@@ -280,19 +275,25 @@ export const waSend = (x: Dispatch, to: WaTo[]) => {
 export const MILL = 'SHEEL CHAND FLOUR MILL RUDRAPUR';
 const dotDate = (s: string) => dt(s).replace(/-/g, '.');
 /** The bill as the client sends it (WhatsApp text and PDF): item, kg, katta, sauda, katte, rate, total; then CD, GST, freight, round off. */
+/** The name on the bill: the product's billing name in place of its day-to-day name (Chakki Atta 49 kg -> CHAKKI ATTA 49 KG). */
+export const billName = (v: Variant) => {
+  const p = P(v.p), b = p.bill || p.name || '';
+  return (v.name.toLowerCase().startsWith((p.name || '').toLowerCase()) ? b + v.name.slice((p.name || '').length) : b + ' ' + v.name).toUpperCase();
+};
 export const billRows = (c: Calc) => c.lines.filter((l) => +l.act).map((l) => ({
-  item: l.v.name + (l.smp ? ' (sample)' : ''), kg: l.v.qtl, katta: +l.act, sauda: l.smp ? 0 : l.base, katte: l.katte, rate: l.rpu, total: r2((+l.act || 0) * l.rpu), unit: l.v.unit,
+  item: billName(l.v) + (l.smp ? ' (sample)' : ''), kg: l.v.qtl, katta: +l.act, sauda: l.smp ? 0 : l.base, katte: l.katte, rate: l.rpu, total: r2((+l.act || 0) * l.rpu), unit: l.v.unit,
 }));
 export const waText = (x: Dispatch) => {
   const d = x.draft, c = calc(d), p = C(d.billTo || d.party);
   const L = [`*${MILL}*`, `*${p.name.toUpperCase()}*`, '',
-    `Date: ${dotDate(d.date)}`, `Bill no.: ${d.billNo || '—'}${d.taxNo ? ` · Tax invoice: ${d.taxNo}` : ''}`,
+    `Date: ${dotDate(d.date)} · Dispatch ${x.id}`,
     `Truck: ${d.truck || '—'}${d.driver || d.driverPh ? ` · Driver: ${[d.driver, d.driverPh].filter(Boolean).join(', ')}` : ''}`, ''];
   for (const r of billRows(c)) L.push(`${r.item.toUpperCase()} · ${f2(r.kg)} · ${f0(r.katta)} ${r.unit === 'ton' ? 't' : 'katta'} · sauda ${f0(r.sauda)} · katte ${f2(r.katte)} · rate ${f2(r.rate)} = *₹${f2(r.total)}*`);
   L.push('', `TOTAL: ₹${f2(c.sub)}`);
   if (c.cdPct) L.push(`CD ${c.cdPct}%: − ₹${f2(c.cd)}`);
   if (c.gstAmt) L.push(`TAX INVOICE ${d.gst}%: + ₹${f2(c.gstAmt)}`);
-  if (c.toPay) L.push(`${c.frAdd ? '+ FREIGHT' : '− FREIGHT'}: ₹${f2(c.toPay)}`);
+  if (c.toPay) L.push(`− FREIGHT: ₹${f2(c.toPay)}`);
+  if (c.frAdd) L.push(`+ FREIGHT: ₹${f2(c.frAdd)}`);
   if (+d.tcs) L.push(`TCS: ₹${f2(d.tcs)}`);
   if (+d.other) L.push(`Other: ₹${f2(d.other)}`);
   L.push(`Round off: ${f2(c.recRound)}`, `*Amount to receive: ₹${f2(c.receive)}*`);

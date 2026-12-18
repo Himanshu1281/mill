@@ -29,7 +29,7 @@ const svcText = (b: ServiceBill) => {
 
 function SvcForm({ base, close }: { base: ServiceBill | null; close: () => void }) {
   const svcs = services();
-  const [b, setB] = useState<ServiceBill>(() => base ? clone(base) : { id: '', date: today(), party: '', remark: '', lines: svcs[0] ? [{ p: svcs[0].id, q: '', rate: '' }] : [] });
+  const [b, setB] = useState<ServiceBill>(() => base ? clone(base) : { id: '', date: today(), party: '', remark: '', lines: svcs[0] ? [{ p: svcs[0].id, q: '', rate: svcs[0].svcRate ?? '' }] : [] });
   const set = (p: Partial<ServiceBill>) => setB((x) => ({ ...x, ...p }));
   const setLine = (i: number, p: Partial<ServiceBill['lines'][number]>) => set({ lines: b.lines.map((l, j) => (j === i ? { ...l, ...p } : l)) });
   const c = svcCalc(b);
@@ -58,7 +58,7 @@ function SvcForm({ base, close }: { base: ServiceBill | null; close: () => void 
             <tbody>
               {c.lines.length ? c.lines.map((l, i) => (
                 <tr key={i}>
-                  <td><Combo noun="service" label="Service" value={l.p} options={svcs.map((p) => ({ v: p.id, t: p.name }))} onChange={(v) => setLine(i, { p: v })} /></td>
+                  <td><Combo noun="service" label="Service" value={l.p} options={svcs.map((p) => ({ v: p.id, t: p.name }))} onChange={(v) => setLine(i, { p: v, rate: P(v).svcRate ?? '' })} /></td>
                   <td className="n">{l.unit ? <span className="fld"><input className="num" type="number" min={0} inputMode="decimal" aria-label="Quantity" value={l.q} onChange={(e) => setLine(i, { q: e.target.value })} /><span className="below">{l.unit}</span></span> : <span className="note">fixed</span>}</td>
                   <td className="n"><span className="fld"><input className="num" type="number" min={0} inputMode="decimal" aria-label="Rate" value={l.rate} onChange={(e) => setLine(i, { rate: e.target.value })} /><span className="below">{l.unit ? `a ${l.unit}` : 'amount'}</span></span></td>
                   <td className="n">{f2(l.amt)}</td><td className="n">{f2(l.gst)}<span className="note">{l.g ? ` (${l.g}%)` : ''}</span></td>
@@ -68,7 +68,7 @@ function SvcForm({ base, close }: { base: ServiceBill | null; close: () => void 
             </tbody>
           </table>
         </div>
-        <div className="addrow"><button className="sm ghost" disabled={!svcs.length} onClick={() => set({ lines: [...b.lines, { p: svcs[0].id, q: '', rate: '' }] })}><Icon n="plus" />Add service</button></div>
+        <div className="addrow"><button className="sm ghost" disabled={!svcs.length} onClick={() => set({ lines: [...b.lines, { p: svcs[0].id, q: '', rate: svcs[0].svcRate ?? '' }] })}><Icon n="plus" />Add service</button></div>
         <label style={{ marginTop: 12 }}>Remark<input value={b.remark} placeholder="Optional" onChange={(e) => set({ remark: e.target.value })} /></label>
         <div className="tot" style={{ marginTop: 12 }}>
           <div><span>Amount</span><span>{f2(c.sub)}</span></div>
@@ -122,12 +122,12 @@ export function ServiceBills() {
   });
   return (
     <>
-      <PageHead title="Service bills" lead="Services such as Grinding are billed here, apart from the dispatch: quantity × rate or a fixed amount, with each service's GST.">
+      <PageHead title="Service summary" lead="Services such as Grinding are billed here, to the party, apart from the dispatch: quantity × rate (the usual rate comes from the service master and can be changed), with each service's GST.">
         <IOButtons name="service-bills" what="service bills" head={['Bill', 'Date', 'Party', 'Services', 'Amount', 'GST', 'Total']}
           rows={() => S.svcBills.map((b) => { const c = svcCalc(b); return [b.id, dt(b.date), C(b.party).name, c.lines.map((l) => `${l.name} ${l.unit ? l.q + ' ' + l.unit : ''}`).join('; '), c.sub, c.gst, c.total]; })} />
         <button onClick={() => svcDialog(null)}><Icon n="plus" />Create Service Bill</button>
       </PageHead>
-      <ListPage k="svc" ph="Search by bill number, party or service…" title="Service bills" what="service bills" ncol={9} empty="No service bills yet." items={items}
+      <ListPage k="svc" ph="Search by bill number, party or service…" title="Service summary" what="service bills" ncol={9} empty="No service bills yet." items={items}
         head={<tr><th>Bill</th><th>Date</th><th>Party</th><th>Services</th><th className="n">Amount (₹)</th><th className="n">GST (₹)</th><th className="n">Total (₹)</th><th>WhatsApp</th><th className="r">Actions</th></tr>}
         filters={[{ k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) }, { k: 'date', label: 'Date', type: 'range' }]} />
     </>

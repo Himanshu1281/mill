@@ -32,22 +32,25 @@ const productDialog = (p: Product | null) => {
   title: p ? 'Edit Product' : 'Create New Product', desc: p ? (inUse ? inUseNote : 'Update product information') : 'A base product (primary). Its variants are the packings.',
   submit: p ? 'Update Product' : 'Create Product',
   fields: [
-    { k: 'name', label: 'Product name', req: true, span: true, value: p?.name, ph: 'e.g. Chakki Atta' },
+    { k: 'name', label: 'Product name', req: true, value: p?.name, ph: 'e.g. Chakki Atta' },
+    { k: 'bill', label: 'Billing name', req: true, value: p?.bill || p?.name?.toUpperCase(), ph: 'Name printed on the bill, e.g. CHAKKI ATTA' },
     { k: 'hsn', label: 'HSN', value: p?.hsn, ph: 'e.g. 1101' },
     { k: 'cat', label: 'Category', type: 'select', combo: 'category', value: p?.cat || S.cats[0], opts: S.cats.map((c) => [c, c]) },
     { k: 'newcat', label: 'Or new category', span: true, ph: 'Optional: type a new category' },
-    { k: 'svch', label: 'Services only (e.g. Grinding): how it is billed in Service bills', type: 'heading' },
+    { k: 'svch', label: 'Services only (e.g. Grinding): how it is billed in Service summary', type: 'heading' },
     { k: 'svcUnit', label: 'Billed per (unit)', value: p?.svcUnit, ph: 'e.g. qtl, bag, trip; blank = fixed amount' },
+    { k: 'svcRate', label: 'Usual rate or amount (₹)', type: 'number', value: p?.svcRate ?? '', ph: 'e.g. 50; changeable on the bill' },
     { k: 'svcTax', label: 'GST on this service (%)', type: 'number', value: p?.svcTax ?? '', ph: 'e.g. 5' },
   ],
   save: (v) => {
     if (S.products.some((x) => x !== p && x.name.toLowerCase() === v.name.toLowerCase())) return { err: `A product named ${v.name} already exists` };
     const cat = v.newcat || v.cat;
     if (v.newcat && !S.cats.includes(v.newcat)) S.cats.push(v.newcat);
-    if (+v.svcTax < 0) return { err: "GST can't be negative" };
-    const svc = cat === 'Services' ? { svcUnit: v.svcUnit || '', svcTax: v.svcTax === '' ? '' : +v.svcTax } : {};
-    if (p) return saveMaster('Product edit', p, { name: v.name, hsn: v.hsn, cat, ...svc }, inUse);
-    S.products.push({ id: 'P' + Date.now(), name: v.name, hsn: v.hsn, cat, ...svc });
+    if (+v.svcTax < 0 || +v.svcRate < 0) return { err: "GST and rate can't be negative" };
+    const svc = cat === 'Services' ? { svcUnit: v.svcUnit || '', svcTax: v.svcTax === '' ? '' : +v.svcTax, svcRate: v.svcRate === '' ? '' : +v.svcRate } : {};
+    const bill = v.bill.trim();
+    if (p) return saveMaster('Product edit', p, { name: v.name, bill, hsn: v.hsn, cat, ...svc }, inUse);
+    S.products.push({ id: 'P' + Date.now(), name: v.name, bill, hsn: v.hsn, cat, ...svc });
     commit();
     return `Product ${v.name} created`;
   },
@@ -120,7 +123,7 @@ export default function Products() {
                 ))}</tbody>
               </table>
             </div>
-          ) : <p className="note">{p.cat === 'Services' ? `Service, billed in Service bills${p.svcUnit ? ` per ${p.svcUnit}` : ' as a fixed amount'}${p.svcTax !== undefined && p.svcTax !== '' ? ` · GST ${p.svcTax}%` : ''}.` : 'No variants yet.'}</p>}
+          ) : <p className="note">{p.cat === 'Services' ? `Service, billed in Service summary${p.svcUnit ? ` per ${p.svcUnit}` : ' as a fixed amount'}${p.svcRate !== undefined && p.svcRate !== '' ? ` · usual ₹${p.svcRate}` : ''}${p.svcTax !== undefined && p.svcTax !== '' ? ` · GST ${p.svcTax}%` : ''}.` : 'No variants yet.'}</p>}
         </div>
       ),
     };

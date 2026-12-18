@@ -17,11 +17,11 @@ const MORE_PARTIES: [string, string, string][] = [
 export const seed = (): State => ({
   cats: ['Atta', 'Maida', 'Suji / Rawa', 'Dalia', 'Chokar', 'Services'],
   products: [
-    { id: 'P1', name: 'Chakki Atta', hsn: '1101', cat: 'Atta' }, { id: 'P2', name: 'Mill Atta', hsn: '1101', cat: 'Atta' },
-    { id: 'P3', name: 'Tandoori Atta', hsn: '1101', cat: 'Atta' }, { id: 'P4', name: 'Maida', hsn: '1101', cat: 'Maida' },
-    { id: 'P5', name: 'Rawa', hsn: '1103', cat: 'Suji / Rawa' }, { id: 'P6', name: 'Suji', hsn: '1103', cat: 'Suji / Rawa' },
-    { id: 'P7', name: 'Dalia', hsn: '1104', cat: 'Dalia' }, { id: 'P8', name: 'Chokar', hsn: '2302', cat: 'Chokar' },
-    { id: 'P10', name: 'Superfine Maida', hsn: '1101', cat: 'Maida' }, { id: 'P9', name: 'Grinding', hsn: '9988', cat: 'Services', svcUnit: 'qtl', svcTax: 5 },
+    { id: 'P1', name: 'Chakki Atta', bill: 'CHAKKI ATTA', hsn: '1101', cat: 'Atta' }, { id: 'P2', name: 'Mill Atta', bill: 'MILL ATTA', hsn: '1101', cat: 'Atta' },
+    { id: 'P3', name: 'Tandoori Atta', bill: 'TANDOORI ATTA', hsn: '1101', cat: 'Atta' }, { id: 'P4', name: 'Maida', bill: 'MAIDA', hsn: '1101', cat: 'Maida' },
+    { id: 'P5', name: 'Rawa', bill: 'RAWA', hsn: '1103', cat: 'Suji / Rawa' }, { id: 'P6', name: 'Suji', bill: 'SUJI', hsn: '1103', cat: 'Suji / Rawa' },
+    { id: 'P7', name: 'Dalia', bill: 'DALIA', hsn: '1104', cat: 'Dalia' }, { id: 'P8', name: 'Chokar', bill: 'CHOKAR', hsn: '2302', cat: 'Chokar' },
+    { id: 'P10', name: 'Superfine Maida', bill: 'SUPERFINE MAIDA', hsn: '1101', cat: 'Maida' }, { id: 'P9', name: 'Grinding', bill: 'GRINDING', hsn: '9988', cat: 'Services', svcUnit: 'qtl', svcTax: 5, svcRate: 50 },
   ],
   variants: [
     { id: 'V1', p: 'P1', name: 'Chakki Atta 49 kg', qtl: 0.49, colour: 'Orange', bardana: 0.15, tax: false, katte: 0, unit: 'bag' },
@@ -97,5 +97,5 @@ export const seed = (): State => ({
   dispatches: [],
   approvals: [{ id: 'A-07', kind: 'Sauda edit', sauda: 'S-1044', from: 'Sauda list', at: addDays(-1), status: 'Pending', changes: null, lines: ['Rate: Chakki Atta ₹2,980 → ₹2,950 per 88 kg'] }],
   svcBills: [],
-  seq: { s: 1047, l: 416, d: 101, a: 8, bs: 1491, ti: 256, sv: 1 },
+  seq: { s: 1047, l: 416, d: 101, a: 8, sv: 1 },
 });

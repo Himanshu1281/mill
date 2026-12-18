@@ -14,7 +14,7 @@ import { NEW_SAUDA, SaudaForm, saudaDialog } from './saudaForm';
 /* ---------- the sauda table, shared with the dashboard ---------- */
 export function SaudaHead({ short }: { short?: boolean }) {
   return (
-    <tr><th>Sauda</th><th>Party</th><th>Party PO no.</th><th>Broker</th><th>Type</th><th>Booked</th><th className="n">Booked (t)</th><th className="n">Lifted (t)</th>
+    <tr><th>Sauda</th><th>Sauda date</th><th>Party</th><th>Party PO no.</th><th>Broker</th><th>Type</th><th>Quantity</th><th className="n">Quantity (t)</th><th className="n">Lifted (t)</th>
       <th className="n">Balance (t)</th><th>Progress</th><th>Lift-by date</th><th>Status</th>{short ? null : <th className="r">Actions</th>}</tr>
   );
 }
@@ -35,7 +35,7 @@ export function SaudaRow({ s, short }: { s: Sauda; short?: boolean }) {
   const none = l.u === 0;
   return (
     <tr>
-      <td><b>{s.id}</b><div className="note">{dt(s.date)}</div></td><td>{pName(s.party)}</td><td>{s.po || <span className="note">—</span>}</td><td>{B(s.broker).name || <span className="note">Direct</span>}</td><td>{TYPE[s.type]}</td><td>{bookedText(s)}</td>
+      <td><b>{s.id}</b></td><td>{dt(s.date)}</td><td>{pName(s.party)}</td><td>{s.po || <span className="note">—</span>}</td><td>{B(s.broker).name || <span className="note">Direct</span>}</td><td>{TYPE[s.type]}</td><td>{bookedText(s)}</td>
       <td className="n">{approx(s).trim()}{f0(bt)}</td><td className="n">{f0(l.t)}</td>
       <td className="n"><b>{approx(s).trim()}{f0(Math.max(0, b.t))}</b></td>
       <td><div className="bar"><i style={{ width: pc + '%' }} /></div></td>
@@ -72,7 +72,7 @@ const forceClose = (x: Sauda) => {
 /* ---------- View details (read-only), like the reference's sales order view ---------- */
 export function saudaView(s0: Sauda) {
   return openDialog({
-    title: `Sauda ${s0.id}`, desc: `Booked on ${dt(s0.date)} · read-only`, size: 'lg',
+    title: `Sauda ${s0.id}`, desc: `Sauda date ${dt(s0.date)} · read-only`, size: 'lg',
     body: (close) => {
       const s = SD(s0.id) || s0;
       const sch = S.schedules.filter((x) => x.sauda === s.id), ds = dispOf(s);
@@ -189,7 +189,7 @@ export function SaudaList() {
             s.items.map((i) => `${P(i.p).name} ₹${i.rate} ${BASIS[i.basis][0]}`).join('; ')])} />
         <button onClick={() => saudaDialog(null)}><Icon n="plus" />Create New Sauda</button>
       </PageHead>
-      <ListPage k="sauda" ph="Sauda number, party, broker or item…" title="Saudas (in tons)" what="saudas" ncol={13} empty="No saudas yet." note={SAUDA_NOTE}
+      <ListPage k="sauda" ph="Sauda number, party, broker or item…" title="Saudas (in tons)" what="saudas" ncol={14} empty="No saudas yet." note={SAUDA_NOTE}
         head={<SaudaHead />} items={items}
         filters={[
           { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) },

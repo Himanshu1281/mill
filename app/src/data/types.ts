@@ -3,8 +3,10 @@ export type BasisKey = 'qtl' | '50kg' | '49kg' | '48kg' | '45kg' | '44kg' | '88k
 
 export interface Product {
   id: string; name: string; hsn: string; cat: string;
-  /** services only: how they are billed (a quantity × rate, or a fixed amount) and their GST % */
-  svcUnit?: string; svcTax?: number | string;
+  /** the name printed on bills (required); the product name is the one used day to day */
+  bill?: string;
+  /** services only: the usual amount (a unit rate, or a fixed amount), changeable on the bill; how they are billed (a quantity × rate, or a fixed amount) and their GST % */
+  svcUnit?: string; svcTax?: number | string; svcRate?: number | string;
 }
 export interface Variant {
   id: string; p: string; name: string;
@@ -82,9 +84,9 @@ export interface DispatchDraft {
   schs: string[];
   /** driver of the truck (optional); the phone goes in the party's WhatsApp message */
   driver?: string; driverPh?: string;
-  /** freight to be added to the bill (we pay the trucker and charge the party) instead of deducted */
-  frAdd?: boolean;
-  /** bill of supply number (items without GST) and tax invoice number (items with GST), given when made final */
+  /** freight to be added to the bill: the party won't pay the driver, so we pay and add it (an amount, ₹) */
+  frAddAmt?: number | string;
+  /** bill and tax invoice numbers come from billing (a later step); kept only for older records */
   billNo?: string; taxNo?: string;
   /** the sauda, when there is no schedule (entered directly) */
   sauda: string;
@@ -126,5 +128,5 @@ export interface ServiceBill {
 export interface State {
   cats: string[]; products: Product[]; variants: Variant[]; parties: Party[]; brokers: Broker[];
   saudas: Sauda[]; schedules: Schedule[]; dispatches: Dispatch[]; approvals: Approval[]; svcBills: ServiceBill[];
-  seq: { s: number; l: number; d: number; a: number; bs: number; ti: number; sv: number };
+  seq: { s: number; l: number; d: number; a: number; sv: number };
 }
