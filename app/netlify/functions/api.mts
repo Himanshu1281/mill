@@ -120,7 +120,7 @@ async function sync(fs: Firestore, body: SyncBody, who: { email: string }) {
   });
 }
 
-export default async (req: Request) => {
+async function handle(req: Request) {
   const fs = init();
   const path = new URL(req.url).pathname.replace(/^\/api\/?/, '').replace(/\/$/, '');
   const who = await user(req);
@@ -142,6 +142,30 @@ export default async (req: Request) => {
     console.error(e);
     return json({ error: 'Server error' }, 500);
   }
+}
+
+/*
+ * The app is served from its own Netlify site, so the browser calls this API from another domain.
+ * ALLOWED_ORIGINS lists the app's addresses, comma-separated, e.g. https://mill-app.netlify.app,http://localhost:5173
+ */
+const allowed = () => (process.env.ALLOWED_ORIGINS || '').split(',').map((x) => x.trim().replace(/\/$/, '')).filter(Boolean);
+const cors = (req: Request) => {
+  const o = req.headers.get('origin') || '';
+  const h: Record<string, string> = { vary: 'Origin' };
+  if (o && allowed().includes(o)) Object.assign(h, {
+    'access-control-allow-origin': o,
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-headers': 'authorization, content-type',
+    'access-control-max-age': '86400',
+  });
+  return h;
+};
+
+export default async (req: Request) => {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+  const res = await handle(req);
+  for (const [k, v] of Object.entries(cors(req))) res.headers.set(k, v);
+  return res;
 };
 
 export const config: Config = { path: '/api/*' };

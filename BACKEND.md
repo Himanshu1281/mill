@@ -1,5 +1,13 @@
 # Mill Sales: backend
 
+**Two Netlify sites:** the app (frontend) is **https://millsales.netlify.app** (Himanshu1281's Netlify, built from this repo on every push). The API is **https://mill-sales-erp.netlify.app** (twistmytale-max team), deployed from this computer with
+`netlify deploy --prod --no-build --dir app/netlify/api-site --functions app/netlify/functions`.
+
+| Site | Settings (environment variables) |
+|---|---|
+| millsales (app) | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_API_URL=https://mill-sales-erp.netlify.app` |
+| mill-sales-erp (API) | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` (set with `scripts/set-firebase-key.mjs`), `ALLOWED_ORIGINS=https://millsales.netlify.app,…`, `AWS_LAMBDA_JS_RUNTIME=nodejs22.x` |
+
 ```
 Browser (React app, app/src)
   │  1. signs in with Firebase Authentication (email + password)

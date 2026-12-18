@@ -24,10 +24,13 @@ const subs = new Set<() => void>();
 const setStatus = (s: SaveStatus) => { status = s; subs.forEach((f) => f()); };
 export const useSaveStatus = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => status);
 
+/** where the API lives: VITE_API_URL (the backend's Netlify site), or this site when they are served together */
+const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
 export class ApiError extends Error { constructor(public status: number, m: string) { super(m); } }
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const token = await auth.currentUser?.getIdToken();
-  const r = await fetch('/api/' + path, { ...init, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token } });
+  const r = await fetch(API + '/api/' + path, { ...init, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token } });
   const body = await r.json().catch(() => ({}));
   if (!r.ok && r.status !== 409) throw new ApiError(r.status, body.error || `Server error (${r.status})`);
   return body as T;
