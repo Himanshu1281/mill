@@ -3,7 +3,9 @@ import { commit, S, useStore } from '../data/store';
 import { nextApprovalId, P, pendingMaster, usedP, usedV } from '../data/logic';
 import type { Product, Variant } from '../data/types';
 import { f0, r2, today } from '../lib/format';
-import { blockedDialog, confirmDialog, Dash, formDialog, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
+import { blockedDialog, closeAllDialogs, confirmDialog, Dash, formDialog, Icon, PageHead, Tag, toast } from '../ui/kit';
+import { go } from '../lib/router';
+import { prodCats } from './CategoryMaster';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
 /* ---------- Editing a product or variant that saudas, schedules or dispatches already use goes to Approvals ---------- */
@@ -26,65 +28,6 @@ const saveMaster = (kind: 'Product edit' | 'Variant edit', cur: Product | Varian
 const waitingTag = (id: string) => (pendingMaster(id) ? <Tag t="Edit waiting for approval" c="a" /> : null);
 const inUseNote = 'This item is already used on saudas, schedules or dispatches: saving sends the change for approval. It takes effect only once approved.';
 
-/* ---------- Categories: add, rename, delete; picked again on any product ---------- */
-const prodCats = () => S.cats.filter((c) => c !== 'Services');
-const catCount = (c: string) => S.products.filter((p) => p.cat === c).length;
-const catErr = (name: string, old?: string) => {
-  if (!name) return 'Enter a category name';
-  if (name.toLowerCase() === 'services') return 'Services are kept in Service master';
-  if (S.cats.some((c) => c !== old && c.toLowerCase() === name.toLowerCase())) return `${name} already exists`;
-  return '';
-};
-function CatRow({ c }: { c: string }) {
-  const [name, setName] = useState(c);
-  const n = catCount(c);
-  const rename = () => {
-    const x = name.trim();
-    if (x === c) return;
-    const err = catErr(x, c);
-    if (err) { setName(c); return toast(err); }
-    S.cats = S.cats.map((k) => (k === c ? x : k));
-    S.products.forEach((p) => { if (p.cat === c) p.cat = x; });
-    commit();
-    toast(`Category renamed to ${x}${n ? ` (${n} product${n === 1 ? '' : 's'})` : ''}`);
-  };
-  const del = () => n ? blockedDialog("Can't delete this category", `${n} product${n === 1 ? ' is' : 's are'} in ${c}. Move ${n === 1 ? 'it' : 'them'} to another category first (Edit product), then delete.`)
-    : confirmDialog({ title: 'Delete category', text: `Delete the category "${c}"?`, onOk: () => { S.cats = S.cats.filter((k) => k !== c); commit(); toast(`Category ${c} deleted`); } });
-  return (
-    <tr>
-      <td><input aria-label="Category name" value={name} onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setName(c); }} /></td>
-      <td className="n">{n}</td>
-      <td className="r"><button className="sm danger" aria-label={`Delete ${c}`} onClick={del}><Icon n="trash" />Delete</button></td>
-    </tr>
-  );
-}
-function CatBody({ close }: { close: () => void }) {
-  useStore();
-  const [nw, setNw] = useState('');
-  const add = () => {
-    const x = nw.trim(), err = catErr(x);
-    if (err) return toast(err);
-    S.cats.push(x); commit(); setNw(''); toast(`Category ${x} added`);
-  };
-  return (
-    <>
-      <div className="dlg-body">
-        <p className="note" style={{ marginTop: 0 }}>Type over a name to rename it: every product in it moves too. A category with products can't be deleted.</p>
-        <table className="stack cattbl">
-          <thead><tr><th>Category</th><th className="n">Products</th><th className="r"></th></tr></thead>
-          <tbody>{prodCats().map((c) => <CatRow key={c} c={c} />)}</tbody>
-        </table>
-        <div className="addrow">
-          <input aria-label="New category" placeholder="New category, e.g. Besan" value={nw} onChange={(e) => setNw(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} style={{ flex: 1 }} />
-          <button className="sm" onClick={add}><Icon n="plus" />Add category</button>
-        </div>
-      </div>
-      <div className="dlg-foot"><button onClick={close}>Done</button></div>
-    </>
-  );
-}
-const catDialog = () => openDialog({ title: 'Product categories', size: 'md', body: (close) => <CatBody close={close} /> });
-
 const productDialog = (p: Product | null) => {
   if (p && pendingMaster(p.id)) return toast(`An edit of ${p.name} is already waiting for approval (${pendingMaster(p.id)!.id})`);
   const inUse = !!p && usedP(p.id);
@@ -95,7 +38,7 @@ const productDialog = (p: Product | null) => {
     { k: 'name', label: 'Product name', req: true, span: true, value: p?.name, ph: 'e.g. Chakki Atta' },
     { k: 'hsn', label: 'HSN', value: p?.hsn, ph: 'e.g. 1101' },
     { k: 'cat', label: 'Category', type: 'select', combo: 'category', value: p?.cat || prodCats()[0] || '', opts: () => prodCats().map((c) => [c, c]),
-      hint: <button type="button" className="linkbtn" onClick={(e) => { e.preventDefault(); catDialog(); }}>Add, rename or delete categories</button> },
+      hint: <>Categories are kept in <button type="button" className="linkbtn" onClick={(e) => { e.preventDefault(); closeAllDialogs(); go('category-master'); }}>Category master</button>.</> },
     { k: 'newcat', label: 'Or new category', span: true, ph: 'Optional: type a new category' },
   ],
   save: (v) => {
@@ -225,7 +168,7 @@ export default function Products() {
             }
             return `Imported ${np} product${np === 1 ? '' : 's'} and ${nv} variant${nv === 1 ? '' : 's'}${sk ? `; ${sk} row${sk === 1 ? '' : 's'} skipped (already there or no name)` : ''}`;
           }} />
-        <button className="ghost" onClick={catDialog}><Icon n="filter" />Categories</button>
+        <button className="ghost" onClick={() => go('category-master')}><Icon n="category-master" />Category master</button>
         <button className="ghost" onClick={() => setOpen(allOpen ? new Set() : new Set(allIds))}><Icon n="chev" />{allOpen ? 'Collapse all' : 'Expand all'}</button>
         <button onClick={() => productDialog(null)}><Icon n="plus" />Create New Product</button>
       </PageHead>
