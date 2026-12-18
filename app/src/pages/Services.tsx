@@ -6,16 +6,17 @@ import { clone, dt, f2, r2, today } from '../lib/format';
 import { Combo } from '../ui/Combo';
 import { confirmDialog, Icon, openDialog, PageHead, toast } from '../ui/kit';
 import { go } from '../lib/router';
+import { svcList } from './ServiceMaster';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
 /* Services (e.g. Grinding) are billed apart from the dispatch: their own bill, quantity × rate or a fixed amount, GST per service. */
-const services = () => S.products.filter((p) => p.cat === 'Services');
+const services = svcList;
 export const svcCalc = (b: Pick<ServiceBill, 'lines'>) => {
   const lines = b.lines.map((l) => {
     const p = P(l.p), unit = p.svcUnit || '';
     const amt = r2(unit ? (+l.q || 0) * (+l.rate || 0) : +l.rate || 0);
-    const g = +(p.svcTax || 0);
-    return { ...l, name: p.name, unit, amt, g, gst: r2((amt * g) / 100) };
+    const g = l.g ?? +(p.svcTax || 0);
+    return { ...l, name: l.name || p.name, unit, amt, g, gst: r2((amt * g) / 100) };
   });
   const sub = r2(lines.reduce((a, l) => a + l.amt, 0)), gst = r2(lines.reduce((a, l) => a + l.gst, 0));
   const pre = sub + gst, total = Math.round(pre);
@@ -39,8 +40,9 @@ function SvcForm({ base, close }: { base: ServiceBill | null; close: () => void 
     if (!b.lines.length) return toast('Add at least one service');
     if (c.lines.some((l) => (l.unit && !+l.q) || !+l.rate)) return toast('Enter the quantity and rate (or amount) for every service');
     if (b.lines.some((l) => +l.q < 0 || +l.rate < 0)) return toast("Quantities and rates can't be negative");
-    if (base) Object.assign(base, b);
-    else S.svcBills.push({ ...b, id: 'SV-' + String(S.seq.sv++).padStart(3, '0') });
+    const kept = { ...b, lines: c.lines.map((l) => ({ p: l.p, q: l.q, rate: l.rate, name: l.name, g: l.g })) };
+    if (base) Object.assign(base, kept);
+    else S.svcBills.push({ ...kept, id: 'SV-' + String(S.seq.sv++).padStart(3, '0') });
     commit();
     close();
     toast(base ? `Service bill ${base.id} updated` : `Service bill created · ₹${f2(c.total)}`);
@@ -63,7 +65,7 @@ function SvcForm({ base, close }: { base: ServiceBill | null; close: () => void 
             <tbody>
               {c.lines.length ? c.lines.map((l, i) => (
                 <tr key={i}>
-                  <td style={{ minWidth: 170 }}><Combo noun="service" label="Service" value={l.p} options={svcs.map((p) => ({ v: p.id, t: p.name }))} onChange={(v) => setLine(i, { p: v, rate: P(v).svcRate ?? '' })} /></td>
+                  <td style={{ minWidth: 170 }}><Combo noun="service" label="Service" value={l.p} options={svcs.map((p) => ({ v: p.id, t: p.name }))} onChange={(v) => setLine(i, { p: v, rate: P(v).svcRate ?? '', name: undefined, g: undefined })} /></td>
                   <td className="n">{l.unit ? <span className="fld"><input className="num" type="number" min={0} inputMode="decimal" aria-label="Quantity" value={l.q} onChange={(e) => setLine(i, { q: e.target.value })} /><span className="below">{l.unit}</span></span> : <span className="note">fixed</span>}</td>
                   <td className="n"><span className="fld"><input className="num" type="number" min={0} inputMode="decimal" aria-label="Rate" value={l.rate} onChange={(e) => setLine(i, { rate: e.target.value })} /><span className="below">{l.unit ? `a ${l.unit}` : 'amount'}</span></span></td>
                   <td className="n">{f2(l.amt)}</td><td className="n">{f2(l.gst)}<span className="note">{l.g ? ` (${l.g}%)` : ''}</span></td>
@@ -73,6 +75,7 @@ function SvcForm({ base, close }: { base: ServiceBill | null; close: () => void 
             </tbody>
           </table>
         </div>
+        {svcs.length ? null : <p className="note">No services yet. Add them in <a href="#service-master">Service master</a>.</p>}
         <div className="addrow"><button className="sm ghost" disabled={!svcs.length} onClick={() => set({ lines: [...b.lines, { p: svcs[0].id, q: '', rate: svcs[0].svcRate ?? '' }] })}><Icon n="plus" />Add service</button></div>
       </div>
       <div className="card">

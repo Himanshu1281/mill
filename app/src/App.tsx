@@ -14,12 +14,13 @@ import Products from './pages/Products';
 import Parties from './pages/Parties';
 import Brokers from './pages/Brokers';
 import { ServiceBills, ServiceNew } from './pages/Services';
+import ServiceMaster from './pages/ServiceMaster';
 
 const NAV: [string, [string, string][]][] = [
   ['Overview', [['dashboard', 'Booking dashboard']]],
   ['Sales', [['sauda', 'Sauda booking'], ['schedule', 'Loading schedule'], ['dispatch', 'Dispatch summary'], ['services', 'Service summary']]],
   ['Approvals', [['approvals', 'Approvals']]],
-  ['Sales masters', [['products', 'Products & variants'], ['parties', 'Parties'], ['brokers', 'Brokers']]],
+  ['Sales masters', [['products', 'Products & variants'], ['service-master', 'Service master'], ['parties', 'Parties'], ['brokers', 'Brokers']]],
 ];
 /** sub-pages light up their section in the menu */
 const SECTION: Record<string, string> = { 'sauda-new': 'sauda', 'schedule-view': 'schedule', 'schedule-new': 'schedule', 'dispatch-view': 'dispatch', 'dispatch-new': 'dispatch', 'service-new': 'services', 'service-edit': 'services' };
@@ -41,6 +42,7 @@ function Page({ k, arg }: { k: string; arg: string }) {
     case 'schedule-new': return <ScheduleNew />;
     case 'dispatch': return <DispatchList />;
     case 'services': return <ServiceBills />;
+    case 'service-master': return <ServiceMaster />;
     case 'service-new': return <ServiceNew />;
     case 'service-edit': return <ServiceNew id={arg} />;
     case 'dispatch-view': return <DispatchView id={arg} />;

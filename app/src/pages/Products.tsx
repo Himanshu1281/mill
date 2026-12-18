@@ -34,21 +34,16 @@ const productDialog = (p: Product | null) => {
   fields: [
     { k: 'name', label: 'Product name', req: true, span: true, value: p?.name, ph: 'e.g. Chakki Atta' },
     { k: 'hsn', label: 'HSN', value: p?.hsn, ph: 'e.g. 1101' },
-    { k: 'cat', label: 'Category', type: 'select', combo: 'category', value: p?.cat || S.cats[0], opts: S.cats.map((c) => [c, c]) },
+    { k: 'cat', label: 'Category', type: 'select', combo: 'category', value: p?.cat || S.cats[0], opts: S.cats.filter((c) => c !== 'Services').map((c) => [c, c]) },
     { k: 'newcat', label: 'Or new category', span: true, ph: 'Optional: type a new category' },
-    { k: 'svch', label: 'Services only (e.g. Grinding): how it is billed in Service summary', type: 'heading' },
-    { k: 'svcUnit', label: 'Billed per (unit)', value: p?.svcUnit, ph: 'e.g. qtl, bag, trip; blank = fixed amount' },
-    { k: 'svcRate', label: 'Usual rate or amount (₹)', type: 'number', value: p?.svcRate ?? '', ph: 'e.g. 50; changeable on the bill' },
-    { k: 'svcTax', label: 'GST on this service (%)', type: 'number', value: p?.svcTax ?? '', ph: 'e.g. 5' },
   ],
   save: (v) => {
     if (S.products.some((x) => x !== p && x.name.toLowerCase() === v.name.toLowerCase())) return { err: `A product named ${v.name} already exists` };
     const cat = v.newcat || v.cat;
     if (v.newcat && !S.cats.includes(v.newcat)) S.cats.push(v.newcat);
-    if (+v.svcTax < 0 || +v.svcRate < 0) return { err: "GST and rate can't be negative" };
-    const svc = cat === 'Services' ? { svcUnit: v.svcUnit || '', svcTax: v.svcTax === '' ? '' : +v.svcTax, svcRate: v.svcRate === '' ? '' : +v.svcRate } : {};
-    if (p) return saveMaster('Product edit', p, { name: v.name, hsn: v.hsn, cat, ...svc }, inUse);
-    S.products.push({ id: 'P' + Date.now(), name: v.name, hsn: v.hsn, cat, ...svc });
+    if (cat.toLowerCase() === 'services') return { err: 'Services are kept in Service master (Sales masters)' };
+    if (p) return saveMaster('Product edit', p, { name: v.name, hsn: v.hsn, cat }, inUse);
+    S.products.push({ id: 'P' + Date.now(), name: v.name, hsn: v.hsn, cat });
     commit();
     return `Product ${v.name} created`;
   },
@@ -85,7 +80,7 @@ const HEAD = ['Product', 'HSN', 'Category', 'Variant', 'Billing name', 'Sold as'
 
 export default function Products() {
   useStore();
-  const items: Item[] = S.products.map((p) => {
+  const items: Item[] = S.products.filter((p) => p.cat !== 'Services').map((p) => {
     const vs = S.variants.filter((v) => v.p === p.id);
     return {
       key: p.id, f: { cat: p.cat }, text: [p.name, p.hsn, p.cat, ...vs.map((v) => v.name)].join(' '),
@@ -131,7 +126,7 @@ export default function Products() {
     <>
       <PageHead title="Products & variants" lead="Products and their packings (variants).">
         <IOButtons name="products" what="rows" head={HEAD}
-          rows={() => S.products.flatMap((p) => {
+          rows={() => S.products.filter((p) => p.cat !== 'Services').flatMap((p) => {
             const vs = S.variants.filter((v) => v.p === p.id);
             const base = [p.name, p.hsn, p.cat];
             return vs.length ? vs.map((v) => [...base, v.name, v.bill || v.name.toUpperCase(), v.unit === 'ton' ? 'Loose, by ton' : 'Bag', v.qtl, v.colour, f0(v.bardana * 100), v.tax ? 'Taxable' : 'Exempt', v.katte || 0])
@@ -162,7 +157,7 @@ export default function Products() {
         <button onClick={() => productDialog(null)}><Icon n="plus" />Create New Product</button>
       </PageHead>
       <ListPage k="products" ph="Search products and variants by name, HSN or category…" what="products" cards empty="No products yet." items={items}
-        filters={[{ k: 'cat', label: 'Category', combo: 'category', all: 'All categories', opts: S.cats.map((c) => [c, c]) }]} />
+        filters={[{ k: 'cat', label: 'Category', combo: 'category', all: 'All categories', opts: S.cats.filter((c) => c !== 'Services').map((c) => [c, c]) }]} />
       <p className="note">Waiting on you: variant price formula (offset, multiplier, divisor) and location-wise prices.</p>
     </>
   );

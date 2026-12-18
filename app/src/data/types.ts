@@ -124,7 +124,8 @@ export interface Approval {
 /** a bill for services (e.g. grinding), made apart from the dispatch */
 export interface ServiceBill {
   id: string; date: string; party: string; remark: string;
-  lines: { p: string; q: number | string; rate: number | string }[];
+  /** name and GST % are kept as billed, so later edits in Service master don't change old bills */
+  lines: { p: string; q: number | string; rate: number | string; name?: string; g?: number }[];
   wa?: WaSend[];
 }
 export interface State {
