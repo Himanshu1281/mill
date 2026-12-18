@@ -80,7 +80,7 @@ export function History({ s }: { s: Sauda }) {
   );
 }
 export const histDialog = (s: Sauda) => openDialog({
-  title: `Change history · ${s.id}`, desc: `${C(s.party).name} · booked ${dt(s.date)}`, size: 'md',
+  title: `Change history · ${s.id}`, desc: `${C(s.party).name} · sauda date ${dt(s.date)}`, size: 'md',
   body: (close) => {
     const cur = S.saudas.find((x) => x.id === s.id) || s;
     return <><div className="dlg-body"><History s={cur} /></div><div className="dlg-foot"><button className="ghost" onClick={close}>Close</button></div></>;

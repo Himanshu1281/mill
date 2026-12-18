@@ -290,7 +290,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
           </div>
         </section>
         <section className="card">
-          <h3 className="ih"><Icon n="truck" />Freight</h3>
+          <h3 className="ih"><Icon n="truck" />Freight to be deducted</h3>
           {c.exmill ? (
             <>
               <div className="alert a" style={{ marginTop: 12 }}>{multi ? 'Every sauda in this truck is Ex-Mill' : 'Ex-Mill sauda'}: the party arranges the truck, so freight stays blank and locked.</div>
@@ -594,7 +594,8 @@ function Sheet({ x }: { x: Dispatch }) {
       ) : null}
       <table style={{ marginTop: 8 }}><tbody>
         <tr><td><b>Sauda no.</b></td><td>{x.sauda}</td><td><b>Total amount</b></td><td className="n">{f2(c.gross)}</td><td><b>Total</b></td><td className="n">{f2(c.total)}</td></tr>
-        <tr><td><b>WhatsApp</b></td><td>{waSentText(x) || '—'}</td><td><b>Freight to pay</b></td><td className="n">{f2(c.toPay)}</td><td><b>TCS / Other</b></td><td className="n">{f2(d.tcs)} / {f2(d.other)}</td></tr>
+        <tr><td><b>WhatsApp</b></td><td>{waSentText(x) || '—'}</td><td><b>Freight to be deducted</b></td><td className="n">{f2(c.toPay)}</td><td><b>Freight to be added</b></td><td className="n">{f2(c.frAdd)}</td></tr>
+        <tr><td></td><td></td><td></td><td></td><td><b>TCS / Other</b></td><td className="n">{f2(d.tcs)} / {f2(d.other)}</td></tr>
         <tr><td><b>Tally entry</b></td><td>{d.tally ? 'Done' : '—'}</td><td><b>Bill amount</b></td><td className="n"><b>{f2(c.bill)}</b></td><td><b>Round off · Grand total</b></td><td className="n">{f2(c.round)} · <b>{f2(c.grand)}</b></td></tr>
         {c.cdPct ? <tr><td><b>CD</b></td><td>{c.cdPct}% in {c.cdDays || '—'} days</td><td><b>Cash discount</b></td><td className="n">{f2(c.cd)}</td><td><b>Payable after CD</b></td><td className="n">{f2(c.afterCd)}</td></tr> : null}
         <tr><td><b>Maker sign</b></td><td>{d.maker}</td><td><b>Checked by sign</b></td><td colSpan={3}>{d.checker}</td></tr>

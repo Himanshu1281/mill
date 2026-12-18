@@ -221,10 +221,10 @@ export const calc = (d: DispatchDraft) => {
   const svcT = svc.reduce((a, x) => a + x.amt, 0);
   const gross = lines.reduce((a, l) => a + (+l.act || 0) * l.rgRaw, 0) + svcT;
   const total = r2(lines.reduce((a, l) => a + l.amt, 0) + svcT);
-  const pre = total + (+d.tcs || 0) + (+d.other || 0);
-  const grand = Math.round(pre);
   /* Freight to be added: some parties won't pay the driver in cash, so we pay and add it to the bill. */
   const frAdd = +(d.frAddAmt || 0);
+  const pre = total + frAdd + (+d.tcs || 0) + (+d.other || 0);
+  const grand = Math.round(pre);
   const bill = r2(gross + sign * toPay + frAdd);
   /* The bill as the client sends it: total, CD on the amount before freight (to the rupee), GST, freight, round off. */
   const sub = r2(lines.reduce((a, l) => a + (+l.act || 0) * l.rpu, 0));
