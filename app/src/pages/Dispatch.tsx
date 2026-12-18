@@ -290,7 +290,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
           </div>
         </section>
         <section className="card">
-          <h3 className="ih"><Icon n="truck" />Freight to be deducted</h3>
+          <h3 className="ih"><Icon n="truck" />{d.own && !c.exmill ? 'Freight, paid by us' : 'Freight to be deducted'}</h3>
           {c.exmill ? (
             <>
               <div className="alert a" style={{ marginTop: 12 }}>{multi ? 'Every sauda in this truck is Ex-Mill' : 'Ex-Mill sauda'}: the party arranges the truck, so freight stays blank and locked.</div>
@@ -312,7 +312,13 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
                 {field('Driver name', 'driver', { ph: 'Optional' })}
                 {field('Driver phone', 'driverPh', { ph: "Optional, goes in the party's WhatsApp" })}
               </div>
-              <label className="check" style={{ marginTop: 12 }}><input type="checkbox" checked={!!d.own} onChange={(e) => set({ own: e.target.checked })} />We pay freight, not charged to the party (e.g. Maida Loose in bulkers)</label>
+              <div style={{ marginTop: 14 }}>
+                <b>Who pays the trucker?</b>
+                <div className="radio col fropts" style={{ marginTop: 6 }} role="radiogroup" aria-label="Who pays the trucker">
+                  <label><input type="radio" name="frpay" checked={!d.own} onChange={() => set({ own: false })} /><span><b>Party pays the trucker</b><span className="note">the freight is deducted from the party's bill</span></span></label>
+                  <label><input type="radio" name="frpay" checked={!!d.own} onChange={() => set({ own: true })} /><span><b>We pay the trucker</b><span className="note">not charged to the party, e.g. Maida Loose in bulkers</span></span></label>
+                </div>
+              </div>
               <div style={{ marginTop: 12 }}>
                 {d.own ? (
                   <>
