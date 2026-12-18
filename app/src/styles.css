@@ -535,3 +535,12 @@ tr.edrow>td{background:#fff7e6}
 .fropts label{align-items:flex-start}
 .fropts label>span{display:flex;flex-direction:column;gap:2px}
 .radio label:has(input:checked) .note{color:inherit;opacity:.9}
+
+/* Products: each card folds open to show its variants */
+.card.fold>.hd{margin:0}
+.card.fold.open>.hd{margin:0 0 16px}
+.foldbtn{all:unset;box-sizing:border-box;display:flex;align-items:flex-start;gap:10px;cursor:pointer;flex:1;min-width:0;border-radius:8px}
+.foldbtn:focus-visible{outline:2px solid var(--blue,#3b82f6);outline-offset:4px}
+.foldbtn>svg{width:20px;height:20px;flex:none;margin-top:3px;transition:transform .15s;transform:rotate(-90deg)}
+.card.fold.open .foldbtn>svg{transform:none}
+.foldbtn h3{margin:0}

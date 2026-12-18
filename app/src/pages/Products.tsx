@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { commit, S, useStore } from '../data/store';
 import { nextApprovalId, P, pendingMaster, usedP, usedV } from '../data/logic';
 import type { Product, Variant } from '../data/types';
@@ -80,14 +81,21 @@ const HEAD = ['Product', 'HSN', 'Category', 'Variant', 'Billing name', 'Sold as'
 
 export default function Products() {
   useStore();
+  /* each product folds open and shut to show its variants; all start shut */
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const allIds = S.products.filter((p) => p.cat !== 'Services').map((p) => p.id);
+  const allOpen = allIds.length > 0 && allIds.every((id) => open.has(id));
   const items: Item[] = S.products.filter((p) => p.cat !== 'Services').map((p) => {
     const vs = S.variants.filter((v) => v.p === p.id);
     return {
       key: p.id, f: { cat: p.cat }, text: [p.name, p.hsn, p.cat, ...vs.map((v) => v.name)].join(' '),
       node: (
-        <div className="card">
+        <div className={'card fold' + (open.has(p.id) ? ' open' : '')}>
           <div className="hd">
-            <div><h3>{p.name} {waitingTag(p.id)}</h3><span className="note">HSN {p.hsn || '—'} · {p.cat} · {vs.length} variant{vs.length === 1 ? '' : 's'}</span></div>
+            <button className="foldbtn" aria-expanded={open.has(p.id)} onClick={() => toggle(p.id)} title={open.has(p.id) ? 'Hide variants' : 'Show variants'}>
+              <Icon n="chev" /><span><h3>{p.name} {waitingTag(p.id)}</h3><span className="note">HSN {p.hsn || '—'} · {p.cat} · {vs.length} variant{vs.length === 1 ? '' : 's'}</span></span>
+            </button>
             <div className="row">
               {p.cat !== 'Services' ? <button className="sm ghost" onClick={() => variantDialog(p.id)}><Icon n="plus" />New variant</button> : null}
               <button className="sm ghost" onClick={() => productDialog(p)}><Icon n="pencil" />Edit</button>
@@ -98,7 +106,7 @@ export default function Products() {
               })}><Icon n="trash" />Delete</button>
             </div>
           </div>
-          {vs.length ? (
+          {!open.has(p.id) ? null : vs.length ? (
             <div className="scroll">
               <table className="stack sticky1">
                 <thead><tr><th>Variant</th><th>Billing name</th><th>Sold as</th><th className="n">Bag weight (qtl)</th><th>Bag colour</th><th className="n">Bardana (kg)</th><th>Tax</th><th className="n">Katte rate (₹)</th><th className="r">Actions</th></tr></thead>
@@ -154,6 +162,7 @@ export default function Products() {
             }
             return `Imported ${np} product${np === 1 ? '' : 's'} and ${nv} variant${nv === 1 ? '' : 's'}${sk ? `; ${sk} row${sk === 1 ? '' : 's'} skipped (already there or no name)` : ''}`;
           }} />
+        <button className="ghost" onClick={() => setOpen(allOpen ? new Set() : new Set(allIds))}><Icon n="chev" />{allOpen ? 'Collapse all' : 'Expand all'}</button>
         <button onClick={() => productDialog(null)}><Icon n="plus" />Create New Product</button>
       </PageHead>
       <ListPage k="products" ph="Search products and variants by name, HSN or category…" what="products" cards empty="No products yet." items={items}
