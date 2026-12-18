@@ -184,7 +184,9 @@ export function NumIn({ value, onCommit, ...rest }: { value: string | number; on
 /* ---------- A two-column form in a dialog: labels with * for required fields, Cancel and Create at the bottom right ---------- */
 export interface Field {
   k: string; label: string; req?: boolean; span?: boolean; /** three to a row */ third?: boolean; type?: string; step?: string; max?: number; upper?: boolean;
-  value?: string | number; ph?: string; hint?: string; opts?: [string, string][]; combo?: string;
+  value?: string | number; ph?: string; hint?: ReactNode;
+  /** a function is read on every redraw, so the list follows the data (e.g. categories renamed in another dialog) */
+  opts?: [string, string][] | (() => [string, string][]); combo?: string;
   /** type 'list': repeatable rows of these columns; the value is JSON (an array of objects) */
   cols?: [string, string][];
   readonly?: boolean;
@@ -197,6 +199,7 @@ export interface FormOpts {
   /** when a field changes: return other fields to fill in (e.g. state and PAN from the GSTIN) */
   onField?: (k: string, v: string, all: Record<string, string>) => Record<string, string> | void;
 }
+const optsOf = (f: Field) => (typeof f.opts === 'function' ? f.opts() : f.opts || []);
 export function FormBody({ o, close }: { o: FormOpts; close: () => void }) {
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(o.fields.map((f) => [f.k, f.value == null ? '' : String(f.value)])));
   const refs = useRef<Record<string, HTMLElement | null>>({});
@@ -222,8 +225,8 @@ export function FormBody({ o, close }: { o: FormOpts; close: () => void }) {
         ) : (
           <label key={f.k} className={f.span ? 'span2' : f.third ? 'third' : ''}>{f.label}{f.req ? ' *' : ''}
             {f.readonly ? <input readOnly tabIndex={-1} className={'ro' + (/(^Not |Not linked)/.test(v[f.k] || '') ? ' bad' : v[f.k] ? ' good' : '')} value={v[f.k]} placeholder={f.ph} /> : f.type === 'select' ? (
-              f.combo ? <ComboLazy noun={f.combo} label={f.label} value={v[f.k]} opts={f.opts || []} onChange={(x) => change(f.k, x)} />
-                : <select ref={(e) => { refs.current[f.k] = e; }} value={v[f.k]} onChange={(e) => change(f.k, e.target.value)}>{(f.opts || []).map(([a, b]) => <option key={a} value={a}>{b}</option>)}</select>
+              f.combo ? <ComboLazy noun={f.combo} label={f.label} value={v[f.k]} opts={optsOf(f)} onChange={(x) => change(f.k, x)} />
+                : <select ref={(e) => { refs.current[f.k] = e; }} value={v[f.k]} onChange={(e) => change(f.k, e.target.value)}>{optsOf(f).map(([a, b]) => <option key={a} value={a}>{b}</option>)}</select>
             ) : f.type === 'textarea' ? (
               <textarea ref={(e) => { refs.current[f.k] = e; }} placeholder={f.ph} value={v[f.k]} onChange={(e) => change(f.k, e.target.value)} />
             ) : (

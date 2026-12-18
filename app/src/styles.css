@@ -544,3 +544,8 @@ tr.edrow>td{background:#fff7e6}
 .foldbtn>svg{width:20px;height:20px;flex:none;margin-top:3px;transition:transform .15s;transform:rotate(-90deg)}
 .card.fold.open .foldbtn>svg{transform:none}
 .foldbtn h3{margin:0}
+
+/* a small text link that is a button, e.g. under a field */
+.linkbtn{all:unset;cursor:pointer;color:var(--blue,#2563eb);font-weight:500;text-decoration:underline;text-underline-offset:2px}
+.linkbtn:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:2px}
+.cattbl td input{width:100%}
