@@ -21,9 +21,9 @@ export function DispatchList() {
   const items: Item[] = S.dispatches.slice().reverse().map((x) => ({
     key: x.id,
     f: { party: x.party, state: x.state || 'Final', wa: x.wa?.length ? 'Sent' : 'Not sent', tally: x.draft.tally ? 'Posted' : 'Not posted', date: x.date },
-    text: [x.id, dt(x.date), C(x.party).name, C(x.party).nick || '', x.truck, x.sauda, x.sch || '', x.state || 'Final'].join(' '),
+    text: [x.id, dt(x.date), x.draft.maker || '', C(x.party).name, C(x.party).nick || '', x.truck, x.sauda, x.sch || '', x.state || 'Final'].join(' '),
     node: (
-      <tr><td><b>{x.id}</b></td><td>{dt(x.date)}</td><td>{pName(x.party)}</td><td>{x.truck || <span className="note">—</span>}</td><td>{x.sauda}</td>
+      <tr><td><b>{x.id}</b></td><td>{dt(x.date)}</td><td>{x.draft.maker || <span className="note">—</span>}</td><td>{pName(x.party)}</td><td>{x.truck || <span className="note">—</span>}</td><td>{x.sauda}</td>
         <td className="n">{f0(x.bags)}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(calc(x.draft).receive)}</td>
         <td>{stateTag(x)}{calc(x.draft).lines.some(isEdited) ? <div><Tag t="edited lines" c="w" /></div> : null}{x.state !== 'Draft' && editLeft(x) > 0 ? <div className="note">editable {leftText(editLeft(x))}</div> : null}</td>
         <td>{x.wa?.length ? <><Tag t="Sent" c="o" /> <span className="note">{waSentText(x)}</span></> : x.state === 'Draft' ? <span className="note">—</span> : <Tag t="Not sent" c="a" />}</td>
@@ -40,7 +40,7 @@ export function DispatchList() {
       <PageHead title="Dispatch summary" lead="Actual loading, freight and bill for one truck. This is the last step before Tally.">
         <button className="ghost" onClick={() => dispOpen('sample')}>Check against your Excel (UK06 CB 7977)</button>
         <IOButtons name="dispatches" what="dispatches"
-          head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to be deducted', 'Freight to be added', 'Bill amount', 'CD', 'Grand total', 'Amount to receive', 'Driver', 'Driver phone', 'WhatsApp sent to', 'Tally', 'Maker', 'Checked by']}
+          head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to be deducted', 'Freight to be added', 'Bill amount', 'CD', 'Grand total', 'Amount to receive', 'Driver', 'Driver phone', 'WhatsApp sent to', 'Tally', 'Created by', 'Checked by']}
           rows={() => S.dispatches.map((x) => {
             const c = calc(x.draft);
             return [x.id, x.state || 'Final', dt(x.date), C(x.party).name, C(x.draft.billTo).name, x.truck, x.sauda, x.sch || '', x.bags, x.weight, r2(c.toPay), r2(c.frAdd), r2(c.bill), c.cd, x.grand, c.receive, x.draft.driver || '', x.draft.driverPh || '',
@@ -48,9 +48,9 @@ export function DispatchList() {
           })} />
         <button onClick={() => dispOpen()}><Icon n="plus" />Create New Dispatch</button>
       </PageHead>
-      <ListPage k="dispatch" ph="Search dispatches by number, party, truck or sauda…" title="Dispatches" what="dispatches" ncol={12} empty="No dispatches yet." items={items}
+      <ListPage k="dispatch" ph="Search dispatches by number, party, truck or sauda…" title="Dispatches" what="dispatches" ncol={13} empty="No dispatches yet." items={items}
         note={`Drafts change nothing until made final. A final dispatch can be corrected for ${EDIT_HOURS} hours after it is saved.`}
-        head={<tr><th>Dispatch</th><th>Dispatch date</th><th>Party</th><th>Truck</th><th>Sauda</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Amount to receive (₹)</th><th>Status</th><th>WhatsApp</th><th>Tally</th><th className="r">Actions</th></tr>}
+        head={<tr><th>Dispatch</th><th>Dispatch date</th><th>Created by</th><th>Party</th><th>Truck</th><th>Sauda</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Amount to receive (₹)</th><th>Status</th><th>WhatsApp</th><th>Tally</th><th className="r">Actions</th></tr>}
         filters={[
           { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) },
           { k: 'state', label: 'Status', all: 'All', opts: [['Final', 'Final'], ['Draft', 'Draft']] },
@@ -213,6 +213,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
   const forParty = (p: string) => Object.assign(newDraft(''), { party: p, billTo: p, gst: C(p).gst });
 
   const save = (state: 'Draft' | 'Final') => {
+    if (!d.maker?.trim()) return toast('Enter who is creating this dispatch (Created by)');
+    try { localStorage.setItem('mill.createdBy', d.maker.trim()); } catch { /* storage off */ }
     if (c.lines.some((l) => +l.act < 0)) return toast("Quantities can't be negative");
     if (state === 'Final') {
       if (!c.sds.length) return toast('Select a sauda first');
@@ -275,6 +277,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             <label>Ship to<Combo noun="party" label="Ship to" value={d.shipTo} pinned={[{ v: 'SAME', t: 'Same as bill to' }]} options={pOpts} onChange={(v) => set({ shipTo: v })} /></label>
             {field('Truck number (our truck) *', 'truck', { ph: 'e.g. UP14 AB 1234' })}
             {field('Dispatch date *', 'date', { type: 'date' })}
+            {field('Created by *', 'maker', { ph: 'Your name' })}
           </div>
           <div className="facts" style={{ marginTop: 12 }}>
             <div><span className="note">Items weight</span><b>{f2(tot(itm).wt)} qtl</b><span className="note">{f0(tot(itm).bags)} bags</span></div>
@@ -421,11 +424,11 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             <h3>Checks</h3>
             <div style={{ marginTop: 10 }}>
               {([[c.sds.length > 0, 'Sauda linked'], [!c.lines.some((l) => l.sx && !l.si), 'All items are in their sauda'], [!over.length, 'Actual within 5% of schedule'],
-                [recon, 'Bill amount reconciles'], [!!d.truck, 'Truck number entered'], [!!(d.maker && d.checker), 'Maker and checker signed']] as [boolean, string][]).map(([ok, t]) => (
+                [recon, 'Bill amount reconciles'], [!!d.truck, 'Truck number entered'], [!!(d.maker && d.checker), 'Created by and checked by filled in']] as [boolean, string][]).map(([ok, t]) => (
                 <div key={t} style={{ marginBottom: 4 }}><Tag t={ok ? 'OK' : 'Check'} c={ok ? 'o' : 'w'} /> {t}</div>
               ))}
             </div>
-            <div className="grid" style={{ marginTop: 12 }}>{field('Maker', 'maker')}{field('Checked by', 'checker')}</div>
+            <div className="grid" style={{ marginTop: 12 }}>{field('Checked by', 'checker')}</div>
             <div className="radio" style={{ marginTop: 12 }}>
               <label><input type="checkbox" checked={d.tally} onChange={(e) => set({ tally: e.target.checked })} />Posted to Tally</label>
             </div>
@@ -513,7 +516,7 @@ export function DispatchView({ id }: { id: string }) {
           ['Bags', f0(x.bags)], ['Weight (qtl)', f2(x.weight)], ['Freight deducted (₹)', f2(c.toPay)], ['Freight added (₹)', c.frAdd ? f2(c.frAdd) : '—'], ['Amount to receive (₹)', <b>{f2(c.receive)}</b>],
           ['Cash discount (₹)', c.cdPct ? `${f2(c.cd)} (${c.cdPct}% in ${c.cdDays || '—'} days)` : '—'],
           ['Verification', d.checker ? <><Tag t="Checked" c="o" /> <span className="note">by {d.checker}</span></> : <Tag t="Unchecked" c="a" />],
-          ['Tally', d.tally ? <Tag t="Posted" c="o" /> : <Tag t="Not posted" c="a" />], ['Made by', d.maker || '—'],
+          ['Tally', d.tally ? <Tag t="Posted" c="o" /> : <Tag t="Not posted" c="a" />], ['Created by', d.maker || '—'],
           ['WhatsApp', x.wa?.length ? x.wa.map((w) => `${w.to} (${w.at})`).join(', ') : 'Not sent'],
           ...((x.edits || []).length ? [['Corrections', x.edits!.map((e) => `${dt(e.at)}: ${e.t}`).join('; ')] as [string, string]] : []),
         ]} />

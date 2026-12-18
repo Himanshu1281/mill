@@ -105,6 +105,8 @@ export const blankSauda = (): SaudaFields => ({
   type: 'ton', party: '', broker: '', qty: '', truckWt: 17, truckUnit: 'ton', terms: 'Ex-Mill',
   items: [{ p: 'P1', rate: '', basis: '50kg' }], loadBy: addDays(10), remark: '', bagKg: 50, date: today(), po: '', by: lastBooker(),
 });
+/** the last name typed in Created by on a dispatch on this computer, so the next dispatch starts with it */
+export const lastMaker = () => { try { return localStorage.getItem('mill.createdBy') || ''; } catch { return ''; } };
 /** the last name typed in Booked by on this computer, so the next sauda starts with it */
 export const lastBooker = () => { try { return localStorage.getItem('mill.bookedBy') || ''; } catch { return ''; } };
 export const diffSauda = (a: SaudaFields, b: SaudaFields) => {
@@ -155,7 +157,7 @@ export const newDraft = (schId: string): DispatchDraft => {
   const p = l ? l.party : 'C1';
   return {
     party: p, schs: l ? [l.id] : [], sauda: l ? l.sauda : '', billTo: p, shipTo: 'SAME', truck: '', date: today(), weight: '', frRate: '',
-    adv: 0, bal: 0, gst: C(p).gst, tcs: 0, other: 0, wa: false, tally: false, maker: '', checker: '',
+    adv: 0, bal: 0, gst: C(p).gst, tcs: 0, other: 0, wa: false, tally: false, maker: lastMaker(), checker: '',
     own: !!l && l.items.some((i) => V(i.v).unit === 'ton'), svc: [], waTo: [],
     lines: l ? linesOf(l) : [],
   };
