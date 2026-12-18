@@ -20,14 +20,13 @@ export function DispatchList() {
   useStore();
   const items: Item[] = S.dispatches.slice().reverse().map((x) => ({
     key: x.id,
-    f: { party: x.party, state: x.state || 'Final', wa: x.wa?.length ? 'Sent' : 'Not sent', tally: x.draft.tally ? 'Posted' : 'Not posted', date: x.date },
+    f: { party: x.party, state: x.state || 'Final', wa: x.wa?.length ? 'Sent' : 'Not sent', date: x.date },
     text: [x.id, dt(x.date), x.draft.maker || '', C(x.party).name, C(x.party).nick || '', x.truck, x.sauda, x.sch || '', x.state || 'Final'].join(' '),
     node: (
       <tr><td><b>{x.id}</b></td><td>{dt(x.date)}</td><td>{x.draft.maker || <span className="note">—</span>}</td><td>{pName(x.party)}</td><td>{x.truck || <span className="note">—</span>}</td><td>{x.sauda}</td>
         <td className="n">{f0(x.bags)}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(calc(x.draft).receive)}</td>
         <td>{stateTag(x)}{calc(x.draft).lines.some(isEdited) ? <div><Tag t="edited lines" c="w" /></div> : null}{x.state !== 'Draft' && editLeft(x) > 0 ? <div className="note">editable {leftText(editLeft(x))}</div> : null}</td>
         <td>{x.wa?.length ? <><Tag t="Sent" c="o" /> <span className="note">{waSentText(x)}</span></> : x.state === 'Draft' ? <span className="note">—</span> : <Tag t="Not sent" c="a" />}</td>
-        <td>{x.draft.tally ? <Tag t="Posted" c="o" /> : <Tag t="Not posted" c="a" />}</td>
         <td className="r"><div className="row">
           <button className="sm ghost" onClick={() => go('dispatch-view/' + x.id)}><Icon n="eye" />View</button>
           {x.state === 'Draft' ? <button className="sm" onClick={() => dispOpen(x.id)}><Icon n="pencil" />Continue</button>
@@ -37,25 +36,24 @@ export function DispatchList() {
   }));
   return (
     <>
-      <PageHead title="Dispatch summary" lead="Actual loading, freight and bill for one truck. This is the last step before Tally.">
+      <PageHead title="Dispatch summary" lead="Actual loading, freight and bill for one truck. The bill goes to Tally later, from billing.">
         <button className="ghost" onClick={() => dispOpen('sample')}>Check against your Excel (UK06 CB 7977)</button>
         <IOButtons name="dispatches" what="dispatches"
-          head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to be deducted', 'Freight to be added', 'Bill amount', 'CD', 'Grand total', 'Amount to receive', 'Driver', 'Driver phone', 'WhatsApp sent to', 'Tally', 'Created by', 'Checked by']}
+          head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to be deducted', 'Freight to be added', 'Bill amount', 'CD', 'Grand total', 'Amount to receive', 'Driver', 'Driver phone', 'WhatsApp sent to', 'Created by', 'Checked by']}
           rows={() => S.dispatches.map((x) => {
             const c = calc(x.draft);
             return [x.id, x.state || 'Final', dt(x.date), C(x.party).name, C(x.draft.billTo).name, x.truck, x.sauda, x.sch || '', x.bags, x.weight, r2(c.toPay), r2(c.frAdd), r2(c.bill), c.cd, x.grand, c.receive, x.draft.driver || '', x.draft.driverPh || '',
-              waSentText(x), x.draft.tally ? 'Posted' : 'Not posted', x.draft.maker || '', x.draft.checker || ''];
+              waSentText(x), x.draft.maker || '', x.draft.checker || ''];
           })} />
         <button onClick={() => dispOpen()}><Icon n="plus" />Create New Dispatch</button>
       </PageHead>
-      <ListPage k="dispatch" ph="Search dispatches by number, party, truck or sauda…" title="Dispatches" what="dispatches" ncol={13} empty="No dispatches yet." items={items}
+      <ListPage k="dispatch" ph="Search dispatches by number, party, truck or sauda…" title="Dispatches" what="dispatches" ncol={12} empty="No dispatches yet." items={items}
         note={`Drafts change nothing until made final. A final dispatch can be corrected for ${EDIT_HOURS} hours after it is saved.`}
-        head={<tr><th>Dispatch</th><th>Dispatch date</th><th>Created by</th><th>Party</th><th>Truck</th><th>Sauda</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Amount to receive (₹)</th><th>Status</th><th>WhatsApp</th><th>Tally</th><th className="r">Actions</th></tr>}
+        head={<tr><th>Dispatch</th><th>Dispatch date</th><th>Created by</th><th>Party</th><th>Truck</th><th>Sauda</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Amount to receive (₹)</th><th>Status</th><th>WhatsApp</th><th className="r">Actions</th></tr>}
         filters={[
           { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) },
           { k: 'state', label: 'Status', all: 'All', opts: [['Final', 'Final'], ['Draft', 'Draft']] },
           { k: 'wa', label: 'WhatsApp', all: 'All', opts: [['Sent', 'Sent'], ['Not sent', 'Not sent']] },
-          { k: 'tally', label: 'Tally', all: 'All', opts: [['Posted', 'Posted'], ['Not posted', 'Not posted']] },
           { k: 'date', label: 'Dispatch date', type: 'range' },
         ]} />
     </>
@@ -172,7 +170,7 @@ export function DispatchNew({ arg }: { arg: string }) {
     [arg]);
   if (arg.startsWith('D-') && !x) return <><PageHead title="Dispatch not found" /><button className="ghost" onClick={() => go('dispatch')}><Icon n="left" />Back to dispatches</button></>;
   const title = !x ? 'Create New Dispatch' : x.state === 'Draft' ? `Draft ${x.id}` : `Correct dispatch ${x.id}`;
-  const lead = !x || x.state === 'Draft' ? 'Actual loading, freight and bill for one truck. This is the last step before Tally.'
+  const lead = !x || x.state === 'Draft' ? 'Actual loading, freight and bill for one truck. The bill goes to Tally later, from billing.'
     : `Corrections are allowed for ${EDIT_HOURS} hours after saving (${leftText(editLeft(x))} left).`;
   return (
     <>
@@ -429,9 +427,6 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
               ))}
             </div>
             <div className="grid" style={{ marginTop: 12 }}>{field('Checked by', 'checker')}</div>
-            <div className="radio" style={{ marginTop: 12 }}>
-              <label><input type="checkbox" checked={d.tally} onChange={(e) => set({ tally: e.target.checked })} />Posted to Tally</label>
-            </div>
             {fixing ? null : (
               <>
                 <span className="note" style={{ display: 'block', marginTop: 14 }}>Send the summary on WhatsApp when saved</span>
@@ -477,7 +472,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
   );
 }
 
-/* ---------- View dispatch: a full page with the details, the sheet in the client's format, print and Tally ---------- */
+/* ---------- View dispatch: a full page with the details, the sheet in the client's format, print and WhatsApp ---------- */
 export function DispatchView({ id }: { id: string }) {
   useStore();
   const x = S.dispatches.find((y) => y.id === id);
@@ -503,7 +498,6 @@ export function DispatchView({ id }: { id: string }) {
             <button className="ghost" disabled={left <= 0} title={left <= 0 ? `Corrections are allowed for ${EDIT_HOURS} hours after saving` : undefined}
               onClick={() => dispOpen(x.id)}><Icon n="pencil" />{left > 0 ? `Correct (${leftText(left)} left)` : 'Correction window closed'}</button>
             <button className="ghost" onClick={() => waDialog(x)}><Icon n="send" />Send on WhatsApp</button>
-            {d.tally ? null : <button onClick={() => { d.tally = true; commit(); toast(`Dispatch ${x.id} posted to Tally (simulated)`); }}>Post to Tally</button>}
           </>
         )}
       </PageHead>
@@ -516,7 +510,7 @@ export function DispatchView({ id }: { id: string }) {
           ['Bags', f0(x.bags)], ['Weight (qtl)', f2(x.weight)], ['Freight deducted (₹)', f2(c.toPay)], ['Freight added (₹)', c.frAdd ? f2(c.frAdd) : '—'], ['Amount to receive (₹)', <b>{f2(c.receive)}</b>],
           ['Cash discount (₹)', c.cdPct ? `${f2(c.cd)} (${c.cdPct}% in ${c.cdDays || '—'} days)` : '—'],
           ['Verification', d.checker ? <><Tag t="Checked" c="o" /> <span className="note">by {d.checker}</span></> : <Tag t="Unchecked" c="a" />],
-          ['Tally', d.tally ? <Tag t="Posted" c="o" /> : <Tag t="Not posted" c="a" />], ['Created by', d.maker || '—'],
+          ['Created by', d.maker || '—'],
           ['WhatsApp', x.wa?.length ? x.wa.map((w) => `${w.to} (${w.at})`).join(', ') : 'Not sent'],
           ...((x.edits || []).length ? [['Corrections', x.edits!.map((e) => `${dt(e.at)}: ${e.t}`).join('; ')] as [string, string]] : []),
         ]} />
@@ -605,7 +599,7 @@ function Sheet({ x }: { x: Dispatch }) {
         <tr><td><b>Sauda no.</b></td><td>{x.sauda}</td><td><b>Total amount</b></td><td className="n">{f2(c.gross)}</td><td><b>Total</b></td><td className="n">{f2(c.total)}</td></tr>
         <tr><td><b>WhatsApp</b></td><td>{waSentText(x) || '—'}</td><td><b>Freight to be deducted</b></td><td className="n">{f2(c.toPay)}</td><td><b>Freight to be added</b></td><td className="n">{f2(c.frAdd)}</td></tr>
         <tr><td></td><td></td><td></td><td></td><td><b>TCS / Other</b></td><td className="n">{f2(d.tcs)} / {f2(d.other)}</td></tr>
-        <tr><td><b>Tally entry</b></td><td>{d.tally ? 'Done' : '—'}</td><td><b>Bill amount</b></td><td className="n"><b>{f2(c.bill)}</b></td><td><b>Round off · Grand total</b></td><td className="n">{f2(c.round)} · <b>{f2(c.grand)}</b></td></tr>
+        <tr><td></td><td></td><td><b>Bill amount</b></td><td className="n"><b>{f2(c.bill)}</b></td><td><b>Round off · Grand total</b></td><td className="n">{f2(c.round)} · <b>{f2(c.grand)}</b></td></tr>
         {c.cdPct ? <tr><td><b>CD</b></td><td>{c.cdPct}% in {c.cdDays || '—'} days</td><td><b>Cash discount</b></td><td className="n">{f2(c.cd)}</td><td><b>Payable after CD</b></td><td className="n">{f2(c.afterCd)}</td></tr> : null}
         <tr><td><b>Maker sign</b></td><td>{d.maker}</td><td><b>Checked by sign</b></td><td colSpan={3}>{d.checker}</td></tr>
       </tbody></table>

@@ -157,7 +157,7 @@ export const newDraft = (schId: string): DispatchDraft => {
   const p = l ? l.party : 'C1';
   return {
     party: p, schs: l ? [l.id] : [], sauda: l ? l.sauda : '', billTo: p, shipTo: 'SAME', truck: '', date: today(), weight: '', frRate: '',
-    adv: 0, bal: 0, gst: C(p).gst, tcs: 0, other: 0, wa: false, tally: false, maker: lastMaker(), checker: '',
+    adv: 0, bal: 0, gst: C(p).gst, tcs: 0, other: 0, wa: false, maker: lastMaker(), checker: '',
     own: !!l && l.items.some((i) => V(i.v).unit === 'ton'), svc: [], waTo: [],
     lines: l ? linesOf(l) : [],
   };
@@ -182,7 +182,7 @@ export const defaultDraft = () => {
 /** The sample truck from the client's dispatch summary Excel (UK06 CB 7977): grand total 3,81,420. */
 export const sampleDraft = () => {
   const d = newDraft('L-0415');
-  Object.assign(d, { truck: 'UK06 CB 7977', weight: 200, frRate: 105, adv: 0, bal: 1500, maker: 'Dispatch desk', checker: 'Accounts', tally: true });
+  Object.assign(d, { truck: 'UK06 CB 7977', weight: 200, frRate: 105, adv: 0, bal: 1500, maker: 'Dispatch desk', checker: 'Accounts' });
   d.date = addDays(-1);
   return d;
 };

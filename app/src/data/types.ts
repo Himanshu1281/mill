@@ -95,7 +95,7 @@ export interface DispatchDraft {
   /** a second loading schedule in the same truck (another sauda of the same party) */
   billTo: string; shipTo: string; truck: string; date: string;
   weight: number | string; frRate: number | string; adv: number | string; bal: number | string; gst: number | string;
-  tcs: number | string; other: number | string; wa: boolean; tally: boolean; maker: string; checker: string;
+  tcs: number | string; other: number | string; wa: boolean; /** old: dispatches no longer go to Tally (only bills will) */ tally?: boolean; maker: string; checker: string;
   own: boolean;
   /** who to send the summary to on WhatsApp when it is saved */
   waTo?: WaTo[];
