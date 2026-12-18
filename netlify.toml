@@ -1,4 +1,5 @@
-# The React + TypeScript app in app/ is built and served. (prototype/ is the earlier single-file version, kept for reference.)
+# The React + TypeScript app in app/ is built and served; its API is the Netlify Function in app/netlify/functions.
+# (prototype/ is the earlier single-file version, kept for reference.)
 [build]
   base = "app"
   command = "npm ci && npm run build"
@@ -6,3 +7,13 @@
 
 [build.environment]
   NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# local: `npx netlify dev` from the repo root serves the app and /api together on http://localhost:8888
+[dev]
+  command = "npx vite --port 5173 --strictPort"
+  targetPort = 5173
+  port = 8888

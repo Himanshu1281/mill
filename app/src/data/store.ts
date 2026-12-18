@@ -1,19 +1,22 @@
 import { useSyncExternalStore } from 'react';
-import { seed } from './seed';
 import type { State } from './types';
 
 /*
- * One in-memory store for the prototype. Pages change `S` in place, then call commit() to redraw.
- * The live system will replace this with API calls; the shapes in types.ts are the contract.
+ * One in-memory store. Pages change `S` in place, then call commit() to redraw;
+ * sync.ts then saves what changed to the server. The shapes in types.ts are the contract.
  */
 // eslint-disable-next-line import/no-mutable-exports
-export let S: State = seed();
+export let S: State = empty();
 let version = 0;
 const subs = new Set<() => void>();
 
+const commitHooks: (() => void)[] = [];
+/** runs after every commit (the save to the server) */
+export const onCommit = (f: () => void) => commitHooks.push(f);
 export const commit = () => {
   version++;
   subs.forEach((f) => f());
+  commitHooks.forEach((f) => f());
 };
 const subscribe = (f: () => void) => {
   subs.add(f);
@@ -28,8 +31,14 @@ export const useStore = () => {
 const resetHooks: (() => void)[] = [];
 /** Code that keeps its own memory (drafts, list searches) registers here to be cleared on reset. */
 export const onReset = (f: () => void) => resetHooks.push(f);
-export const replaceState = (next: State) => {
+/** keepUi: fresh data from the server in the background, so list searches stay */
+export const replaceState = (next: State, keepUi = false) => {
   S = next;
-  resetHooks.forEach((f) => f());
+  if (!keepUi) resetHooks.forEach((f) => f());
   commit();
 };
+
+/** no data: before sign-in, and a new database */
+export function empty(): State {
+  return { cats: [], products: [], variants: [], parties: [], brokers: [], saudas: [], schedules: [], dispatches: [], approvals: [], svcBills: [], seq: { s: 101, l: 1, d: 1, a: 1, sv: 1 } };
+}

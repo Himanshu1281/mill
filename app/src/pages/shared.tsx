@@ -1,18 +1,10 @@
 import type { ReactNode } from 'react';
-import { commit, replaceState, S } from '../data/store';
-import { seed } from '../data/seed';
-import { B, BASIS, bagKg, bal, C, P, partyPan, partyState, pendingEdit, saudaOverdue, seedSample, toTons, TYPE, unitOf, lifted } from '../data/logic';
+import { S } from '../data/store';
+import { B, BASIS, bagKg, bal, C, P, partyPan, partyState, pendingEdit, saudaOverdue, toTons, TYPE, unitOf, lifted } from '../data/logic';
 import type { Sauda, Schedule } from '../data/types';
 import { dt, f0, f2 } from '../lib/format';
-import { closeAllDialogs, DL, openDialog, Tag } from '../ui/kit';
+import { DL, openDialog, Tag } from '../ui/kit';
 
-/** Fresh sample data, with the client's sample truck already dispatched. */
-export const resetData = () => {
-  closeAllDialogs();
-  replaceState(seed());
-  seedSample();
-  commit();
-};
 
 export const saudaStatus = (s: Sauda) => {
   const b = bal(s);

@@ -3,8 +3,10 @@ import logo from './assets/zryth.webp';
 import { useRoute } from './lib/router';
 import { useStore } from './data/store';
 import { alerts, pend } from './data/logic';
-import { closeAllDialogs, DialogHost, Icon, toast, ToastHost } from './ui/kit';
-import { resetData } from './pages/shared';
+import { closeAllDialogs, DialogHost, Icon, ToastHost } from './ui/kit';
+import { auth } from './lib/firebase';
+import { useSaveStatus } from './data/sync';
+import { logOut } from './Root';
 import Dashboard from './pages/Dashboard';
 import { SaudaList, SaudaNew } from './pages/Sauda';
 import { ScheduleList, ScheduleNew, ScheduleView } from './pages/Schedule';
@@ -57,6 +59,13 @@ function Page({ k, arg }: { k: string; arg: string }) {
   }
 }
 
+/** whether the last change has reached the server */
+function SaveBadge() {
+  const st = useSaveStatus();
+  const [t, c] = st === 'saving' ? ['Saving…', 'a'] : st === 'error' ? ['Not saved · retrying', 'w'] : ['All changes saved', 'o'];
+  return <span className={'note save-' + c} role="status">{t}</span>;
+}
+
 export default function App() {
   useStore();
   const [k, arg] = useRoute();
@@ -97,8 +106,8 @@ export default function App() {
             </div>
           ))}
           <div className="sec">
-            <h3 className="grp">Prototype</h3>
-            <ul><li><a href="#" id="reset" onClick={(e) => { e.preventDefault(); resetData(); setMenu(false); toast('Sample data restored'); }}><Icon n="reset" />Reset sample data</a></li></ul>
+            <h3 className="grp">Signed in</h3>
+            <ul><li><a href="#" id="signout" title={auth.currentUser?.email || ''} onClick={(e) => { e.preventDefault(); setMenu(false); logOut(); }}><Icon n="user" />Sign out <span className="note">{auth.currentUser?.email}</span></a></li></ul>
           </div>
         </nav>
       </aside>
@@ -110,12 +119,12 @@ export default function App() {
             <a className="logo" href="#dashboard"><Icon n="package" />Mill Software</a>
           </div>
           <div className="row">
-            <span className="note">Prototype · sample data · resets on refresh</span>
+            <SaveBadge />
           </div>
         </header>
         <main>
           <Page k={k} arg={arg} />
-          <p className="byline">Mill sales prototype · built by <img src={logo} alt="Zryth" /></p>
+          <p className="byline">Mill sales · built by <img src={logo} alt="Zryth" /></p>
         </main>
       </div>
       <DialogHost />

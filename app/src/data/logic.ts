@@ -1,4 +1,5 @@
 import { S } from './store';
+import { userName } from '../lib/firebase';
 import { addDays, clone, dt, f0, f2, r2, today } from '../lib/format';
 import type {
   BasisKey, Broker, Dispatch, DispatchDraft, DraftLine, Party, Product, Sauda, SaudaFields, SaudaType, SchedItem, Schedule, Variant, WaTo,
@@ -126,9 +127,9 @@ export const blankSauda = (): SaudaFields => ({
   items: [{ p: 'P1', rate: '', basis: '50kg' }], loadBy: addDays(10), remark: '', bagKg: 50, date: today(), po: '', by: lastBooker(),
 });
 /** the last name typed in Created by on a dispatch on this computer, so the next dispatch starts with it */
-export const lastMaker = () => { try { return localStorage.getItem('mill.createdBy') || ''; } catch { return ''; } };
+export const lastMaker = () => { try { return localStorage.getItem('mill.createdBy') || userName(); } catch { return userName(); } };
 /** the last name typed in Booked by on this computer, so the next sauda starts with it */
-export const lastBooker = () => { try { return localStorage.getItem('mill.bookedBy') || ''; } catch { return ''; } };
+export const lastBooker = () => { try { return localStorage.getItem('mill.bookedBy') || userName(); } catch { return userName(); } };
 export const diffSauda = (a: SaudaFields, b: SaudaFields) => {
   const L: string[] = [];
   if (a.type !== b.type) L.push(`Type: ${TYPE[a.type]} → ${TYPE[b.type]}`);

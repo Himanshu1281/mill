@@ -59,6 +59,8 @@ export function closeDialog(id: number) {
   if (d.opener instanceof HTMLElement && d.opener.isConnected) d.opener.focus({ preventScroll: true });
   d.onClose?.();
 }
+/** a dialog is open (the user may be in the middle of something) */
+export const dialogsOpen = () => dlgStore.get().length > 0;
 export const closeAllDialogs = () => [...dlgStore.get()].reverse().forEach((d) => closeDialog(d.id));
 /** Change a dialog's title / size after it opened (e.g. a type picker that turns into a form). */
 export function updateDialog(id: number, patch: Partial<Pick<Dlg, 'title' | 'desc' | 'size'>>) {
