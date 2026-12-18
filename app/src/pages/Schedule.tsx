@@ -114,6 +114,7 @@ function SchedForm({ close }: { close: () => void }) {
   const save = () => {
     if (!L.date) return toast('Enter the loading date');
     if (!L.items.length || L.items.some((i) => !+i.q)) return toast('Enter a quantity for every item');
+    if (L.items.some((i) => +i.q < 0 || +i.rate < 0)) return toast("Quantities and rates can't be negative");
     const id = 'L-0' + S.seq.l++;
     const aps: string[] = [];
     for (const x of iss.filter((x) => x.k === 'var')) {
@@ -189,10 +190,10 @@ function SchedForm({ close }: { close: () => void }) {
                 return (
                   <tr key={i}>
                     <td><Combo noun="variant" label="Item" value={it.v} options={allowed.map((o) => ({ v: o.id, t: vName(o) }))} onChange={(x) => setItem(i, { v: x })} /></td>
-                    <td className="n"><span className="fld"><input className="num" type="number" inputMode="decimal" aria-label="Quantity" value={it.q} onChange={(e) => setItem(i, { q: e.target.value })} />
+                    <td className="n"><span className="fld"><input className="num" type="number" min={0} inputMode="decimal" aria-label="Quantity" value={it.q} onChange={(e) => setItem(i, { q: e.target.value })} />
                       {v.unit === 'ton' ? <span className="below">in tons</span> : null}</span></td>
                     <td className="n">{f2((+it.q || 0) * (v.unit === 'ton' ? 10 : v.qtl))}</td>
-                    <td className="n"><input className="num" type="number" inputMode="decimal" aria-label="Rate" placeholder="Optional" value={it.rate} onChange={(e) => setItem(i, { rate: e.target.value })} /></td>
+                    <td className="n"><input className="num" type="number" min={0} inputMode="decimal" aria-label="Rate" placeholder="Optional" value={it.rate} onChange={(e) => setItem(i, { rate: e.target.value })} /></td>
                     <td><button className="sm ghost" onClick={() => set({ items: L.items.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
                   </tr>
                 );

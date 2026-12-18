@@ -36,13 +36,18 @@ const productDialog = (p: Product | null) => {
     { k: 'hsn', label: 'HSN', value: p?.hsn, ph: 'e.g. 1101' },
     { k: 'cat', label: 'Category', type: 'select', combo: 'category', value: p?.cat || S.cats[0], opts: S.cats.map((c) => [c, c]) },
     { k: 'newcat', label: 'Or new category', span: true, ph: 'Optional: type a new category' },
+    { k: 'svch', label: 'Services only (e.g. Grinding): how it is billed in Service bills', type: 'heading' },
+    { k: 'svcUnit', label: 'Billed per (unit)', value: p?.svcUnit, ph: 'e.g. qtl, bag, trip; blank = fixed amount' },
+    { k: 'svcTax', label: 'GST on this service (%)', type: 'number', value: p?.svcTax ?? '', ph: 'e.g. 5' },
   ],
   save: (v) => {
     if (S.products.some((x) => x !== p && x.name.toLowerCase() === v.name.toLowerCase())) return { err: `A product named ${v.name} already exists` };
     const cat = v.newcat || v.cat;
     if (v.newcat && !S.cats.includes(v.newcat)) S.cats.push(v.newcat);
-    if (p) return saveMaster('Product edit', p, { name: v.name, hsn: v.hsn, cat }, inUse);
-    S.products.push({ id: 'P' + Date.now(), name: v.name, hsn: v.hsn, cat });
+    if (+v.svcTax < 0) return { err: "GST can't be negative" };
+    const svc = cat === 'Services' ? { svcUnit: v.svcUnit || '', svcTax: v.svcTax === '' ? '' : +v.svcTax } : {};
+    if (p) return saveMaster('Product edit', p, { name: v.name, hsn: v.hsn, cat, ...svc }, inUse);
+    S.products.push({ id: 'P' + Date.now(), name: v.name, hsn: v.hsn, cat, ...svc });
     commit();
     return `Product ${v.name} created`;
   },
@@ -115,7 +120,7 @@ export default function Products() {
                 ))}</tbody>
               </table>
             </div>
-          ) : <p className="note">{p.cat === 'Services' ? 'Service item, added at billing.' : 'No variants yet.'}</p>}
+          ) : <p className="note">{p.cat === 'Services' ? `Service, billed in Service bills${p.svcUnit ? ` per ${p.svcUnit}` : ' as a fixed amount'}${p.svcTax !== undefined && p.svcTax !== '' ? ` · GST ${p.svcTax}%` : ''}.` : 'No variants yet.'}</p>}
         </div>
       ),
     };

@@ -17,7 +17,7 @@ export const NEW_SAUDA: { draft: SaudaFields | null; back: string; ret: string; 
 interface Ctx { edit?: boolean; page?: boolean; from?: string; onDone: (id: string | null) => void; back?: () => void }
 
 export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; ctx: Ctx }) {
-  const [F, setF] = useState<SaudaFields>(() => clone(base));
+  const [F, setF] = useState<SaudaFields>(() => ({ date: today(), po: '', ...clone(base) }));
   const [reason, setReason] = useState('');
   const set = (patch: Partial<SaudaFields>) => setF((f) => {
     const n = { ...f, ...patch };
@@ -38,6 +38,8 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
     if (!+F.qty) return toast('Enter the quantity');
     if (F.type === 'truck' && !+F.truckWt) return toast('Enter the approx. weight per truck');
     if (F.type === 'bags' && !+(F.bagKg ?? 0)) return toast('Enter the weight of one bag');
+    if (+F.qty < 0 || +(F.bagKg ?? 0) < 0 || +F.truckWt < 0 || F.items.some((i) => +i.rate < 0)) return toast("Quantities and rates can't be negative");
+    if (!F.date) return toast('Enter the sauda date');
     if (!F.items.length || F.items.some((i) => !+i.rate)) return toast('Enter a rate for every product');
     if (new Set(F.items.map((i) => i.p)).size !== F.items.length) return toast('The same product is listed twice');
     const out: SaudaFields = { ...F, qty: +F.qty, truckWt: F.type === 'truck' ? +F.truckWt : '', bagKg: F.type === 'bags' ? +(F.bagKg ?? 0) : undefined, items: F.items.map((i) => ({ ...i, rate: +i.rate })) };
@@ -49,7 +51,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
       if (br.series) br.next = (br.next || 1) + 1;
       /* A new sauda goes to Approvals; work on it is not held up, but it shows Not approved yet until approved. */
       const aid = nextApprovalId();
-      S.saudas.push({ ...out, id, date: today(), status: 'Open', approved: false, history: [{ at: today(), by: 'Booked', lines: ['Sauda booked, sent for approval (' + aid + ')'] }] });
+      S.saudas.push({ ...out, id, date: out.date || today(), status: 'Open', approved: false, history: [{ at: today(), by: 'Booked', lines: ['Sauda booked, sent for approval (' + aid + ')'] }] });
       S.approvals.push({ id: aid, kind: 'New sauda', sauda: id, from: ctx.from || 'Sauda booking', at: today(), status: 'Pending', changes: null,
         lines: [`${C(out.party).name} · ${TYPE[out.type]} · ${f0(out.qty)} ${out.type === 'bags' ? 'bags' : out.type === 'ton' ? 't' : 'trucks'} · ${out.terms}`] });
       commit();
@@ -76,6 +78,8 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
     <>
       {partyField}
       <label>Location<input disabled value={C(F.party).loc || ''} placeholder="Select a party first" /></label>
+      <label>Sauda date *<input type="date" value={F.date || ''} onChange={(e) => set({ date: e.target.value })} /></label>
+      <label>Party PO no.<input value={F.po || ''} placeholder="Optional, the party's purchase order" onChange={(e) => set({ po: e.target.value })} /></label>
       <label>Lift-by date *<input type="date" value={F.loadBy} onChange={(e) => set({ loadBy: e.target.value })} />
         <span className="note">Saudas past this date go to the top of the sauda list until lifted or closed.</span></label>
     </>
@@ -86,17 +90,17 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
         <Combo noun="broker" label="Broker" value={F.broker} pinned={[{ v: '', t: 'Direct, no broker' }]} options={byName(S.brokers).map((b) => ({ v: b.id, t: b.name }))} onChange={(v) => set({ broker: v })} />
       </label>
       <label>{F.type === 'bags' ? 'Total bags (all items)' : F.type === 'ton' ? 'Quantity (t)' : 'Number of trucks'} *
-        <input type="number" inputMode="decimal" value={F.qty} onChange={(e) => set({ qty: e.target.value })} />
+        <input type="number" min={0} inputMode="decimal" value={F.qty} onChange={(e) => set({ qty: e.target.value })} />
         <span className="note">{est}</span></label>
       {F.type === 'bags' ? (
         <label>Weight of one bag (kg) *
-          <input type="number" inputMode="decimal" value={F.bagKg ?? ''} placeholder="e.g. 44, 49 or 50" onChange={(e) => set({ bagKg: e.target.value })} />
+          <input type="number" min={0} inputMode="decimal" value={F.bagKg ?? ''} placeholder="e.g. 44, 49 or 50" onChange={(e) => set({ bagKg: e.target.value })} />
           <span className="note">The sauda goes down by weight, so bags of another size count in that ratio.</span></label>
       ) : null}
       {F.type === 'truck' ? (
         <label>Approx. weight per truck *
           <div className="row" style={{ flexWrap: 'nowrap' }}>
-            <input type="number" inputMode="decimal" value={F.truckWt} onChange={(e) => set({ truckWt: e.target.value })} />
+            <input type="number" min={0} inputMode="decimal" value={F.truckWt} onChange={(e) => set({ truckWt: e.target.value })} />
             <select style={{ width: 120 }} value={F.truckUnit} onChange={(e) => set({ truckUnit: e.target.value as SaudaFields['truckUnit'] })}><option>ton</option><option>quintal</option></select>
           </div></label>
       ) : null}
@@ -120,7 +124,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
           {F.items.length ? F.items.map((it, i) => (
             <tr key={i}>
               <td><Combo noun="product" label="Item" value={it.p} options={sellable.map((p) => ({ v: p.id, t: p.name }))} onChange={(v) => setItem(i, { p: v })} /></td>
-              <td className="n"><input className="num" type="number" inputMode="decimal" value={it.rate} placeholder="0.00" aria-label="Rate" onChange={(e) => setItem(i, { rate: e.target.value })} /></td>
+              <td className="n"><input className="num" type="number" min={0} inputMode="decimal" value={it.rate} placeholder="0.00" aria-label="Rate" onChange={(e) => setItem(i, { rate: e.target.value })} /></td>
               <td><select value={it.basis} aria-label="Rate basis" onChange={(e) => setItem(i, { basis: e.target.value as BasisKey })}>
                 {Object.entries(BASIS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></td>
               <td><button className="sm ghost" onClick={() => set({ items: F.items.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>

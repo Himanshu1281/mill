@@ -511,3 +511,27 @@ aside .brand{position:relative}
 /* the admin CD change under the CD line of a dispatch */
 .cdrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 8px}
 
+
+/* the bill in the client's format (WhatsApp / PDF) */
+.bill{min-width:560px;font-size:13px}
+.bill .bill-h{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px;border:1.5px solid #222;border-bottom:0;text-align:center}
+.bill .bill-h b:first-child{font-size:16px;letter-spacing:.02em}
+.bill table{width:100%;border-collapse:collapse}
+.bill td{border:1px solid #222;padding:4px 8px}
+.bill td.n{text-align:right;font-variant-numeric:tabular-nums}
+.bill tr.bh td{font-weight:700;text-align:center;background:#f3f4f6}
+.bill tr.bt td{border-top:1.5px solid #222}
+.bill tr.big td{font-size:15px}
+/* a dispatch line someone changed: the whole row is tinted, the tag says who */
+tr.edrow>td{background:#fff7e6}
+.tagbtn{all:unset;cursor:pointer}
+.tagbtn:focus-visible{outline:2px solid var(--brand,#2563eb);outline-offset:2px;border-radius:6px}
+@media print{
+ body.print-bill *{visibility:hidden}
+ body.print-bill .billprint,body.print-bill .billprint *{visibility:visible}
+ body.print-bill .billprint{position:absolute;left:0;top:0;width:100%;min-width:0}
+}
+/* freight choices: title over its explanation; the note stays readable on the selected choice */
+.fropts label{align-items:flex-start}
+.fropts label>span{display:flex;flex-direction:column;gap:2px}
+.radio label:has(input:checked) .note{color:inherit;opacity:.9}

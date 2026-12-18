@@ -16,8 +16,8 @@ const act = (id: string, ok: boolean) => {
     if (s) {
       if (ok) {
         if (a.changes) {
-          const { type, broker, qty, truckWt, truckUnit, terms, items, loadBy, remark, bagKg } = a.changes;
-          Object.assign(s, { type, broker, qty, truckWt, truckUnit, terms, items, loadBy, remark, bagKg });
+          const { type, broker, qty, truckWt, truckUnit, terms, items, loadBy, remark, bagKg, date, po } = a.changes;
+          Object.assign(s, { type, broker, qty, truckWt, truckUnit, terms, items, loadBy, remark, bagKg, po, ...(date ? { date } : {}) });
         } else if (a.lines[0]?.startsWith('Rate: Chakki Atta')) {
           const it = s.items.find((i) => i.p === 'P1');
           if (it) it.rate = 2950; // the sample request

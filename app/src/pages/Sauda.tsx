@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { commit, S, useStore } from '../data/store';
 import {
-  B, BASIS, bal, blankSauda, byName, C, partyOpts, pName, dispOf, lifted, P, pendingEdit, pendSched, SAUDA_NOTE, saudaOverdue, saudaStatusKey, SD, toTons, TYPE, unitOf, V,
+  B, BASIS, bal, blankSauda, byName, C, partyOpts, pName, dispOf, lifted, P, pendingEdit, pendSched, SAUDA_NOTE, saudaOverdue, saudaStatusKey, saudaWaText, SD, toTons, TYPE, unitOf, V,
 } from '../data/logic';
-import type { Sauda, SaudaType } from '../data/types';
+import type { Sauda, SaudaType, WaTo } from '../data/types';
 import { dt, f0, f2, r2, today } from '../lib/format';
 import { go } from '../lib/router';
 import { blockedDialog, confirmDialog, DL, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
@@ -14,7 +14,7 @@ import { NEW_SAUDA, SaudaForm, saudaDialog } from './saudaForm';
 /* ---------- the sauda table, shared with the dashboard ---------- */
 export function SaudaHead({ short }: { short?: boolean }) {
   return (
-    <tr><th>Sauda</th><th>Party</th><th>Broker</th><th>Type</th><th>Booked</th><th className="n">Booked (t)</th><th className="n">Lifted (t)</th>
+    <tr><th>Sauda</th><th>Party</th><th>Party PO no.</th><th>Broker</th><th>Type</th><th>Booked</th><th className="n">Booked (t)</th><th className="n">Lifted (t)</th>
       <th className="n">Balance (t)</th><th>Progress</th><th>Lift-by date</th><th>Status</th>{short ? null : <th className="r">Actions</th>}</tr>
   );
 }
@@ -35,7 +35,7 @@ export function SaudaRow({ s, short }: { s: Sauda; short?: boolean }) {
   const none = l.u === 0;
   return (
     <tr>
-      <td><b>{s.id}</b></td><td>{pName(s.party)}</td><td>{B(s.broker).name || <span className="note">Direct</span>}</td><td>{TYPE[s.type]}</td><td>{bookedText(s)}</td>
+      <td><b>{s.id}</b><div className="note">{dt(s.date)}</div></td><td>{pName(s.party)}</td><td>{s.po || <span className="note">—</span>}</td><td>{B(s.broker).name || <span className="note">Direct</span>}</td><td>{TYPE[s.type]}</td><td>{bookedText(s)}</td>
       <td className="n">{approx(s).trim()}{f0(bt)}</td><td className="n">{f0(l.t)}</td>
       <td className="n"><b>{approx(s).trim()}{f0(Math.max(0, b.t))}</b></td>
       <td><div className="bar"><i style={{ width: pc + '%' }} /></div></td>
@@ -106,6 +106,7 @@ export function saudaView(s0: Sauda) {
           </div>
           <div className="dlg-foot">
             <button className="ghost" onClick={close}>Close</button>
+            <button className="ghost" onClick={() => saudaWaDialog(s)}><Icon n="send" />Send on WhatsApp</button>
             {s.status === 'Open' ? <button className="danger" onClick={() => { close(); endSauda(s); }}><EndLabel s={s} /></button> : null}
             {s.status === 'Open' && !pendingEdit(s.id) ? <button onClick={() => { close(); saudaDialog(s); }}><Icon n="pencil" />Edit</button> : null}
           </div>
@@ -115,6 +116,59 @@ export function saudaView(s0: Sauda) {
   });
 }
 
+/* ---------- Sauda on WhatsApp: the confirmation to the party, broker or admin group, with a PDF ---------- */
+const SWA_TO: WaTo[] = ['Party', 'Broker', 'Admin group'];
+export const saudaWaDialog = (s: Sauda) => openDialog({
+  title: `Send sauda ${s.id} on WhatsApp`, desc: 'Choose who gets the sauda confirmation. You can send it again later.', size: 'md',
+  body: (close) => <SaudaWa s={s} close={close} />,
+});
+function SaudaWa({ s, close }: { s: Sauda; close: () => void }) {
+  const [to, setTo] = useState<WaTo[]>(['Party']);
+  const [pdf, setPdf] = useState(true);
+  const who: Record<WaTo, string> = {
+    Party: `${C(s.party).name}${C(s.party).phone ? ' · ' + C(s.party).phone : ''}`,
+    Broker: s.broker ? `${B(s.broker).name}${B(s.broker).phone ? ' · ' + B(s.broker).phone : ''}` : 'Direct, no broker',
+    'Admin group': 'Company WhatsApp group',
+  };
+  const send = () => {
+    if (!to.length) return toast('Choose who to send it to');
+    const n = new Date();
+    const at = `${dt(today())} ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
+    s.wa = [...(s.wa || []), ...to.map((t) => ({ to: t, at }))];
+    commit();
+    close();
+    toast(`Sauda ${s.id} sent to ${to.join(', ')}${pdf ? ' with the PDF' : ''} (simulated)`);
+  };
+  const print = () => {
+    document.body.classList.add('print-bill');
+    const done = () => { document.body.classList.remove('print-bill'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    window.print();
+    setTimeout(done, 1500);
+  };
+  return (
+    <>
+      <div className="dlg-body">
+        <div className="radio col">
+          {SWA_TO.map((t) => (
+            <label key={t}><input type="checkbox" disabled={t === 'Broker' && !s.broker} checked={to.includes(t)}
+              onChange={(e) => setTo(e.target.checked ? [...to, t] : to.filter((y) => y !== t))} /><b>{t}</b>&nbsp;<span className="note">{who[t]}</span></label>
+          ))}
+        </div>
+        <h4 style={{ margin: '16px 0 6px' }}>Sent before</h4>
+        {s.wa?.length ? s.wa.map((w, i) => <div key={i} className="note">{w.to} · {w.at}</div>) : <p className="note" style={{ margin: 0 }}>Not sent yet.</p>}
+        <h4 style={{ margin: '16px 0 6px' }}>Message</h4>
+        <pre className="wamsg billprint">{saudaWaText(s)}</pre>
+        <div className="radio" style={{ marginTop: 10 }}>
+          <label><input type="checkbox" checked={pdf} onChange={(e) => setPdf(e.target.checked)} />Attach the sauda as a PDF</label>
+          <button type="button" className="sm ghost" onClick={print}><Icon n="download" />See the PDF</button>
+        </div>
+      </div>
+      <div className="dlg-foot"><button className="ghost" onClick={close}>Cancel</button><button onClick={send}><Icon n="send" />Send</button></div>
+    </>
+  );
+}
+
 /* ---------- Sauda list ---------- */
 export function SaudaList() {
   useStore();
@@ -122,20 +176,20 @@ export function SaudaList() {
   const order = S.saudas.slice().reverse().sort((a, b) => +saudaOverdue(b) - +saudaOverdue(a));
   const items: Item[] = order.map((s) => ({
     key: s.id, f: { party: s.party, broker: s.broker || '-', status: saudaStatusKey(s), type: s.type, loadBy: s.loadBy },
-    text: [s.id, C(s.party).name, C(s.party).nick || '', TYPE[s.type], B(s.broker).name, ...s.items.map((i) => P(i.p).name)].join(' '),
+    text: [s.id, s.po || '', C(s.party).name, C(s.party).nick || '', TYPE[s.type], B(s.broker).name, ...s.items.map((i) => P(i.p).name)].join(' '),
     node: <SaudaRow s={s} />,
   }));
   return (
     <>
       <PageHead title="Sauda booking" lead="Book a deal by truck, ton or bags with base product rates. Any edit after booking needs approval.">
         <IOButtons name="saudas" what="saudas"
-          head={['Sauda', 'Booked on', 'Party', 'Broker', 'Type', 'Quantity', 'Unit', 'Booked (t)', 'Lifted (t)', 'Balance (t)', 'Terms', 'Lift-by date', 'Status', 'Item rates']}
-          rows={() => S.saudas.map((s) => [s.id, dt(s.date), C(s.party).name, B(s.broker).name || 'Direct', TYPE[s.type], s.qty, unitOf(s), r2(toTons(s, s.qty)), r2(lifted(s).t),
+          head={['Sauda', 'Sauda date', 'Party', 'Party PO no.', 'Broker', 'Type', 'Quantity', 'Unit', 'Booked (t)', 'Lifted (t)', 'Balance (t)', 'Terms', 'Lift-by date', 'Status', 'Item rates']}
+          rows={() => S.saudas.map((s) => [s.id, dt(s.date), C(s.party).name, s.po || '', B(s.broker).name || 'Direct', TYPE[s.type], s.qty, unitOf(s), r2(toTons(s, s.qty)), r2(lifted(s).t),
             r2(Math.max(0, bal(s).t)), s.terms, dt(s.loadBy), bal(s).u <= 0 && s.status === 'Open' ? 'Completed' : s.status,
             s.items.map((i) => `${P(i.p).name} ₹${i.rate} ${BASIS[i.basis][0]}`).join('; ')])} />
         <button onClick={() => saudaDialog(null)}><Icon n="plus" />Create New Sauda</button>
       </PageHead>
-      <ListPage k="sauda" ph="Sauda number, party, broker or item…" title="Saudas (in tons)" what="saudas" ncol={12} empty="No saudas yet." note={SAUDA_NOTE}
+      <ListPage k="sauda" ph="Sauda number, party, broker or item…" title="Saudas (in tons)" what="saudas" ncol={13} empty="No saudas yet." note={SAUDA_NOTE}
         head={<SaudaHead />} items={items}
         filters={[
           { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) },

@@ -13,10 +13,11 @@ import Approvals from './pages/Approvals';
 import Products from './pages/Products';
 import Parties from './pages/Parties';
 import Brokers from './pages/Brokers';
+import { ServiceBills } from './pages/Services';
 
 const NAV: [string, [string, string][]][] = [
   ['Overview', [['dashboard', 'Booking dashboard']]],
-  ['Sales', [['sauda', 'Sauda booking'], ['schedule', 'Loading schedule'], ['dispatch', 'Dispatch summary']]],
+  ['Sales', [['sauda', 'Sauda booking'], ['schedule', 'Loading schedule'], ['dispatch', 'Dispatch summary'], ['services', 'Service bills']]],
   ['Approvals', [['approvals', 'Approvals']]],
   ['Sales masters', [['products', 'Products & variants'], ['parties', 'Parties'], ['brokers', 'Brokers']]],
 ];
@@ -39,6 +40,7 @@ function Page({ k, arg }: { k: string; arg: string }) {
     case 'schedule-view': return <ScheduleView id={arg} />;
     case 'schedule-new': return <ScheduleNew />;
     case 'dispatch': return <DispatchList />;
+    case 'services': return <ServiceBills />;
     case 'dispatch-view': return <DispatchView id={arg} />;
     case 'dispatch-new': return <DispatchNew arg={arg} />;
     case 'approvals': return <Approvals />;

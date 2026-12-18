@@ -4,9 +4,10 @@ import type {
   BasisKey, Broker, Dispatch, DispatchDraft, DraftLine, Party, Product, Sauda, SaudaFields, SaudaType, SchedItem, Schedule, Variant, WaTo,
 } from './types';
 
-export const BASIS: Record<BasisKey, [string, number]> = {
+/** label, the weight the rate is for (kg), and kg added to the bag weight (per quintal + 1 kg: rate ÷ 100 × (bag kg + 1)) */
+export const BASIS: Record<BasisKey, [string, number, number?]> = {
   qtl: ['per quintal', 100], '50kg': ['per 50 kg', 50], '49kg': ['per 49 kg', 49], '48kg': ['per 48 kg', 48], '45kg': ['per 45 kg', 45],
-  '44kg': ['per 44 kg', 44], '88kg': ['per 88 kg', 88], '89kg': ['per 89 kg', 89], qtl1: ['per qtl + 1 kg', 101], qtl2: ['per qtl + 2 kg', 102],
+  '44kg': ['per 44 kg', 44], '88kg': ['per 88 kg', 88], '89kg': ['per 89 kg', 89], qtl1: ['per quintal + 1 kg', 100, 1], qtl2: ['per quintal + 2 kg', 100, 2],
 };
 export const TYPE: Record<SaudaType, string> = { truck: 'By truck', ton: 'By ton', bags: 'By bags' };
 /** kg in one bag of a by-bags sauda (50 kg if not given) */
@@ -102,7 +103,7 @@ export const partyPan = (c: Party) => c.pan || fromGst(c.gstin).pan;
 /* ---------- sauda edits: what changed, in words ---------- */
 export const blankSauda = (): SaudaFields => ({
   type: 'ton', party: '', broker: '', qty: '', truckWt: 17, truckUnit: 'ton', terms: 'Ex-Mill',
-  items: [{ p: 'P1', rate: '', basis: '50kg' }], loadBy: addDays(10), remark: '', bagKg: 50,
+  items: [{ p: 'P1', rate: '', basis: '50kg' }], loadBy: addDays(10), remark: '', bagKg: 50, date: today(), po: '',
 });
 export const diffSauda = (a: SaudaFields, b: SaudaFields) => {
   const L: string[] = [];
@@ -113,6 +114,8 @@ export const diffSauda = (a: SaudaFields, b: SaudaFields) => {
     L.push(`Weight per truck: ${a.truckWt || '—'} ${a.truckUnit} → ${b.truckWt} ${b.truckUnit}`);
   if (a.broker !== b.broker) L.push(`Broker: ${B(a.broker).name || 'Direct'} → ${B(b.broker).name || 'Direct'}`);
   if (a.terms !== b.terms) L.push(`Terms: ${a.terms} → ${b.terms}`);
+  if ((a.date || '') !== (b.date || '') && b.date) L.push(`Sauda date: ${dt(a.date || '')} → ${dt(b.date)}`);
+  if ((a.po || '') !== (b.po || '')) L.push(`Party PO no.: ${a.po || '—'} → ${b.po || '—'}`);
   if (a.loadBy !== b.loadBy) L.push(`Lift-by date: ${dt(a.loadBy)} → ${dt(b.loadBy)}`);
   for (const it of b.items) {
     const o = a.items.find((x) => x.p === it.p);
@@ -195,8 +198,8 @@ export const calc = (d: DispatchDraft) => {
     /* Katte is added after the rate is turned into the bag's weight; a bag of small packs adds it per pack. */
     const katte = l.smp ? 0 : v.packs ? katteOf(v.packQtl || 0, v.katte) * v.packs : v.unit === 'bag' ? katteOf(v.qtl, v.katte) : 0;
     const kg = kgOf(v);
-    const bk = BASIS[basis]?.[1] || kg;
-    const rpu = l.smp ? r2(base) : r2(r2((base / bk) * kg) + katte);
+    const bk = BASIS[basis]?.[1] || kg, plus = BASIS[basis]?.[2] || 0;
+    const rpu = l.smp ? r2(base) : r2(r2((base / bk) * (kg + plus)) + katte);
     const g = v.tax ? +d.gst : 0;
     const rg = rpu * (1 + g / 100);
     return { ...l, v, sx, si, base, basis, katte, rpu, rg: v.tax ? r2(rg) : null, rgRaw: v.tax ? rg : rpu, wt: (+l.act || 0) * v.qtl, fpb: 0, net: 0, amt: 0 };
@@ -204,10 +207,12 @@ export const calc = (d: DispatchDraft) => {
   const totWt = lines.reduce((a, l) => a + l.wt, 0);
   const frTotal = exmill ? 0 : (+d.weight || 0) * (+d.frRate || 0);
   const toPay = exmill || d.own ? 0 : Math.max(0, frTotal - (+d.adv || 0) - (+d.bal || 0));
+  /* Freight to be deducted (the party pays the trucker) or to be added (we pay and charge the party). */
+  const add = !!d.frAdd && !d.own, sign = add ? 1 : -1;
   const perQ = totWt ? toPay / totWt : 0;
   for (const l of lines) {
     l.fpb = r2(perQ * l.v.qtl);
-    const nr = l.rgRaw - l.fpb;
+    const nr = l.rgRaw + sign * l.fpb;
     l.net = r2(nr);
     l.amt = r2((+l.act || 0) * nr);
   }
@@ -217,13 +222,20 @@ export const calc = (d: DispatchDraft) => {
   const total = r2(lines.reduce((a, l) => a + l.amt, 0) + svcT);
   const pre = total + (+d.tcs || 0) + (+d.other || 0);
   const grand = Math.round(pre);
-  const bill = r2(gross - toPay);
-  /* Cash discount from the party master, if paid within the CD days. Shown, not deducted; the exact CD formula comes from the client. */
+  const bill = r2(gross + sign * toPay);
+  /* The bill as the client sends it: total before freight and GST, CD on that total (to the rupee), GST, freight, round off. */
+  const sub = r2(lines.reduce((a, l) => a + (+l.act || 0) * l.rpu, 0));
+  const gstAmt = r2(gross - svcT - sub);
+  const supply = r2(lines.reduce((a, l) => a + (l.v.tax ? 0 : (+l.act || 0) * l.rpu), 0));
+  const taxable = r2(sub - supply);
   const cdPct = d.cdPct ?? +(party.cd || 0);
-  const cd = cdPct ? r2((bill * cdPct) / 100) : 0;
+  const cd = cdPct ? Math.round((sub * cdPct) / 100) : 0;
+  const preRec = bill - cd + (+d.tcs || 0) + (+d.other || 0);
+  const receive = Math.round(preRec);
   return {
     s, sds, exmill, lines, totWt, frTotal, toPay, perQ, gross: r2(gross), bill, total, round: r2(grand - pre), grand, svc, svcT,
-    cdPct, cdDays: d.cdDays ?? +(party.cdDays || 0), cd, afterCd: r2(bill - cd),
+    cdPct, cdDays: d.cdDays ?? +(party.cdDays || 0), cd, afterCd: receive, receive, recRound: r2(receive - preRec),
+    sub, gstAmt, supply, taxable, frAdd: add,
     bags: lines.reduce((a, l) => a + (l.v.unit === 'bag' ? +l.act || 0 : 0), 0),
   };
 };
@@ -245,6 +257,12 @@ export const saveDispatch = (d0: DispatchDraft, state: 'Draft' | 'Final' = 'Fina
     bags: c.bags, weight: r2(c.totWt), grand: c.grand, draft: clone(d), state,
     finalAt: state === 'Final' ? was?.finalAt || Date.now() : undefined,
   };
+  /* Bill of supply number for every final dispatch; a tax invoice number too if any item has GST. */
+  if (state === 'Final') {
+    const fy = (() => { const [y, m] = d.date.split('-').map(Number); const a = m >= 4 ? y : y - 1; return `${String(a).slice(2)}-${String(a + 1).slice(2)}`; })();
+    rec.draft.billNo = was?.draft.billNo || d0.billNo || `BSCR/${fy}/${S.seq.bs++}`;
+    rec.draft.taxNo = was?.draft.taxNo || d0.taxNo || (c.taxable ? `TIR/${fy}/${S.seq.ti++}` : undefined);
+  }
   let nid = id || '';
   if (was) Object.assign(was, rec);
   else { nid = 'D-' + S.seq.d++; S.dispatches.push({ id: nid, ...rec, wa: [], edits: [] }); }
@@ -258,15 +276,39 @@ export const waSend = (x: Dispatch, to: WaTo[]) => {
   x.draft.wa = true;
 };
 /** The WhatsApp message: product-wise, payment and CD. The client's exact format will replace this. */
+/** the mill's name at the top of bills and messages */
+export const MILL = 'SHEEL CHAND FLOUR MILL RUDRAPUR';
+const dotDate = (s: string) => dt(s).replace(/-/g, '.');
+/** The bill as the client sends it (WhatsApp text and PDF): item, kg, katta, sauda, katte, rate, total; then CD, GST, freight, round off. */
+export const billRows = (c: Calc) => c.lines.filter((l) => +l.act).map((l) => ({
+  item: l.v.name + (l.smp ? ' (sample)' : ''), kg: l.v.qtl, katta: +l.act, sauda: l.smp ? 0 : l.base, katte: l.katte, rate: l.rpu, total: r2((+l.act || 0) * l.rpu), unit: l.v.unit,
+}));
 export const waText = (x: Dispatch) => {
-  const d = x.draft, c = calc(d), p = C(d.party);
-  const L = [`*Dispatch ${x.id}* · ${dt(d.date)}`, `Party: ${p.name}`, `Truck: ${d.truck} · Sauda ${x.sauda}`, ''];
-  for (const l of c.lines) if (+l.act) L.push(`${l.v.name}${l.smp ? ' (sample)' : ''}: ${f0(l.act)} ${l.v.unit === 'ton' ? 't' : 'bags'} × ₹${f2(l.net)} = ₹${f2(l.amt)}`);
-  L.push('', `Total weight: ${f2(c.totWt)} qtl`, `Bill amount: ₹${f2(c.bill)}`);
-  if (c.toPay) L.push(`Freight to pay (trucker): ₹${f2(c.toPay)}`);
-  L.push(`Grand total: ₹${f2(c.grand)}`);
-  if (c.cdPct) L.push(`CD ${c.cdPct}% if paid within ${c.cdDays || '—'} days: ₹${f2(c.cd)} (pay ₹${f2(c.afterCd)})`);
+  const d = x.draft, c = calc(d), p = C(d.billTo || d.party);
+  const L = [`*${MILL}*`, `*${p.name.toUpperCase()}*`, '',
+    `Date: ${dotDate(d.date)}`, `Bill no.: ${d.billNo || '—'}${d.taxNo ? ` · Tax invoice: ${d.taxNo}` : ''}`,
+    `Truck: ${d.truck || '—'}${d.driver || d.driverPh ? ` · Driver: ${[d.driver, d.driverPh].filter(Boolean).join(', ')}` : ''}`, ''];
+  for (const r of billRows(c)) L.push(`${r.item.toUpperCase()} · ${f2(r.kg)} · ${f0(r.katta)} ${r.unit === 'ton' ? 't' : 'katta'} · sauda ${f0(r.sauda)} · katte ${f2(r.katte)} · rate ${f2(r.rate)} = *₹${f2(r.total)}*`);
+  L.push('', `TOTAL: ₹${f2(c.sub)}`);
+  if (c.cdPct) L.push(`CD ${c.cdPct}%: − ₹${f2(c.cd)}`);
+  if (c.gstAmt) L.push(`TAX INVOICE ${d.gst}%: + ₹${f2(c.gstAmt)}`);
+  if (c.toPay) L.push(`${c.frAdd ? '+ FREIGHT' : '− FREIGHT'}: ₹${f2(c.toPay)}`);
+  if (+d.tcs) L.push(`TCS: ₹${f2(d.tcs)}`);
+  if (+d.other) L.push(`Other: ₹${f2(d.other)}`);
+  L.push(`Round off: ${f2(c.recRound)}`, `*Amount to receive: ₹${f2(c.receive)}*`);
+  if (c.cdPct) L.push(`(CD if paid within ${c.cdDays || '—'} days)`);
   if (p.payDays) L.push(`Payment due in ${p.payDays} days`);
+  return L.join('\n');
+};
+/** the sauda confirmation sent on WhatsApp */
+export const saudaWaText = (s: Sauda) => {
+  const p = C(s.party);
+  const L = [`*${MILL}*`, `*Sauda ${s.id}* · ${dotDate(s.date)}`, `Party: ${p.name}`];
+  if (s.po) L.push(`Your PO no.: ${s.po}`);
+  L.push(`Broker: ${B(s.broker).name || 'Direct'}`, `${TYPE[s.type]}: ${f0(s.qty)} ${unitOf(s)}${s.type === 'bags' ? ` (${bagKg(s)} kg a bag)` : ''} · ${s.terms}`, '');
+  for (const i of s.items) L.push(`${P(i.p).name}: ₹${f2(i.rate)} ${BASIS[i.basis][0]}`);
+  L.push('', `Lift by: ${dotDate(s.loadBy)}`);
+  if (s.remark) L.push(`Remark: ${s.remark}`);
   return L.join('\n');
 };
 
@@ -275,7 +317,7 @@ export const usedV = (id: string) =>
   S.schedules.some((l) => l.items.some((i) => i.v === id)) || S.dispatches.some((d) => d.draft.lines.some((i) => i.v === id));
 export const usedP = (id: string) =>
   S.saudas.some((s) => s.items.some((i) => i.p === id)) || S.variants.some((v) => v.p === id && usedV(v.id)) ||
-  S.dispatches.some((d) => (d.draft.svc || []).some((x) => x.p === id));
+  S.dispatches.some((d) => (d.draft.svc || []).some((x) => x.p === id)) || (S.svcBills || []).some((b) => b.lines.some((l) => l.p === id));
 
 /** The client's Excel truck starts out dispatched yesterday (so its 6-hour edit window has closed). */
 export const seedSample = () => {

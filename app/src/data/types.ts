@@ -1,7 +1,11 @@
 export type SaudaType = 'truck' | 'ton' | 'bags';
 export type BasisKey = 'qtl' | '50kg' | '49kg' | '48kg' | '45kg' | '44kg' | '88kg' | '89kg' | 'qtl1' | 'qtl2';
 
-export interface Product { id: string; name: string; hsn: string; cat: string }
+export interface Product {
+  id: string; name: string; hsn: string; cat: string;
+  /** services only: how they are billed (a quantity × rate, or a fixed amount) and their GST % */
+  svcUnit?: string; svcTax?: number | string;
+}
 export interface Variant {
   id: string; p: string; name: string;
   /** bag weight in quintals (10 for a loose ton) */
@@ -42,11 +46,15 @@ export interface SaudaFields {
   items: SaudaItem[]; loadBy: string; remark: string;
   /** by-bags saudas: the weight of one bag in kg (sauda balance goes down by weight) */
   bagKg?: number | string;
+  /** the sauda date (today by default, can be changed) and the party's purchase-order number (optional) */
+  date?: string; po?: string;
 }
 export interface Sauda extends SaudaFields {
   id: string; date: string; status: 'Open' | 'Cancelled' | 'Closed'; history: HistoryEntry[];
   /** a new sauda waits for approval, but work on it is not blocked */
   approved?: boolean | 'rejected';
+  /** sent on WhatsApp */
+  wa?: WaSend[];
 }
 export type SchedStatus = 'Sauda not linked' | 'Waiting for approval' | 'Approved' | 'Rejected' | 'Dispatched';
 export interface SchedItem { v: string; q: number | string; rate?: number | string }
@@ -63,6 +71,8 @@ export interface DraftLine {
   snap?: Variant;
   /** a sample sent with this dispatch: its rate (₹ a bag or pack) is typed in ov; it does not reduce the sauda balance */
   smp?: boolean;
+  /** changes made to this line on the dispatch (rate or quantity), with who made them */
+  eds?: { at: string; by: string; t: string }[];
 }
 export type WaTo = 'Party' | 'Broker' | 'Admin group';
 export interface WaSend { to: WaTo; at: string }
@@ -70,6 +80,12 @@ export interface DispatchDraft {
   party: string;
   /** the loading schedules going in this truck: any number, each from a sauda of the same party */
   schs: string[];
+  /** driver of the truck (optional); the phone goes in the party's WhatsApp message */
+  driver?: string; driverPh?: string;
+  /** freight to be added to the bill (we pay the trucker and charge the party) instead of deducted */
+  frAdd?: boolean;
+  /** bill of supply number (items without GST) and tax invoice number (items with GST), given when made final */
+  billNo?: string; taxNo?: string;
   /** the sauda, when there is no schedule (entered directly) */
   sauda: string;
   /** a second loading schedule in the same truck (another sauda of the same party) */
@@ -101,8 +117,14 @@ export interface Approval {
   status: 'Pending' | 'Approved' | 'Rejected' | 'Withdrawn'; reason?: string;
   changes?: SaudaFields | null; lines: string[];
 }
+/** a bill for services (e.g. grinding), made apart from the dispatch */
+export interface ServiceBill {
+  id: string; date: string; party: string; remark: string;
+  lines: { p: string; q: number | string; rate: number | string }[];
+  wa?: WaSend[];
+}
 export interface State {
   cats: string[]; products: Product[]; variants: Variant[]; parties: Party[]; brokers: Broker[];
-  saudas: Sauda[]; schedules: Schedule[]; dispatches: Dispatch[]; approvals: Approval[];
-  seq: { s: number; l: number; d: number; a: number };
+  saudas: Sauda[]; schedules: Schedule[]; dispatches: Dispatch[]; approvals: Approval[]; svcBills: ServiceBill[];
+  seq: { s: number; l: number; d: number; a: number; bs: number; ti: number; sv: number };
 }
