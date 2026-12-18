@@ -63,7 +63,7 @@ export default function Brokers() {
   }));
   return (
     <>
-      <PageHead title="Brokers" lead="Brokers who book saudas, their commission and sauda number series.">
+      <PageHead title="Brokers" lead="Brokers, commission and sauda series.">
         <IOButtons name="brokers" what="brokers" head={['Broker name', 'Phone', 'Phone 2', 'Phone 3', 'Address', 'Aadhaar', 'PAN', 'Commission', 'Series', 'Saudas']}
           rows={() => S.brokers.map((b) => [b.name, b.phone, b.phone2 || '', b.phone3 || '', b.addr || '', b.aadhaar || '', b.pan || '', b.comm, b.series || '', nS(b.id)])}
           imp={(recs) => {

@@ -36,7 +36,7 @@ export function DispatchList() {
   }));
   return (
     <>
-      <PageHead title="Dispatch summary" lead="Actual loading, freight and bill for one truck. The bill goes to Tally later, from billing.">
+      <PageHead title="Dispatch summary" lead="Loading, freight and bill for each truck.">
         <button className="ghost" onClick={() => dispOpen('sample')}>Check against your Excel (UK06 CB 7977)</button>
         <IOButtons name="dispatches" what="dispatches"
           head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to be deducted', 'Freight to be added', 'Bill amount', 'CD', 'Grand total', 'Amount to receive', 'Driver', 'Driver phone', 'WhatsApp sent to', 'Created by', 'Checked by']}
@@ -170,8 +170,8 @@ export function DispatchNew({ arg }: { arg: string }) {
     [arg]);
   if (arg.startsWith('D-') && !x) return <><PageHead title="Dispatch not found" /><button className="ghost" onClick={() => go('dispatch')}><Icon n="left" />Back to dispatches</button></>;
   const title = !x ? 'Create New Dispatch' : x.state === 'Draft' ? `Draft ${x.id}` : `Correct dispatch ${x.id}`;
-  const lead = !x || x.state === 'Draft' ? 'Actual loading, freight and bill for one truck. The bill goes to Tally later, from billing.'
-    : `Corrections are allowed for ${EDIT_HOURS} hours after saving (${leftText(editLeft(x))} left).`;
+  const lead = !x || x.state === 'Draft' ? 'Loading, freight and bill for one truck.'
+    : `Can be corrected for ${leftText(editLeft(x))}.`;
   return (
     <>
       <PageHead title={title} lead={lead}>

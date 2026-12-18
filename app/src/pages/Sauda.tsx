@@ -181,7 +181,7 @@ export function SaudaList() {
   }));
   return (
     <>
-      <PageHead title="Sauda booking" lead="Book a deal by truck, ton or bags with base product rates. Any edit after booking needs approval.">
+      <PageHead title="Sauda booking" lead="Deals by truck, ton or bags.">
         <IOButtons name="saudas" what="saudas"
           head={['Sauda', 'Sauda date', 'Booked by', 'Party', 'Party PO no.', 'Broker', 'Type', 'Quantity', 'Unit', 'Booked (t)', 'Lifted (t)', 'Balance (t)', 'Terms', 'Lift-by date', 'Status', 'Item rates']}
           rows={() => S.saudas.map((s) => [s.id, dt(s.date), s.by || '', C(s.party).name, s.po || '', B(s.broker).name || 'Direct', TYPE[s.type], s.qty, unitOf(s), r2(toTons(s, s.qty)), r2(lifted(s).t),

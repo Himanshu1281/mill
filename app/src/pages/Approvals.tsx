@@ -46,7 +46,7 @@ export default function Approvals() {
   useStore();
   return (
     <>
-      <PageHead title="Approvals" lead="New saudas, sauda edits, loadings more than 5% over the sauda, and edits to products or variants already in use wait here. A new sauda can be worked on before approval, but stays marked Not approved yet. A change takes effect only once approved; in the live system the approver also gets a WhatsApp alert." />
+      <PageHead title="Approvals" lead="Saudas and changes waiting for approval." />
       <div className="card">
         <h3>Approval requests</h3>
         <div className="scroll">

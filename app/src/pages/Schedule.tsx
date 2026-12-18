@@ -41,7 +41,7 @@ export function ScheduleList() {
   }));
   return (
     <>
-      <PageHead title="Loading schedule" lead="Plan a truck against a sauda: items in bags, loading date and instructions.">
+      <PageHead title="Loading schedule" lead="Trucks planned against a sauda.">
         <IOButtons name="loading_schedules" what="schedules"
           head={['Schedule', 'Loading date', 'Party', 'Sauda', 'Broker', 'Items', 'Bags', 'Weight (qtl)', 'Status', 'Instruction']}
           rows={() => S.schedules.map((l) => [l.id, dt(l.date), C(l.party).name, l.sauda || 'Not linked', B(l.broker).name || 'Direct',
@@ -70,7 +70,7 @@ export function ScheduleNew() {
   useStore();
   return (
     <>
-      <PageHead title="Create New Loading Schedule" lead="Plan a truck against a sauda: items in bags, loading date and instructions.">
+      <PageHead title="Create New Loading Schedule" lead="Plan a truck against a sauda.">
         <button className="ghost" onClick={() => go('schedule')}><Icon n="left" />Back to schedules</button>
       </PageHead>
       <SchedForm close={() => go('schedule')} />

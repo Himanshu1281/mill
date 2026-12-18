@@ -129,7 +129,7 @@ export default function Products() {
   });
   return (
     <>
-      <PageHead title="Products & variants" lead="Base product (primary) → variants (the packing). Bag weight, GST and katte rate flow into dispatch automatically.">
+      <PageHead title="Products & variants" lead="Products and their packings (variants).">
         <IOButtons name="products" what="rows" head={HEAD}
           rows={() => S.products.flatMap((p) => {
             const vs = S.variants.filter((v) => v.p === p.id);

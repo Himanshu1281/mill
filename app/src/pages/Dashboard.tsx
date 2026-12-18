@@ -12,7 +12,7 @@ export default function Dashboard() {
   const al = alerts();
   return (
     <>
-      <PageHead title="Booking dashboard" lead="What is left to lift, what is loading today and what needs approval.">
+      <PageHead title="Booking dashboard" lead="Balance to lift, today's loading and approvals.">
         <button onClick={() => saudaDialog(null)}><Icon n="plus" />Create New Sauda</button>
       </PageHead>
       <div className="kpis">

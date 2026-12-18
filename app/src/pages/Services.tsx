@@ -5,6 +5,7 @@ import type { ServiceBill, WaTo } from '../data/types';
 import { clone, dt, f2, r2, today } from '../lib/format';
 import { Combo } from '../ui/Combo';
 import { confirmDialog, Icon, openDialog, PageHead, toast } from '../ui/kit';
+import { go } from '../lib/router';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
 /* Services (e.g. Grinding) are billed apart from the dispatch: their own bill, quantity × rate or a fixed amount, GST per service. */
@@ -46,19 +47,23 @@ function SvcForm({ base, close }: { base: ServiceBill | null; close: () => void 
   };
   return (
     <>
-      <div className="dlg-body">
-        <div className="grid">
+      <div className="card">
+        <h3 className="ih"><Icon n="services" />Bill details</h3>
+        <div className="grid g3">
           <label>Party *<Combo noun="party" label="Party" value={b.party} options={partyOpts()} onChange={(v) => set({ party: v })} /></label>
           <label>Bill date *<input type="date" value={b.date} onChange={(e) => set({ date: e.target.value })} /></label>
+          <label>Remark<input value={b.remark} placeholder="Optional" onChange={(e) => set({ remark: e.target.value })} /></label>
         </div>
-        <h3 className="sub">Services</h3>
+      </div>
+      <div className="card">
+        <h3 className="ih"><Icon n="services" />Services</h3>
         <div className="scroll">
           <table className="stack">
             <thead><tr><th>Service</th><th className="n">Quantity</th><th className="n">Rate / amount (₹)</th><th className="n">Amount (₹)</th><th className="n">GST (₹)</th><th></th></tr></thead>
             <tbody>
               {c.lines.length ? c.lines.map((l, i) => (
                 <tr key={i}>
-                  <td><Combo noun="service" label="Service" value={l.p} options={svcs.map((p) => ({ v: p.id, t: p.name }))} onChange={(v) => setLine(i, { p: v, rate: P(v).svcRate ?? '' })} /></td>
+                  <td style={{ minWidth: 170 }}><Combo noun="service" label="Service" value={l.p} options={svcs.map((p) => ({ v: p.id, t: p.name }))} onChange={(v) => setLine(i, { p: v, rate: P(v).svcRate ?? '' })} /></td>
                   <td className="n">{l.unit ? <span className="fld"><input className="num" type="number" min={0} inputMode="decimal" aria-label="Quantity" value={l.q} onChange={(e) => setLine(i, { q: e.target.value })} /><span className="below">{l.unit}</span></span> : <span className="note">fixed</span>}</td>
                   <td className="n"><span className="fld"><input className="num" type="number" min={0} inputMode="decimal" aria-label="Rate" value={l.rate} onChange={(e) => setLine(i, { rate: e.target.value })} /><span className="below">{l.unit ? `a ${l.unit}` : 'amount'}</span></span></td>
                   <td className="n">{f2(l.amt)}</td><td className="n">{f2(l.gst)}<span className="note">{l.g ? ` (${l.g}%)` : ''}</span></td>
@@ -69,22 +74,35 @@ function SvcForm({ base, close }: { base: ServiceBill | null; close: () => void 
           </table>
         </div>
         <div className="addrow"><button className="sm ghost" disabled={!svcs.length} onClick={() => set({ lines: [...b.lines, { p: svcs[0].id, q: '', rate: svcs[0].svcRate ?? '' }] })}><Icon n="plus" />Add service</button></div>
-        <label style={{ marginTop: 12 }}>Remark<input value={b.remark} placeholder="Optional" onChange={(e) => set({ remark: e.target.value })} /></label>
-        <div className="tot" style={{ marginTop: 12 }}>
+      </div>
+      <div className="card">
+        <div className="tot">
+          <h3>Totals</h3>
           <div><span>Amount</span><span>{f2(c.sub)}</span></div>
           <div><span>GST</span><span>+ {f2(c.gst)}</span></div>
           <div><span>Round off</span><span>{f2(c.round)}</span></div>
           <div className="big"><span>Total</span><span>{f2(c.total)}</span></div>
         </div>
       </div>
-      <div className="dlg-foot"><button className="ghost" onClick={close}>Cancel</button><button onClick={save}>{base ? 'Save changes' : 'Create Service Bill'}</button></div>
+      <div className="pfoot"><button className="ghost" onClick={close}>Cancel</button><button onClick={save}>{base ? 'Save changes' : 'Create Service Bill'}</button></div>
     </>
   );
 }
-const svcDialog = (b: ServiceBill | null) => openDialog({
-  title: b ? `Edit service bill ${b.id}` : 'Create Service Bill', desc: 'Services such as Grinding, billed apart from the dispatch. Rates and GST come from the service master.', size: 'lg',
-  body: (close) => <SvcForm base={b} close={close} />,
-});
+/* Create / edit a service bill: a full page, like Create Loading Schedule. */
+const svcDialog = (b: ServiceBill | null) => go(b ? 'service-edit/' + b.id : 'service-new');
+export function ServiceNew({ id }: { id?: string }) {
+  useStore();
+  const base = id ? S.svcBills.find((x) => x.id === id) || null : null;
+  if (id && !base) return <PageHead title="Service bill not found" lead={`No service bill ${id}.`}><button className="ghost" onClick={() => go('services')}><Icon n="left" />Back to service summary</button></PageHead>;
+  return (
+    <>
+      <PageHead title={base ? `Edit service bill ${base.id}` : 'Create Service Bill'} lead="Rate and GST come from the service master.">
+        <button className="ghost" onClick={() => go('services')}><Icon n="left" />Back to service summary</button>
+      </PageHead>
+      <SvcForm key={id || 'new'} base={base} close={() => go('services')} />
+    </>
+  );
+}
 const WA: WaTo[] = ['Party', 'Admin group'];
 const svcWa = (b: ServiceBill) => openDialog({
   title: `Send ${b.id} on WhatsApp`, size: 'md',
@@ -122,7 +140,7 @@ export function ServiceBills() {
   });
   return (
     <>
-      <PageHead title="Service summary" lead="Services such as Grinding are billed here, to the party, apart from the dispatch: quantity × rate (the usual rate comes from the service master and can be changed), with each service's GST.">
+      <PageHead title="Service summary" lead="Service bills (e.g. Grinding), separate from dispatch.">
         <IOButtons name="service-bills" what="service bills" head={['Bill', 'Date', 'Party', 'Services', 'Amount', 'GST', 'Total']}
           rows={() => S.svcBills.map((b) => { const c = svcCalc(b); return [b.id, dt(b.date), C(b.party).name, c.lines.map((l) => `${l.name} ${l.unit ? l.q + ' ' + l.unit : ''}`).join('; '), c.sub, c.gst, c.total]; })} />
         <button onClick={() => svcDialog(null)}><Icon n="plus" />Create Service Bill</button>

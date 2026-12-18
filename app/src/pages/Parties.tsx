@@ -151,7 +151,7 @@ export default function Parties() {
   }));
   return (
     <>
-      <PageHead title="Parties" lead="Customers, their GST rate and any katte rate override.">
+      <PageHead title="Parties" lead="Customers, GST and katte rates.">
         <IOButtons name="parties" what="parties" head={HEAD}
           rows={() => S.parties.map((c) => [c.name, c.nick || '', c.gstin || '', partyPan(c), partyState(c), c.loc, c.addr, c.phone || '', c.phone2 || '', c.phone3 || '', c.contact || '', c.contactPh || '',
             c.accountant || '', c.accountantPh || '', c.owners || '', c.payDays ?? '', c.cd ?? '', c.cdDays ?? '', c.gstin ? 'Registered' : 'Unregistered', c.gst,
