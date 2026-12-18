@@ -3,13 +3,13 @@ export type BasisKey = 'qtl' | '50kg' | '49kg' | '48kg' | '45kg' | '44kg' | '88k
 
 export interface Product {
   id: string; name: string; hsn: string; cat: string;
-  /** the name printed on bills (required); the product name is the one used day to day */
-  bill?: string;
   /** services only: the usual amount (a unit rate, or a fixed amount), changeable on the bill; how they are billed (a quantity × rate, or a fixed amount) and their GST % */
   svcUnit?: string; svcTax?: number | string; svcRate?: number | string;
 }
 export interface Variant {
   id: string; p: string; name: string;
+  /** the name printed on bills, e.g. MAIDA IST 49 KG (required; the variant name is the one used day to day) */
+  bill?: string;
   /** bag weight in quintals (10 for a loose ton) */
   qtl: number; colour: string;
   /** bardana weight in quintals */

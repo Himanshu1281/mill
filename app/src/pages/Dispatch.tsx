@@ -24,7 +24,7 @@ export function DispatchList() {
     text: [x.id, dt(x.date), C(x.party).name, C(x.party).nick || '', x.truck, x.sauda, x.sch || '', x.state || 'Final'].join(' '),
     node: (
       <tr><td><b>{x.id}</b></td><td>{dt(x.date)}</td><td>{pName(x.party)}</td><td>{x.truck || <span className="note">—</span>}</td><td>{x.sauda}</td>
-        <td className="n">{f0(x.bags)}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(x.grand)}</td>
+        <td className="n">{f0(x.bags)}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(calc(x.draft).receive)}</td>
         <td>{stateTag(x)}{calc(x.draft).lines.some(isEdited) ? <div><Tag t="edited lines" c="w" /></div> : null}{x.state !== 'Draft' && editLeft(x) > 0 ? <div className="note">editable {leftText(editLeft(x))}</div> : null}</td>
         <td>{x.wa?.length ? <><Tag t="Sent" c="o" /> <span className="note">{waSentText(x)}</span></> : x.state === 'Draft' ? <span className="note">—</span> : <Tag t="Not sent" c="a" />}</td>
         <td>{x.draft.tally ? <Tag t="Posted" c="o" /> : <Tag t="Not posted" c="a" />}</td>
@@ -40,17 +40,17 @@ export function DispatchList() {
       <PageHead title="Dispatch summary" lead="Actual loading, freight and bill for one truck. This is the last step before Tally.">
         <button className="ghost" onClick={() => dispOpen('sample')}>Check against your Excel (UK06 CB 7977)</button>
         <IOButtons name="dispatches" what="dispatches"
-          head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to pay', 'Bill amount', 'CD', 'Grand total', 'Amount to receive', 'Bill no.', 'Tax invoice no.', 'Driver', 'Driver phone', 'WhatsApp sent to', 'Tally', 'Maker', 'Checked by']}
+          head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to be deducted', 'Freight to be added', 'Bill amount', 'CD', 'Grand total', 'Amount to receive', 'Driver', 'Driver phone', 'WhatsApp sent to', 'Tally', 'Maker', 'Checked by']}
           rows={() => S.dispatches.map((x) => {
             const c = calc(x.draft);
-            return [x.id, x.state || 'Final', dt(x.date), C(x.party).name, C(x.draft.billTo).name, x.truck, x.sauda, x.sch || '', x.bags, x.weight, r2(c.toPay), r2(c.bill), c.cd, x.grand, c.receive, x.draft.billNo || '', x.draft.taxNo || '', x.draft.driver || '', x.draft.driverPh || '',
+            return [x.id, x.state || 'Final', dt(x.date), C(x.party).name, C(x.draft.billTo).name, x.truck, x.sauda, x.sch || '', x.bags, x.weight, r2(c.toPay), r2(c.frAdd), r2(c.bill), c.cd, x.grand, c.receive, x.draft.driver || '', x.draft.driverPh || '',
               waSentText(x), x.draft.tally ? 'Posted' : 'Not posted', x.draft.maker || '', x.draft.checker || ''];
           })} />
         <button onClick={() => dispOpen()}><Icon n="plus" />Create New Dispatch</button>
       </PageHead>
       <ListPage k="dispatch" ph="Search dispatches by number, party, truck or sauda…" title="Dispatches" what="dispatches" ncol={12} empty="No dispatches yet." items={items}
         note={`Drafts change nothing until made final. A final dispatch can be corrected for ${EDIT_HOURS} hours after it is saved.`}
-        head={<tr><th>Dispatch</th><th>Dispatch date</th><th>Party</th><th>Truck</th><th>Sauda</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Grand total (₹)</th><th>Status</th><th>WhatsApp</th><th>Tally</th><th className="r">Actions</th></tr>}
+        head={<tr><th>Dispatch</th><th>Dispatch date</th><th>Party</th><th>Truck</th><th>Sauda</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Amount to receive (₹)</th><th>Status</th><th>WhatsApp</th><th>Tally</th><th className="r">Actions</th></tr>}
         filters={[
           { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) },
           { k: 'state', label: 'Status', all: 'All', opts: [['Final', 'Final'], ['Draft', 'Draft']] },
@@ -70,7 +70,7 @@ export const waDialog = (x0: Dispatch) => openDialog({
 function WaBody({ x, close }: { x: Dispatch; close: () => void }) {
   const c = calc(x.draft);
   const brs = [...new Set(c.sds.map((s) => s.broker).filter(Boolean))].map((b) => B(b));
-  const [to, setTo] = useState<WaTo[]>([]);
+  const [to, setTo] = useState<WaTo[]>(['Party']);
   const [pdf, setPdf] = useState(true);
   const who: Record<WaTo, string> = {
     Party: `${C(x.party).name}${C(x.party).phone ? ' · ' + C(x.party).phone : ''}`,
@@ -120,7 +120,7 @@ const nowText = () => { const n = new Date(); return `${dt(today())} ${String(n.
 /** who changed a dispatch line, and what */
 /* An edited line: its rate typed over, its bags different from the schedule, or a logged change. Shown tinted in the form and on the saved dispatch. */
 type CLine = ReturnType<typeof calc>['lines'][number];
-const isEdited = (l: CLine) => l.ov !== '' || (l.sch != null && +l.act !== +l.sch) || !!l.eds?.length;
+const isEdited = (l: CLine) => (l.ov !== '' && !l.smp) || (l.sch != null && +l.act !== +l.sch) || !!l.eds?.length;
 const EdTag = ({ l }: { l: CLine }) => l.eds?.length
   ? <> <button type="button" className="tagbtn noprint" title="See who changed this line" onClick={() => editsDialog(l.v.name, l.eds!)}><Tag t={`edited · ${l.eds[l.eds.length - 1].by}`} c="w" /></button></>
   : isEdited(l) ? <> <span className="noprint"><Tag t="edited" c="w" /></span></> : null;
@@ -248,7 +248,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
 
   const field = (label: string, k: keyof DispatchDraft, o: { type?: string; step?: string; ph?: string; numeric?: boolean } = {}) => (
     <label>{label}<input type={o.type || 'text'} step={o.step} placeholder={o.ph} inputMode={o.numeric ? 'decimal' : undefined} min={o.numeric ? 0 : undefined}
-      value={d[k] as string | number} onChange={(e) => set({ [k]: o.numeric ? num(e.target.value) : e.target.value } as Partial<DispatchDraft>)} /></label>
+      value={(d[k] ?? '') as string | number} onChange={(e) => set({ [k]: o.numeric ? num(e.target.value) : e.target.value } as Partial<DispatchDraft>)} /></label>
   );
   const pOpts = partyOpts();
   const schText = (l: (typeof schs)[number]) => `${l.id} · ${l.sauda || 'no sauda'} · ${dt(l.date)} · ${l.status}`;
@@ -543,7 +543,7 @@ function BillSheet({ x }: { x: Dispatch }) {
           <tr><td><b>TRUCK</b></td><td colSpan={3}>{d.truck || '—'}{d.driver || d.driverPh ? ` · driver ${[d.driver, d.driverPh].filter(Boolean).join(', ')}` : ''}</td><td><b>SAUDA</b></td><td colSpan={2}>{c.sds.map((s) => s.id).join(', ') || '—'}</td></tr>
           <tr className="bh"><td>ITEM</td><td className="n">KG</td><td className="n">KATTA</td><td className="n">SAUDA</td><td className="n">KATTE @</td><td className="n">RATE</td><td className="n">TOTAL</td></tr>
           {rows.map((r, i) => (
-            <tr key={i}><td>{r.item.toUpperCase()}</td><td className="n">{f2(r.kg)}</td><td className="n">{f0(r.katta)}</td><td className="n">{f0(r.sauda)}</td>
+            <tr key={i}><td>{r.item.toUpperCase()}</td><td className="n">{f2(r.kg)}</td><td className="n">{f0(r.katta)}</td><td className="n">{r.sauda ? f0(r.sauda) : '—'}</td>
               <td className="n">{f2(r.katte)}</td><td className="n">{f2(r.rate)}</td><td className="n">{f2(r.total)}</td></tr>
           ))}
           <tr className="bt"><td colSpan={5}></td><td><b>TOTAL</b></td><td className="n"><b>{f2(c.sub)}</b></td></tr>

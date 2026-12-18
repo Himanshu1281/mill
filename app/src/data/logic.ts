@@ -275,11 +275,8 @@ export const waSend = (x: Dispatch, to: WaTo[]) => {
 export const MILL = 'SHEEL CHAND FLOUR MILL RUDRAPUR';
 const dotDate = (s: string) => dt(s).replace(/-/g, '.');
 /** The bill as the client sends it (WhatsApp text and PDF): item, kg, katta, sauda, katte, rate, total; then CD, GST, freight, round off. */
-/** The name on the bill: the product's billing name in place of its day-to-day name (Chakki Atta 49 kg -> CHAKKI ATTA 49 KG). */
-export const billName = (v: Variant) => {
-  const p = P(v.p), b = p.bill || p.name || '';
-  return (v.name.toLowerCase().startsWith((p.name || '').toLowerCase()) ? b + v.name.slice((p.name || '').length) : b + ' ' + v.name).toUpperCase();
-};
+/** The name on the bill: the variant's billing name (e.g. MAIDA IST 49 KG), else its name in capitals. */
+export const billName = (v: Variant) => (v.bill || v.name).toUpperCase();
 export const billRows = (c: Calc) => c.lines.filter((l) => +l.act).map((l) => ({
   item: billName(l.v) + (l.smp ? ' (sample)' : ''), kg: l.v.qtl, katta: +l.act, sauda: l.smp ? 0 : l.base, katte: l.katte, rate: l.rpu, total: r2((+l.act || 0) * l.rpu), unit: l.v.unit,
 }));
@@ -288,7 +285,7 @@ export const waText = (x: Dispatch) => {
   const L = [`*${MILL}*`, `*${p.name.toUpperCase()}*`, '',
     `Date: ${dotDate(d.date)} · Dispatch ${x.id}`,
     `Truck: ${d.truck || '—'}${d.driver || d.driverPh ? ` · Driver: ${[d.driver, d.driverPh].filter(Boolean).join(', ')}` : ''}`, ''];
-  for (const r of billRows(c)) L.push(`${r.item.toUpperCase()} · ${f2(r.kg)} · ${f0(r.katta)} ${r.unit === 'ton' ? 't' : 'katta'} · sauda ${f0(r.sauda)} · katte ${f2(r.katte)} · rate ${f2(r.rate)} = *₹${f2(r.total)}*`);
+  for (const r of billRows(c)) L.push(`${r.item.toUpperCase()} · ${f2(r.kg)} · ${f0(r.katta)} ${r.unit === 'ton' ? 't' : 'katta'} · ${r.sauda ? `sauda ${f0(r.sauda)}` : 'sample'} · katte ${f2(r.katte)} · rate ${f2(r.rate)} = *₹${f2(r.total)}*`);
   L.push('', `TOTAL: ₹${f2(c.sub)}`);
   if (c.cdPct) L.push(`CD ${c.cdPct}%: − ₹${f2(c.cd)}`);
   if (c.gstAmt) L.push(`TAX INVOICE ${d.gst}%: + ₹${f2(c.gstAmt)}`);
