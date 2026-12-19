@@ -39,7 +39,7 @@ const act = (id: string, ok: boolean) => {
     l.status = st.includes('Rejected') ? 'Rejected' : st.every((x) => x === 'Approved') ? 'Approved' : 'Waiting for approval';
   }
   commit();
-  toast(`Approval ${a.id} ${a.status.toLowerCase()}`);
+  toast(`Approval ${a.id} ${a.status.toLowerCase()}`, 'ok');
 };
 
 export default function Approvals() {

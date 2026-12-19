@@ -84,7 +84,7 @@ const userDialog = (u: Member | null) => openDialog({
   body: (close) => <UserForm u={u} close={close} />,
 });
 const act = async (path: string, body: object, ok: string) => {
-  try { await api(path, { method: 'POST', body: JSON.stringify(body) }); await reload(); toast(ok); } catch (x) { toast((x as Error).message); }
+  try { await api(path, { method: 'POST', body: JSON.stringify(body) }); await reload(); toast(ok, 'ok'); } catch (x) { toast((x as Error).message, 'err'); }
 };
 
 export default function Users() {

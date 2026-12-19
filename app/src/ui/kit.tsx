@@ -23,10 +23,13 @@ function makeStore<T>(init: T) {
   };
 }
 
-const toastStore = makeStore<{ m: string; k: number } | null>(null);
+const toastStore = makeStore<{ m: string; k: number; ok: boolean } | null>(null);
 let toastTimer = 0;
-export const toast = (m: string) => {
-  toastStore.set({ m, k: Date.now() });
+/* A message is a check that failed (red) unless it says something was done (green). */
+const DONE = /\b(saved|created|deleted|sent|corrected|cancelled|closed|exported|loaded|added|updated|linked|unlinked|approved|rejected|withdrawn|restored|removed|copied|imported|cleared)\b/i;
+const FAIL = /^(not |enter |select |add at least|no )|can't|cannot|couldn't|failed|isn't|is not|already|should|someone else|too |first\b|has no|yet\b|window|waiting for approval$/i;
+export const toast = (m: string, kind?: 'ok' | 'err') => {
+  toastStore.set({ m, k: Date.now(), ok: kind ? kind === 'ok' : DONE.test(m) && !FAIL.test(m) });
   clearTimeout(toastTimer);
   /* long enough to read a check that failed; the × closes it at once */
   toastTimer = window.setTimeout(() => toastStore.set(null), 8000);
@@ -35,7 +38,7 @@ const closeToast = () => { clearTimeout(toastTimer); toastStore.set(null); };
 export function ToastHost() {
   const t = toastStore.use();
   return (
-    <div className="toast" role="status" style={{ display: t ? 'flex' : 'none' }}>
+    <div className={'toast ' + (t?.ok ? 'ok' : 'err')} role={t?.ok ? 'status' : 'alert'} style={{ display: t ? 'flex' : 'none' }}>
       <span className="toast-m">{t?.m}</span>
       <button type="button" className="toast-x" aria-label="Close message" title="Close" onClick={closeToast}><Icon n="x" /></button>
     </div>
@@ -222,9 +225,9 @@ export function FormBody({ o, close }: { o: FormOpts; close: () => void }) {
       if (f.req && !out[f.k]) { refs.current[f.k]?.focus(); toast(`Enter ${f.label.replace(/ \(.*\)$/, '').toLowerCase()}`); return; }
     }
     const msg = o.save(out);
-    if (msg && typeof msg === 'object') { toast(msg.err); return; }
+    if (msg && typeof msg === 'object') { toast(msg.err, 'err'); return; }
     close();
-    if (msg) toast(msg);
+    if (msg) toast(msg, 'ok');
   };
   return (
     <>

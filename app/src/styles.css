@@ -581,3 +581,11 @@ tr.edrow>td{background:#fff7e6}
 .toast-x{flex:none;min-height:0;height:26px;width:26px;padding:0;margin:-3px -8px -3px 0;border:0;background:transparent;color:var(--mut);display:grid;place-items:center;border-radius:6px;cursor:pointer}
 .toast-x:hover{background:var(--line);color:var(--ink)}
 @media(max-width:640px){.toast{left:12px;right:12px;top:72px;max-width:none}}
+
+/* messages: top middle; a failed check is red, something done is green */
+.toast{top:76px;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100vw - 32px));border-width:1px 1px 1px 5px}
+.toast.err{background:#fef2f2;color:#991b1b;border-color:#fca5a5 #fca5a5 #fca5a5 #dc2626}
+.toast.ok{background:#f0fdf4;color:#166534;border-color:#86efac #86efac #86efac #16a34a}
+.toast.err .toast-x{color:#b91c1c}.toast.ok .toast-x{color:#15803d}
+.toast.err .toast-x:hover{background:#fee2e2}.toast.ok .toast-x:hover{background:#dcfce7}
+@media(max-width:640px){.toast{left:12px;right:12px;transform:none;width:auto;max-width:none}}
