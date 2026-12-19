@@ -6,9 +6,9 @@ import { auth, configured } from './lib/firebase';
 import { seedSample } from './data/logic';
 import { seed } from './data/seed';
 import { commit, empty, replaceState } from './data/store';
-import { api, loadState, signedOut, startWith, unsaved } from './data/sync';
+import { ApiError, loadState, signedOut, startFromCache, startWith, unsaved } from './data/sync';
 import { setMe } from './data/me';
-import { loginEmail, LOGIN_DOMAIN, type Member } from '../shared/roles';
+import { loginEmail, LOGIN_DOMAIN } from '../shared/roles';
 import { closeAllDialogs, DialogHost, toast, ToastHost } from './ui/kit';
 
 type Phase = 'boot' | 'out' | 'loading' | 'empty' | 'ready' | { error: string };
@@ -32,9 +32,17 @@ export default function Root() {
   useEffect(() => {
     if (user === undefined) return;
     if (!user) { setPhase('out'); return; }
+    /* A refresh shows the data kept from last time at once and fetches only what changed;
+       a first sign-in loads everything (with who is signed in) in one call. */
+    if (startFromCache(user.uid)) {
+      setPhase('ready');
+      loadState(true, true).catch((e: Error) => {
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) setPhase({ error: e.message });
+      });
+      return;
+    }
     setPhase('loading');
-    api<Member>('me')
-      .then((m) => { setMe(m); return loadState(); })
+    loadState()
       .then((r) => setPhase(r.empty ? 'empty' : 'ready'))
       .catch((e: Error) => setPhase({ error: e.message }));
   }, [user]);

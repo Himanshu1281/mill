@@ -60,16 +60,26 @@ async function user(req: Request) {
 /** fields starting with _ are the server's own (who saved, when) and are not sent to the app */
 const clean = (d: FirebaseFirestore.DocumentData) => Object.fromEntries(Object.entries(d).filter(([k]) => !k.startsWith('_')));
 
-async function getState(fs: Firestore): Promise<StateResult> {
-  const [meta, ...lists] = await Promise.all([fs.doc('meta/app').get(), ...COLLS.map((c) => fs.collection(c).get())]);
+/** Everything, or (since) only what was saved after that time: a few reads instead of the whole database.
+    A deleted record stays as a marker ({ _deleted }) so others learn it is gone. */
+async function getState(fs: Firestore, since?: string): Promise<StateResult> {
+  const at = new Date().toISOString();
+  const [meta, ...lists] = await Promise.all([fs.doc('meta/app').get(),
+    ...COLLS.map((c) => (since ? fs.collection(c).where('_at', '>', since) : fs.collection(c)).get())]);
   const state = { cats: [] as string[], seq: { ...ZERO } } as StateResult['state'];
-  COLLS.forEach((c, i) => { state[c] = lists[i].docs.map((d) => ({ ...clean(d.data()), id: d.id }) as { id: string }); });
+  const del: NonNullable<StateResult['del']> = {};
+  COLLS.forEach((c, i) => {
+    const docs = lists[i].docs;
+    state[c] = docs.filter((d) => !d.data()._deleted).map((d) => ({ ...clean(d.data()), id: d.id }) as { id: string });
+    const gone = docs.filter((d) => d.data()._deleted).map((d) => d.id);
+    if (since && gone.length) del[c] = gone;
+  });
   if (meta.exists) {
     const m = meta.data()!;
     state.cats = m.cats || [];
     state.seq = { ...ZERO, ...m.seq };
   }
-  return { empty: !meta.exists, state };
+  return { empty: !meta.exists, at, state, ...(since ? { partial: true, del } : {}) };
 }
 
 class BadRequest extends Error {}
@@ -166,14 +176,14 @@ async function sync(fs: Firestore, body: SyncBody, who: { email: string }) {
     }
     for (const id of body.del?.[c] || []) {
       if (badId(id)) throw new BadRequest(`Bad id in ${c}`);
-      writes.push({ ref: fs.collection(c).doc(id) });
+      writes.push({ ref: fs.collection(c).doc(id), data: { _deleted: true, ...stamp } });
     }
     for (const id of body.created?.[c] || []) if (!badId(id)) created.push(fs.collection(c).doc(id));
   }
   const metaRef = fs.doc('meta/app');
 
   /* new records whose number already exists: someone else saved the same number first */
-  const taken = (snaps: FirebaseFirestore.DocumentSnapshot[]) => snaps.filter((s) => s.exists).map((s) => `${s.ref.parent.id}/${s.id}`);
+  const taken = (snaps: FirebaseFirestore.DocumentSnapshot[]) => snaps.filter((s) => s.exists && !s.data()?._deleted).map((s) => `${s.ref.parent.id}/${s.id}`);
   const metaPatch = (cur: FirebaseFirestore.DocumentData | undefined) => {
     const seq: Seq = { ...ZERO, ...cur?.seq };
     if (body.seq) for (const k of Object.keys(ZERO) as (keyof Seq)[]) seq[k] = Math.max(seq[k], Number(body.seq[k]) || 0);
@@ -229,7 +239,11 @@ async function handle(req: Request) {
       if (req.method === 'POST' && path === 'users/remove') return json(await removeUser(fs, (await req.json()) as { email?: string }, meWho));
       return json({ error: 'Not found' }, 404);
     }
-    if (req.method === 'GET' && path === 'state') return json(await getState(fs));
+    if (req.method === 'GET' && path === 'state') {
+      const since = new URL(req.url).searchParams.get('since') || undefined;
+      if (since && Number.isNaN(Date.parse(since))) return json({ error: 'Bad since' }, 400);
+      return json({ ...(await getState(fs, since)), me });
+    }
     if (req.method === 'POST' && path === 'sync') {
       const body = (await req.json()) as SyncBody;
       const r = await sync(fs, body, who);

@@ -27,5 +27,12 @@ export interface SyncBody {
 export interface SyncResult { ok: true; seq: Seq }
 export interface SyncConflict { ok: false; conflict: string[] }
 
-/** GET /api/state. empty: nothing saved yet (a new database) */
-export interface StateResult { empty: boolean; state: Record<Coll, { id: string }[]> & { cats: string[]; seq: Seq } }
+/** GET /api/state, or GET /api/state?since=<at> for only what changed since then.
+    empty: nothing saved yet (a new database). at: the server's time of this read, to ask for changes since.
+    partial: only records saved since `since` (and the categories and series); del: records deleted since then.
+    me: who is asking (so the app needs one call on start). */
+export interface StateResult<M = unknown> {
+  empty: boolean; at: string; partial?: boolean; me?: M;
+  state: Record<Coll, { id: string }[]> & { cats: string[]; seq: Seq };
+  del?: Partial<Record<Coll, string[]>>;
+}

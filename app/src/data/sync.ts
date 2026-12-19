@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { COLLS, type Coll, type Seq, type StateResult, type SyncBody } from '../../shared/sync';
+import type { Member } from '../../shared/roles';
+import { getMe, setMe } from './me';
 import { auth } from '../lib/firebase';
 import { dialogsOpen, toast } from '../ui/kit';
 import { onCommit, replaceState, S } from './store';
@@ -48,12 +50,69 @@ let edits = 0;
     otherwise its older copy would wipe out what was just done here (and the next save would delete it on the server). */
 export async function loadState(keepUi = false, background = false) {
   const at = edits;
-  const r = await api<StateResult>('state');
+  /* a refresh asks only for what changed since the last read (a minute back, so saves still in flight aren't missed) */
+  const since = background && saved && lastAt ? new Date(Date.parse(lastAt) - 60_000).toISOString() : '';
+  const r = await api<StateResult<Member>>('state' + (since ? '?since=' + encodeURIComponent(since) : ''));
+  if (r.me) setMe(r.me);
   if (background && (edits !== at || busy || diff())) return { empty: r.empty };
+  lastAt = r.at;
+  if (r.partial) { merge(r); writeCache(); return { empty: r.empty }; }
   const st = r.state as unknown as State;
   saved = snapshot(st);
   replaceState(st, keepUi);
+  writeCache();
   return { empty: r.empty };
+}
+
+/** a record as text with its fields in a fixed order (the server may send them in another order) */
+const same = (x: unknown): string => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+
+/** server time of the last read (changes are asked for since then) */
+let lastAt = '';
+
+/** Records changed or deleted by others since the last read, put into the store; nothing re-drawn if nothing changed. */
+function merge(r: StateResult) {
+  const next = { ...S } as State;
+  let changed = false;
+  for (const c of COLLS) {
+    const put = r.state[c] || [], gone = new Set(r.del?.[c] || []);
+    if (!put.length && !gone.size) continue;
+    const byId = new Map((S[c] as { id: string }[]).map((x) => [x.id, x]));
+    for (const id of gone) if (byId.delete(id)) changed = true;
+    for (const x of put) {
+      const old = byId.get(x.id);
+      if (!old || same(old) !== same(x)) { byId.set(x.id, x); changed = true; }
+    }
+    (next as unknown as Record<string, unknown>)[c] = [...byId.values()];
+  }
+  if (JSON.stringify(r.state.cats) !== JSON.stringify(S.cats)) { next.cats = r.state.cats; changed = true; }
+  const seq = { ...S.seq };
+  for (const k of Object.keys(seq) as (keyof Seq)[]) seq[k] = Math.max(seq[k], r.state.seq?.[k] || 0);
+  if (JSON.stringify(seq) !== JSON.stringify(S.seq)) { next.seq = seq; changed = true; }
+  if (!changed) return;
+  saved = snapshot(next);
+  replaceState(next, true);
+}
+
+/* ---------- the last data, kept in this browser so a refresh shows it at once ----------
+   Kept per login and removed on sign-out. If it doesn't fit (a very big database), it simply isn't kept. */
+const CACHE = 'mill.cache.v1';
+function writeCache() {
+  const uid = auth.currentUser?.uid;
+  if (!uid || !saved) return;
+  try { localStorage.setItem(CACHE, JSON.stringify({ uid, at: lastAt, me: getMe(), state: S })); } catch { localStorage.removeItem(CACHE); }
+}
+/** On start: show the data kept from last time (if it is this login's), then fetch what changed. true if it could. */
+export function startFromCache(uid: string) {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE) || 'null');
+    if (!c || c.uid !== uid || !c.at || !c.me || !c.state) return false;
+    setMe(c.me);
+    lastAt = c.at;
+    saved = snapshot(c.state);
+    replaceState(c.state);
+    return true;
+  } catch { return false; }
 }
 
 /** A new database: start from `st` (sample data, or nothing) and save it. */
@@ -62,7 +121,7 @@ export function startWith(st: State) {
   replaceState(st);
 }
 
-export const signedOut = () => { saved = null; forceMeta = false; };
+export const signedOut = () => { saved = null; forceMeta = false; lastAt = ''; localStorage.removeItem(CACHE); };
 
 /** what changed since the last save, as the request body, and the saved copy once it goes through */
 function diff() {
@@ -113,6 +172,7 @@ async function flush() {
     for (const k of Object.keys(r.seq) as (keyof Seq)[]) S.seq[k] = Math.max(S.seq[k], r.seq[k]);
     saved = { ...d.next, seq: JSON.stringify({ ...JSON.parse(d.next.seq), ...r.seq }) };
     setStatus('saved');
+    writeCache();
   } catch (e) {
     console.error(e);
     setStatus('error');
@@ -126,13 +186,15 @@ async function flush() {
 
 onCommit(() => { edits++; if (saved) later(); });
 
-/* Others' changes: reload when coming back to the tab, on moving to another page, and every minute,
-   but only when nothing is waiting to be saved and no dialog is open. */
+/* Others' changes: fetched when coming back to the tab and every minute (only what changed), but only when
+   nothing is waiting to be saved and no dialog is open. Not on every page change: that read the whole database each time. */
+let lastRefresh = 0;
 const refresh = () => {
-  if (!saved || busy || document.hidden || dialogsOpen() || diff()) return;
+  if (!saved || busy || document.hidden || dialogsOpen() || Date.now() - lastRefresh < 10_000 || diff()) return;
+  lastRefresh = Date.now();
   loadState(true, true).catch(() => { /* offline: try again later */ });
 };
 addEventListener('visibilitychange', refresh);
-addEventListener('hashchange', refresh);
+addEventListener('focus', refresh);
 setInterval(refresh, 60_000);
 addEventListener('beforeunload', (e) => { if (saved && unsaved()) e.preventDefault(); });
