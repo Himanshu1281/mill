@@ -573,3 +573,4 @@ tr.edrow>td{background:#fff7e6}
 /* list cells kept on one line, so every row has the same height and the columns stay evenly spaced */
 .cellrow{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .row.nw{flex-wrap:nowrap;justify-content:flex-end}
+.row.nw>button:last-child{min-width:112px;justify-content:center}

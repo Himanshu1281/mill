@@ -20,7 +20,7 @@ const leftText = (ms: number) => { const m = Math.max(0, Math.round(ms / 6e4)); 
 /** when a dispatch was first saved, "19-12-2026 16:53"; older ones only know when they were made final */
 const createdText = (x: Dispatch) => {
   const ms = x.created ?? x.finalAt;
-  if (!ms) return '';
+  if (!ms) return dt(x.date);
   const n = new Date(ms);
   return `${dt(ymdOf(n))} ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
 };
@@ -35,7 +35,7 @@ export function DispatchList() {
     text: [x.id, dt(x.date), x.draft.maker || '', C(x.party).name, C(x.party).nick || '', x.truck, x.sauda, x.sch || '', x.state || 'Final'].join(' '),
     node: (
       <tr><td><b>{x.id}</b></td><td>{dt(x.date)}</td><td>{createdText(x) || <span className="note">—</span>}</td><td>{x.draft.maker || <span className="note">—</span>}</td><td>{pName(x.party)}</td><td>{x.truck || <span className="note">—</span>}</td><td>{x.sauda}</td>
-        <td className="n">{f0(x.bags)}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(calc(x.draft).receive)}</td>
+        <td className="n">{x.bags ? f0(x.bags) : <span className="note">—</span>}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(calc(x.draft).receive)}</td>
         <td><span className="cellrow">{stateTag(x)}{calc(x.draft).lines.some(isEdited) ? <Tag t="edited lines" c="w" /> : null}{x.state !== 'Draft' && editLeft(x) > 0 ? <span className="note">editable {leftText(editLeft(x))}</span> : null}</span></td>
         <td>{x.wa?.length ? <span className="cellrow"><Tag t="Sent" c="o" /><span className="note">{waSentText(x)}</span></span> : x.state === 'Draft' ? <span className="note">—</span> : <Tag t="Not sent" c="a" />}</td>
         <td className="r"><div className="row nw">
