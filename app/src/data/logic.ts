@@ -275,7 +275,8 @@ export const calc = (d: DispatchDraft) => {
 };
 export type Calc = ReturnType<typeof calc>;
 
-export const EDIT_HOURS = 6;
+export { EDIT_HOURS } from '../../shared/sync';
+import { EDIT_HOURS } from '../../shared/sync';
 /** ms left to correct a dispatch: drafts any time, a final one for 6 hours after it is saved */
 export const editLeft = (x: Dispatch) => (x.state === 'Draft' ? Infinity : x.finalAt ? x.finalAt + EDIT_HOURS * 36e5 - Date.now() : 0);
 

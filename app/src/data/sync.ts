@@ -174,6 +174,14 @@ async function flush() {
     setStatus('saved');
     writeCache();
   } catch (e) {
+    /* the server refused this change for this login's role: show why and go back to what is saved */
+    if (e instanceof ApiError && e.status === 403) {
+      busy = false;
+      toast(`Not saved. ${e.message}.`);
+      try { await loadState(true); } catch { /* the next refresh tries again */ }
+      setStatus('saved');
+      return;
+    }
     console.error(e);
     setStatus('error');
     if (e instanceof ApiError && e.status === 401) toast('Your sign-in has expired. Please sign in again.');

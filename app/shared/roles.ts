@@ -54,3 +54,17 @@ export interface Member {
 export interface NewUser { login: string; name: string; role: Role; password: string }
 /** POST /api/users/update: change a user; only the fields given change */
 export interface UserPatch { email: string; name?: string; role?: Role; password?: string; disabled?: boolean }
+
+/** What each role may save through POST /api/sync: a list of shared/sync.ts COLLS, or 'cats' (categories).
+    Admin and manager save anything. It follows the pages each role can open (PAGES), plus what those pages change on the side:
+    a schedule can add a quantity approval, a dispatch marks its schedules Dispatched. */
+export const WRITES: Record<Role, '*' | readonly string[]> = {
+  admin: '*',
+  manager: '*',
+  sales: ['saudas', 'schedules', 'approvals', 'products', 'variants', 'parties', 'brokers', 'cats'],
+  dispatch: ['schedules', 'dispatches', 'svcBills', 'approvals'],
+  accounts: ['dispatches', 'svcBills', 'parties'],
+};
+export const canWrite = (role: Role, what: string) => { const w = WRITES[role]; return w === '*' || w.includes(what); };
+/** only these roles approve or reject (Approvals page), change a booked sauda, or correct a dispatch after its window */
+export const decides = (role: Role) => role === 'admin' || role === 'manager';

@@ -18,8 +18,8 @@ import type { Config } from '@netlify/functions';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
-import { COLLS, type Seq, type StateResult, type SyncBody } from '../../shared/sync';
-import { EMAIL_RE, isRole, LOGIN_RE, loginEmail, loginOf, PW_MIN, type Member, type NewUser, type Role, type UserPatch } from '../../shared/roles';
+import { COLLS, EDIT_HOURS, type Coll, type Seq, type StateResult, type SyncBody } from '../../shared/sync';
+import { canWrite, decides, EMAIL_RE, isRole, ROLE_LABEL, LOGIN_RE, loginEmail, loginOf, PW_MIN, type Member, type NewUser, type Role, type UserPatch } from '../../shared/roles';
 
 /** where the number series start on a new database: S-101, L-01, D-1, A-01, SV-001 */
 const ZERO: Seq = { s: 101, l: 1, d: 1, a: 1, sv: 1 };
@@ -84,6 +84,7 @@ async function getState(fs: Firestore, since?: string): Promise<StateResult> {
 
 class BadRequest extends Error {}
 class Clash extends Error {}
+class Forbidden extends Error {}
 
 /* ---------- users ---------- */
 const memberOf = (id: string, m: FirebaseFirestore.DocumentData): Member => ({
@@ -165,11 +166,63 @@ async function removeUser(fs: Firestore, b: { email?: string }, who: { email: st
 }
 const badId = (id: unknown) => typeof id !== 'string' || !id || id.length > 200 || id.includes('/') || id === '.' || id === '..';
 
-async function sync(fs: Firestore, body: SyncBody, who: { email: string }) {
+/* ---------- what a role may change (the app keeps to this; the server enforces it so a hand-made request can't skip it) ---------- */
+type Rec = Record<string, unknown>;
+/** a value with its keys sorted and empty values (null, undefined) and the server's own _by/_at left out */
+const norm = (x: unknown): unknown =>
+  x === null || x === undefined ? undefined : Array.isArray(x) ? x.map(norm)
+    : typeof x === 'object' ? Object.fromEntries(Object.keys(x as Rec).sort().filter((k) => !k.startsWith('_')).map((k) => [k, norm((x as Rec)[k])]).filter(([, v]) => v !== undefined))
+      : x;
+const same = (a: unknown, b: unknown) => JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+/** the fields that differ between two versions of a record */
+const changed = (a: Rec, b: Rec) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !k.startsWith('_') && !same(a[k], b[k]));
+/** clocks differ a little between phones and the server */
+const GRACE = 5 * 60_000;
+const canCorrect = (d: Rec) => d.state === 'Draft' || (typeof d.finalAt === 'number' && Date.now() < d.finalAt + EDIT_HOURS * 36e5 + GRACE);
+
+/** Checks one change by a role that doesn't decide (sales, dispatch, accounts). next null: a delete. cur: the record as saved now. */
+function checkChange(role: Role, c: Coll, id: string, next: Rec | null, cur: Rec | undefined) {
+  const no = (m: string): never => { throw new Forbidden(`${ROLE_LABEL[role]} login: ${m}`); };
+  if (c === 'saudas') {
+    if (!next) no(`sauda ${id} can't be deleted`);
+    if (!cur) { if (next!.approved !== false || next!.status !== 'Open') no('a new sauda must go for approval'); return; }
+    const bad = changed(cur, next!).filter((k) => !['status', 'history', 'wa'].includes(k));
+    if (bad.length) no(`changing sauda ${id} needs approval (${bad.join(', ')})`);
+    if (next!.status !== cur.status && !(cur.status === 'Open' && (next!.status === 'Cancelled' || next!.status === 'Closed')))
+      no(`sauda ${id} can't go from ${cur.status} to ${next!.status}`);
+  } else if (c === 'approvals') {
+    if (!next) no(`approval ${id} can't be deleted`);
+    if (!cur) { if (next!.status !== 'Pending') no('only an admin or manager approves or rejects'); return; }
+    const bad = changed(cur, next!).filter((k) => k !== 'status' && k !== 'reason');
+    if (bad.length || (next!.status !== cur.status && !(cur.status === 'Pending' && next!.status === 'Withdrawn')))
+      no('only an admin or manager approves or rejects');
+  } else if (c === 'dispatches') {
+    if (role === 'accounts') {
+      if (!cur) no("can't make dispatches");
+      if (!next) { if (cur!.state !== 'Draft') no(`dispatch ${id} can't be deleted`); return; }
+      if (changed(cur!, next).some((k) => k !== 'wa')) no(`can't change dispatch ${id}`);
+      return;
+    }
+    if (!cur) return;
+    if (!next) { if (cur.state !== 'Draft') no(`dispatch ${id} can't be deleted, only a draft can`); return; }
+    if (!canCorrect(cur) && changed(cur, next).some((k) => k !== 'wa')) no(`the ${EDIT_HOURS}-hour correction window for ${id} has closed`);
+  }
+}
+/** the lists whose changes are checked record by record */
+const CHECKED: Coll[] = ['saudas', 'approvals', 'dispatches'];
+
+async function sync(fs: Firestore, body: SyncBody, who: { email: string }, role: Role) {
   const stamp = { _by: who.email, _at: new Date().toISOString() };
   const writes: { ref: DocumentReference; data?: Record<string, unknown> }[] = [];
   const created: DocumentReference[] = [];
+  /* each change a non-deciding role makes to a checked list, checked against the saved record */
+  const checks: { c: Coll; id: string; next: Rec | null; ref: DocumentReference }[] = [];
   for (const c of COLLS) {
+    if ((body.put?.[c]?.length || body.del?.[c]?.length) && !canWrite(role, c)) throw new Forbidden(`${ROLE_LABEL[role]} login can't change ${c === 'svcBills' ? 'service bills' : c}`);
+    if (!decides(role) && CHECKED.includes(c)) {
+      for (const rec of body.put?.[c] || []) if (!badId(rec?.id)) checks.push({ c, id: rec.id, next: rec as unknown as Rec, ref: fs.collection(c).doc(rec.id) });
+      for (const id of body.del?.[c] || []) if (!badId(id)) checks.push({ c, id, next: null, ref: fs.collection(c).doc(id) });
+    }
     for (const rec of body.put?.[c] || []) {
       if (badId(rec?.id)) throw new BadRequest(`Bad id in ${c}`);
       writes.push({ ref: fs.collection(c).doc(rec.id), data: { ...rec, ...stamp } });
@@ -183,8 +236,13 @@ async function sync(fs: Firestore, body: SyncBody, who: { email: string }) {
   const metaRef = fs.doc('meta/app');
 
   /* new records whose number already exists: someone else saved the same number first */
+  const runChecks = (snaps: FirebaseFirestore.DocumentSnapshot[]) => checks.forEach((k, i) => {
+    const d = snaps[i]?.data();
+    checkChange(role, k.c, k.id, k.next, d && !d._deleted ? d : undefined);
+  });
   const taken = (snaps: FirebaseFirestore.DocumentSnapshot[]) => snaps.filter((s) => s.exists && !s.data()?._deleted).map((s) => `${s.ref.parent.id}/${s.id}`);
   const metaPatch = (cur: FirebaseFirestore.DocumentData | undefined) => {
+    if (body.cats && !canWrite(role, 'cats') && !same(body.cats, cur?.cats ?? [])) throw new Forbidden(`${ROLE_LABEL[role]} login can't change categories`);
     const seq: Seq = { ...ZERO, ...cur?.seq };
     if (body.seq) for (const k of Object.keys(ZERO) as (keyof Seq)[]) seq[k] = Math.max(seq[k], Number(body.seq[k]) || 0);
     return { seq, cats: body.cats ?? cur?.cats ?? [], ...stamp };
@@ -192,8 +250,9 @@ async function sync(fs: Firestore, body: SyncBody, who: { email: string }) {
 
   if (writes.length <= TXN_MAX) {
     return fs.runTransaction(async (tx) => {
-      const [meta, ...snaps] = await tx.getAll(metaRef, ...created);
-      const clash = taken(snaps);
+      const [meta, ...all] = await tx.getAll(metaRef, ...created, ...checks.map((k) => k.ref));
+      runChecks(all.slice(created.length));
+      const clash = taken(all.slice(0, created.length));
       if (clash.length) return { conflict: clash };
       const m = metaPatch(meta.data());
       for (const w of writes) if (w.data) tx.set(w.ref, w.data); else tx.delete(w.ref);
@@ -202,6 +261,8 @@ async function sync(fs: Firestore, body: SyncBody, who: { email: string }) {
     });
   }
   /* a big save: check, then write in batches (not atomic, but each record is whole) */
+  if (checks.length) runChecks(await fs.getAll(...checks.map((k) => k.ref)));
+  if (!canWrite(role, 'cats') && body.cats) metaPatch((await metaRef.get()).data());
   const clash = created.length ? taken(await fs.getAll(...created)) : [];
   if (clash.length) return { conflict: clash };
   for (let i = 0; i < writes.length; i += TXN_MAX) {
@@ -246,13 +307,14 @@ async function handle(req: Request) {
     }
     if (req.method === 'POST' && path === 'sync') {
       const body = (await req.json()) as SyncBody;
-      const r = await sync(fs, body, who);
+      const r = await sync(fs, body, who, role);
       return 'conflict' in r ? json({ ok: false, conflict: r.conflict }, 409) : json({ ok: true, seq: r.seq });
     }
     return json({ error: 'Not found' }, 404);
   } catch (e) {
     if (e instanceof BadRequest || e instanceof SyntaxError) return json({ error: e.message }, 400);
     if (e instanceof Clash) return json({ error: e.message }, 409);
+    if (e instanceof Forbidden) return json({ error: e.message }, 403);
     const code = authCode(e);
     if (code === 'auth/invalid-password') return json({ error: 'That password is not allowed. Use at least 6 characters.' }, 400);
     if (code === 'auth/invalid-email') return json({ error: 'That login ID is not allowed. Use letters and numbers.' }, 400);

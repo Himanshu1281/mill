@@ -36,3 +36,6 @@ export interface StateResult<M = unknown> {
   state: Record<Coll, { id: string }[]> & { cats: string[]; seq: Seq };
   del?: Partial<Record<Coll, string[]>>;
 }
+
+/** a final dispatch can be corrected for this many hours after it was made final */
+export const EDIT_HOURS = 6;
