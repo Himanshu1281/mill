@@ -4,6 +4,7 @@ import { f0, today } from '../lib/format';
 import { Icon, PageHead } from '../ui/kit';
 import { SaudaHead, SaudaRow } from './Sauda';
 import { saudaDialog } from './saudaForm';
+import { can } from '../lib/router';
 
 export default function Dashboard() {
   useStore();
@@ -13,7 +14,7 @@ export default function Dashboard() {
   return (
     <>
       <PageHead title="Booking dashboard" lead="Balance to lift, today's loading and approvals.">
-        <button onClick={() => saudaDialog(null)}><Icon n="plus" />Create New Sauda</button>
+        {can('sauda-new') ? <button onClick={() => saudaDialog(null)}><Icon n="plus" />Create New Sauda</button> : null}
       </PageHead>
       <div className="kpis">
         <div className="hi"><b>{f0(balT)} t</b>Balance to lift on {open.length} open saudas</div>

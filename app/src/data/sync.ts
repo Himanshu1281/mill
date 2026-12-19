@@ -41,9 +41,15 @@ const snapshot = (st: State): Saved => ({
   cats: JSON.stringify(st.cats), seq: JSON.stringify(st.seq),
 });
 
-/** Loads everything from the server. keepUi: a background refresh, so list searches are kept. */
-export async function loadState(keepUi = false) {
+/** changes made here (commits); a background refresh that started before the last one is out of date */
+let edits = 0;
+/** Loads everything from the server. keepUi: list searches are kept.
+    background: a refresh nobody asked for; dropped if anything was changed or saved while it loaded,
+    otherwise its older copy would wipe out what was just done here (and the next save would delete it on the server). */
+export async function loadState(keepUi = false, background = false) {
+  const at = edits;
   const r = await api<StateResult>('state');
+  if (background && (edits !== at || busy || diff())) return { empty: r.empty };
   const st = r.state as unknown as State;
   saved = snapshot(st);
   replaceState(st, keepUi);
@@ -118,13 +124,13 @@ async function flush() {
   }
 }
 
-onCommit(() => { if (saved) later(); });
+onCommit(() => { edits++; if (saved) later(); });
 
 /* Others' changes: reload when coming back to the tab, on moving to another page, and every minute,
    but only when nothing is waiting to be saved and no dialog is open. */
 const refresh = () => {
   if (!saved || busy || document.hidden || dialogsOpen() || diff()) return;
-  loadState(true).catch(() => { /* offline: try again later */ });
+  loadState(true, true).catch(() => { /* offline: try again later */ });
 };
 addEventListener('visibilitychange', refresh);
 addEventListener('hashchange', refresh);

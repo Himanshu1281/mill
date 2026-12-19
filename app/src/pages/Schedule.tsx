@@ -5,7 +5,9 @@ import {
 } from '../data/logic';
 import type { Schedule } from '../data/types';
 import { addDays, dt, f0, f2, r2, today } from '../lib/format';
-import { go } from '../lib/router';
+import { can, go, goBack } from '../lib/router';
+import { BackBtn } from '../ui/Back';
+import { RecIds, SaudaIds } from './Sauda';
 import { Combo } from '../ui/Combo';
 import { confirmDialog, DL, Icon, PageHead, Tag, toast } from '../ui/kit';
 import { clearSearches, IOButtons, ListPage, type Item } from '../ui/ListPage';
@@ -19,7 +21,7 @@ function SchActions({ l, view = true, after }: { l: Schedule; view?: boolean; af
   return (
     <div className="row">
       {view ? <button className="sm ghost" onClick={() => go('schedule-view/' + l.id)}><Icon n="eye" />View</button> : null}
-      <button className="sm" disabled={!!nd} title={nd || undefined} onClick={() => dispOpen(l.id)}><Icon n="dispatch" />Dispatch</button>
+      {can('dispatch-new') ? <button className="sm" disabled={!!nd} title={nd || undefined} onClick={() => dispOpen(l.id)}><Icon n="dispatch" />Dispatch</button> : null}
       <button className="sm danger" disabled={!!ndel} title={ndel || undefined} onClick={() => confirmDialog({
         title: 'Delete Schedule', text: `Are you sure you want to delete loading schedule ${l.id}? This action cannot be undone.`,
         onOk: () => { S.schedules = S.schedules.filter((x) => x.id !== l.id); commit(); toast(`Schedule ${l.id} deleted`); after?.(); },
@@ -71,9 +73,9 @@ export function ScheduleNew() {
   return (
     <>
       <PageHead title="Create New Loading Schedule" lead="Plan a truck against a sauda.">
-        <button className="ghost" onClick={() => go('schedule')}><Icon n="left" />Back to schedules</button>
+        <BackBtn fallback="schedule" />
       </PageHead>
-      <SchedForm close={() => go('schedule')} />
+      <SchedForm close={() => goBack('schedule')} />
     </>
   );
 }
@@ -163,7 +165,7 @@ function SchedForm({ close }: { close: () => void }) {
                 <div className="row">
                   {pendingEdit(s.id) ? <Tag t="Edit waiting for approval" c="a" /> : null}
                   {/* The sauda edit opens in its own dialog on top; this schedule stays open underneath. */}
-                  <button className="sm ghost" disabled={!!pendingEdit(s.id)} onClick={() => saudaDialog(s, { from: 'Loading schedule' })}><Icon n="pencil" />Edit sauda</button>
+                  {can('sauda') ? <button className="sm ghost" disabled={!!pendingEdit(s.id)} onClick={() => saudaDialog(s, { from: 'Loading schedule' })}><Icon n="pencil" />Edit sauda</button> : null}
                 </div>
               </div>
               <div className="facts">
@@ -261,11 +263,11 @@ export function ScheduleView({ id }: { id: string }) {
   return (
     <>
       <PageHead title={`Schedule ${l.id}`} lead={`${C(l.party).name} · loading on ${dt(l.date)}`}>
-        <button className="ghost" onClick={() => go('schedule')}><Icon n="left" />Back to schedules</button>
+        <BackBtn fallback="schedule" />
       </PageHead>
       <div className="card"><h3 className="ih"><Icon n="schedule" />Schedule details</h3>
         <DL rows={[['Schedule', <b>{l.id}</b>], ['Status', schStatus(l)], ['Loading date', dt(l.date)], ['Party', C(l.party).name],
-          ['Sauda', l.sauda || <Tag t="Not linked" c="a" />], ['Broker', B(l.broker).name || 'Direct'], ['Total bags', f0(schBags(l))], ['Total weight (qtl)', f2(schWt(l))]]} />
+          ['Sauda', l.sauda ? <SaudaIds ids={l.sauda} /> : <Tag t="Not linked" c="a" />], ['Dispatch', <RecIds ids={S.dispatches.filter((d) => (d.sch || '').split(', ').includes(l.id)).map((d) => d.id).join(', ')} page="dispatch-view" />], ['Broker', B(l.broker).name || 'Direct'], ['Total bags', f0(schBags(l))], ['Total weight (qtl)', f2(schWt(l))]]} />
         {l.instr ? <p className="note" style={{ margin: '12px 0 0' }}>Instruction: {l.instr}</p> : null}
       </div>
       {(l.log || []).length ? (
@@ -283,7 +285,7 @@ export function ScheduleView({ id }: { id: string }) {
           <div className="hd">
             <h3 className="ih" style={{ margin: 0 }}><Icon n="sauda" />Sauda {s.id}</h3>
             <div className="row">
-              {s.status === 'Open' ? <button className="sm ghost" disabled={!!pendingEdit(s.id)} title={pendingEdit(s.id) ? `An edit of ${s.id} is already waiting for approval` : undefined}
+              {s.status === 'Open' && can('sauda') ? <button className="sm ghost" disabled={!!pendingEdit(s.id)} title={pendingEdit(s.id) ? `An edit of ${s.id} is already waiting for approval` : undefined}
                 onClick={() => saudaDialog(s, { from: 'Loading schedule ' + l.id })}><Icon n="pencil" />Edit sauda</button> : null}
               <button className="sm ghost" onClick={() => histDialog(s)}><Icon n="history" />Change history</button>
               <button className="sm danger" disabled={l.status === 'Dispatched'} title={l.status === 'Dispatched' ? 'A dispatched schedule stays with its sauda' : undefined} onClick={unlink}><Icon n="x" />Unlink sauda</button>
@@ -312,12 +314,12 @@ export function ScheduleView({ id }: { id: string }) {
           ) : (
             <>
               <p className="note" style={{ margin: 0 }}>{C(l.party).name} has no open sauda with balance. Create one, and you'll come back here to link it.</p>
-              <button style={{ marginTop: 12 }} onClick={newSauda}><Icon n="plus" />Create New Sauda</button>
+              {can('sauda-new') ? <button style={{ marginTop: 12 }} onClick={newSauda}><Icon n="plus" />Create New Sauda</button> : null}
             </>
           )}
         </div>
       )}
-      <div className="pfoot"><SchActions l={l} view={false} after={() => go('schedule')} /></div>
+      <div className="pfoot"><SchActions l={l} view={false} after={() => goBack('schedule')} /></div>
     </>
   );
 }

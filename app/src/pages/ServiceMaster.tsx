@@ -1,7 +1,7 @@
 import { commit, S, useStore } from '../data/store';
 import type { Product } from '../data/types';
 import { f2 } from '../lib/format';
-import { go } from '../lib/router';
+import { can, go } from '../lib/router';
 import { blockedDialog, confirmDialog, formDialog, Icon, PageHead, toast } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
@@ -78,7 +78,7 @@ export default function ServiceMaster() {
             commit();
             return `Imported ${n} service${n === 1 ? '' : 's'}${sk ? `; ${sk} skipped (already there or no name)` : ''}`;
           }} />
-        <button className="ghost" onClick={() => go('services')}><Icon n="services" />Service summary</button>
+        {can('services') ? <button className="ghost" onClick={() => go('services')}><Icon n="services" />Service summary</button> : null}
         <button onClick={() => svcForm(null)}><Icon n="plus" />Create New Service</button>
       </PageHead>
       <ListPage k="svcmaster" ph="Search services…" title="Services" what="services" ncol={7} empty="No services yet. Create one, e.g. Grinding." items={items}

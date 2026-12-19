@@ -5,7 +5,7 @@ import {
 } from '../data/logic';
 import type { Sauda, SaudaType, WaTo } from '../data/types';
 import { dt, f0, f2, r2, today } from '../lib/format';
-import { go } from '../lib/router';
+import { backLabel, can, go } from '../lib/router';
 import { blockedDialog, confirmDialog, DL, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 import { approx, bookedText, History, PartyBox, saudaFacts, saudaStatus, schStatus } from './shared';
@@ -70,6 +70,28 @@ const forceClose = (x: Sauda) => {
 };
 
 /* ---------- View details (read-only), like the reference's sales order view ---------- */
+/* ---------- links between records: a sauda, schedule or dispatch number opens it (if your role can open it) ---------- */
+function RecLink({ id, to, close }: { id: string; to: string; close?: () => void }) {
+  if (!can(to.split('/')[0])) return <b>{id}</b>;
+  return <a href={'#' + to} onClick={() => close?.()}><b>{id}</b></a>;
+}
+/** "S-101, S-102" as links that open each sauda */
+export function SaudaIds({ ids }: { ids: string }) {
+  const list = (ids || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (!list.length) return <>—</>;
+  return <>{list.map((id, i) => {
+    const s = SD(id);
+    return <span key={id}>{i ? ', ' : ''}{s && can('sauda')
+      ? <a href="#" onClick={(e) => { e.preventDefault(); saudaView(s); }}><b>{id}</b></a> : <b>{id}</b>}</span>;
+  })}</>;
+}
+/** schedule or dispatch numbers ("L-0412, L-0413") as links to their pages */
+export function RecIds({ ids, page }: { ids: string; page: 'schedule-view' | 'dispatch-view' }) {
+  const list = (ids || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (!list.length) return <>—</>;
+  return <>{list.map((id, i) => <span key={id}>{i ? ', ' : ''}<RecLink id={id} to={page + '/' + id} /></span>)}</>;
+}
+
 export function saudaView(s0: Sauda) {
   return openDialog({
     title: `Sauda ${s0.id}`, desc: `Sauda date ${dt(s0.date)} · read-only`, size: 'lg',
@@ -89,7 +111,7 @@ export function saudaView(s0: Sauda) {
               {sch.length ? (
                 <div className="scroll"><table className="stack"><thead><tr><th>Schedule</th><th>Loading date</th><th>Items</th><th>Status</th></tr></thead>
                   <tbody>{sch.map((x) => (
-                    <tr key={x.id}><td><b>{x.id}</b></td><td>{dt(x.date)}</td>
+                    <tr key={x.id}><td><RecLink id={x.id} to={'schedule-view/' + x.id} close={close} /></td><td>{dt(x.date)}</td>
                       <td>{x.items.map((i, j) => <div key={j}>{V(i.v).name}: {f0(i.q)} {V(i.v).unit === 'ton' ? 't' : 'bags'}</div>)}</td><td>{schStatus(x)}</td></tr>
                   ))}</tbody></table></div>
               ) : <p className="note" style={{ margin: 0 }}>No loading schedules yet for this sauda.</p>}
@@ -98,7 +120,7 @@ export function saudaView(s0: Sauda) {
               {ds.length ? (
                 <div className="scroll"><table className="stack"><thead><tr><th>Dispatch</th><th>Date</th><th>Truck</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Grand total (₹)</th></tr></thead>
                   <tbody>{ds.map((x) => (
-                    <tr key={x.id}><td><b>{x.id}</b></td><td>{dt(x.date)}</td><td>{x.truck}</td><td className="n">{f0(x.bags)}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(x.grand)}</td></tr>
+                    <tr key={x.id}><td><RecLink id={x.id} to={'dispatch-view/' + x.id} close={close} /></td><td>{dt(x.date)}</td><td>{x.truck}</td><td className="n">{f0(x.bags)}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(x.grand)}</td></tr>
                   ))}</tbody></table></div>
               ) : <p className="note" style={{ margin: 0 }}>No dispatches yet for this sauda.</p>}
             </div>
@@ -108,7 +130,7 @@ export function saudaView(s0: Sauda) {
             <button className="ghost" onClick={close}>Close</button>
             <button className="ghost" onClick={() => saudaWaDialog(s)}><Icon n="send" />Send on WhatsApp</button>
             {s.status === 'Open' ? <button className="danger" onClick={() => { close(); endSauda(s); }}><EndLabel s={s} /></button> : null}
-            {s.status === 'Open' && !pendingEdit(s.id) ? <button onClick={() => { close(); saudaDialog(s); }}><Icon n="pencil" />Edit</button> : null}
+            {s.status === 'Open' && !pendingEdit(s.id) && can('sauda') ? <button onClick={() => { close(); saudaDialog(s); }}><Icon n="pencil" />Edit</button> : null}
           </div>
         </>
       );
@@ -211,7 +233,7 @@ export function SaudaNew({ type: t }: { type: string }) {
   return (
     <>
       <PageHead title="Create Sauda" lead={`Create a new sauda ${TYPE[type].toLowerCase()}.`}>
-        <button className="ghost" onClick={leave}><Icon n="left" />Back to saudas</button>
+        <button className="ghost" onClick={leave}><Icon n="left" />{backLabel(NEW_SAUDA.back && !NEW_SAUDA.back.startsWith('sauda-new') ? NEW_SAUDA.back : 'sauda')}</button>
         <span className="typebadge">{TYPE[type].toUpperCase()}</span>
       </PageHead>
       <SaudaForm key={type} base={base} ctx={{

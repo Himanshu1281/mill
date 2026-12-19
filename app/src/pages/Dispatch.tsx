@@ -7,7 +7,9 @@ import {
 } from '../data/logic';
 import type { Dispatch, DispatchDraft, DraftLine, WaTo } from '../data/types';
 import { clone, dt, f0, f2, r2, today } from '../lib/format';
-import { go } from '../lib/router';
+import { can, go, goBack } from '../lib/router';
+import { BackBtn } from '../ui/Back';
+import { RecIds, SaudaIds } from './Sauda';
 import { Combo } from '../ui/Combo';
 import { blockedDialog, confirmDialog, DL, formDialog, Icon, NumIn, openDialog, PageHead, Tag, toast } from '../ui/kit';
 import { clearSearches, IOButtons, ListPage, type Item } from '../ui/ListPage';
@@ -30,7 +32,7 @@ export function DispatchList() {
         <td>{x.wa?.length ? <><Tag t="Sent" c="o" /> <span className="note">{waSentText(x)}</span></> : x.state === 'Draft' ? <span className="note">—</span> : <Tag t="Not sent" c="a" />}</td>
         <td className="r"><div className="row">
           <button className="sm ghost" onClick={() => go('dispatch-view/' + x.id)}><Icon n="eye" />View</button>
-          {x.state === 'Draft' ? <button className="sm" onClick={() => dispOpen(x.id)}><Icon n="pencil" />Continue</button>
+          {x.state === 'Draft' ? (can('dispatch-new') ? <button className="sm" onClick={() => dispOpen(x.id)}><Icon n="pencil" />Continue</button> : null)
             : <button className="sm ghost" onClick={() => waDialog(x)}><Icon n="send" />WhatsApp</button>}
         </div></td></tr>
     ),
@@ -45,7 +47,7 @@ export function DispatchList() {
             return [x.id, x.state || 'Final', dt(x.date), C(x.party).name, C(x.draft.billTo).name, x.truck, x.sauda, x.sch || '', x.bags, x.weight, r2(c.toPay), r2(c.frAdd), r2(c.bill), c.cd, x.grand, c.receive, x.draft.driver || '', x.draft.driverPh || '',
               waSentText(x), x.draft.maker || '', x.draft.checker || ''];
           })} />
-        <button onClick={() => dispOpen()}><Icon n="plus" />Create New Dispatch</button>
+        {can('dispatch-new') ? <button onClick={() => dispOpen()}><Icon n="plus" />Create New Dispatch</button> : null}
       </PageHead>
       <ListPage k="dispatch" ph="Search dispatches by number, party, truck or sauda…" title="Dispatches" what="dispatches" ncol={12} empty="No dispatches yet." items={items}
         note={`Drafts change nothing until made final. A final dispatch can be corrected for ${EDIT_HOURS} hours after it is saved.`}
@@ -164,18 +166,18 @@ export const dispOpen = (arg = '') => go('dispatch-new' + (arg ? '/' + arg : '')
 export function DispatchNew({ arg }: { arg: string }) {
   useStore();
   const x = arg.startsWith('D-') ? S.dispatches.find((y) => y.id === arg) : undefined;
-  const back = () => go(x ? 'dispatch-view/' + x.id : 'dispatch');
+  const back = () => goBack(x ? 'dispatch-view/' + x.id : 'dispatch');
   const init = useMemo(() => (x ? x.draft : arg === 'sample' ? sampleDraft() : arg ? newDraft(arg) : defaultDraft()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [arg]);
-  if (arg.startsWith('D-') && !x) return <><PageHead title="Dispatch not found" /><button className="ghost" onClick={() => go('dispatch')}><Icon n="left" />Back to dispatches</button></>;
+  if (arg.startsWith('D-') && !x) return <><PageHead title="Dispatch not found" /><BackBtn fallback="dispatch" /></>;
   const title = !x ? 'Create New Dispatch' : x.state === 'Draft' ? `Draft ${x.id}` : `Correct dispatch ${x.id}`;
   const lead = !x || x.state === 'Draft' ? 'Loading, freight and bill for one truck.'
     : `Can be corrected for ${leftText(editLeft(x))}.`;
   return (
     <>
       <PageHead title={title} lead={lead}>
-        <button className="ghost" onClick={back}><Icon n="left" />{x ? `Back to ${x.id}` : 'Back to dispatches'}</button>
+        <BackBtn fallback={x ? 'dispatch-view/' + x.id : 'dispatch'} />
       </PageHead>
       <DispForm key={arg} init={init} close={back} editId={x?.id} />
     </>
@@ -486,21 +488,21 @@ export function DispatchView({ id }: { id: string }) {
   return (
     <>
       <PageHead title={`${draft ? 'Draft' : 'Dispatch'} ${x.id}`} lead={`${C(x.party).name} · ${x.truck || 'no truck yet'} · ${dt(x.date)}`}>
-        <button className="ghost" onClick={() => go('dispatch')}><Icon n="left" />Back to dispatches</button>
+        <BackBtn fallback="dispatch" />
         <button className="ghost" onClick={() => printBill(x.id)}><Icon n="print" />Bill PDF</button>
         <button className="ghost" onClick={() => window.print()}><Icon n="print" />Print summary sheet</button>
-        {draft ? (
+        {draft ? (!can('dispatch-new') ? null :
           <>
             <button className="danger" onClick={() => confirmDialog({
               title: 'Delete draft', text: `Delete draft ${x.id}? It has not changed any sauda.`,
-              onOk: () => { S.dispatches = S.dispatches.filter((y) => y.id !== x.id); commit(); go('dispatch'); toast(`Draft ${x.id} deleted`); },
+              onOk: () => { S.dispatches = S.dispatches.filter((y) => y.id !== x.id); commit(); goBack('dispatch'); toast(`Draft ${x.id} deleted`); },
             })}><Icon n="trash" />Delete draft</button>
             <button onClick={() => dispOpen(x.id)}><Icon n="pencil" />Continue draft</button>
           </>
         ) : (
           <>
-            <button className="ghost" disabled={left <= 0} title={left <= 0 ? `Corrections are allowed for ${EDIT_HOURS} hours after saving` : undefined}
-              onClick={() => dispOpen(x.id)}><Icon n="pencil" />{left > 0 ? `Correct (${leftText(left)} left)` : 'Correction window closed'}</button>
+            {can('dispatch-new') ? <button className="ghost" disabled={left <= 0} title={left <= 0 ? `Corrections are allowed for ${EDIT_HOURS} hours after saving` : undefined}
+              onClick={() => dispOpen(x.id)}><Icon n="pencil" />{left > 0 ? `Correct (${leftText(left)} left)` : 'Correction window closed'}</button> : null}
             <button className="ghost" onClick={() => waDialog(x)}><Icon n="send" />Send on WhatsApp</button>
           </>
         )}
@@ -509,7 +511,7 @@ export function DispatchView({ id }: { id: string }) {
       <div className="card noprint"><h3 className="ih"><Icon n="dispatch" />Dispatch details</h3>
         <DL rows={[
           ['Dispatch', <b>{x.id}</b>], ['Status', stateTag(x)], ['Dispatch date', dt(x.date)], ['Party', C(x.party).name], ['Bill to', C(d.billTo).name],
-          ['Ship to', d.shipTo === 'SAME' ? 'Same as bill to' : C(d.shipTo).name], ['Truck', x.truck || '—'], ['Sauda', x.sauda || '—'], ['Schedule', x.sch || '—'],
+          ['Ship to', d.shipTo === 'SAME' ? 'Same as bill to' : C(d.shipTo).name], ['Truck', x.truck || '—'], ['Sauda', <SaudaIds ids={x.sauda} />], ['Schedule', <RecIds ids={x.sch || ''} page="schedule-view" />],
                     ['Driver', [d.driver, d.driverPh].filter(Boolean).join(' · ') || '—'],
           ['Bags', f0(x.bags)], ['Weight (qtl)', f2(x.weight)], ['Freight deducted (₹)', f2(c.toPay)], ['Freight added (₹)', c.frAdd ? f2(c.frAdd) : '—'], ['Amount to receive (₹)', <b>{f2(c.receive)}</b>],
           ['Cash discount (₹)', c.cdPct ? `${f2(c.cd)} (${c.cdPct}% in ${c.cdDays || '—'} days)` : '—'],

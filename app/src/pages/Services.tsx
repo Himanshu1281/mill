@@ -5,7 +5,8 @@ import type { ServiceBill, WaTo } from '../data/types';
 import { clone, dt, f2, r2, today } from '../lib/format';
 import { Combo } from '../ui/Combo';
 import { confirmDialog, Icon, openDialog, PageHead, toast } from '../ui/kit';
-import { go } from '../lib/router';
+import { can, go, goBack } from '../lib/router';
+import { BackBtn } from '../ui/Back';
 import { svcList } from './ServiceMaster';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
@@ -75,7 +76,7 @@ function SvcForm({ base, close }: { base: ServiceBill | null; close: () => void 
             </tbody>
           </table>
         </div>
-        {svcs.length ? null : <p className="note">No services yet. Add them in <a href="#service-master">Service master</a>.</p>}
+        {svcs.length ? null : <p className="note">No services yet. {can('service-master') ? <>Add them in <a href="#service-master">Service master</a>.</> : 'Ask the admin to add them in the Service master.'}</p>}
         <div className="addrow"><button className="sm ghost" disabled={!svcs.length} onClick={() => set({ lines: [...b.lines, { p: svcs[0].id, q: '', rate: svcs[0].svcRate ?? '' }] })}><Icon n="plus" />Add service</button></div>
       </div>
       <div className="card">
@@ -96,13 +97,13 @@ const svcDialog = (b: ServiceBill | null) => go(b ? 'service-edit/' + b.id : 'se
 export function ServiceNew({ id }: { id?: string }) {
   useStore();
   const base = id ? S.svcBills.find((x) => x.id === id) || null : null;
-  if (id && !base) return <PageHead title="Service bill not found" lead={`No service bill ${id}.`}><button className="ghost" onClick={() => go('services')}><Icon n="left" />Back to service summary</button></PageHead>;
+  if (id && !base) return <PageHead title="Service bill not found" lead={`No service bill ${id}.`}><BackBtn fallback="services" /></PageHead>;
   return (
     <>
       <PageHead title={base ? `Edit service bill ${base.id}` : 'Create Service Bill'} lead="Rate and GST come from the service master.">
-        <button className="ghost" onClick={() => go('services')}><Icon n="left" />Back to service summary</button>
+        <BackBtn fallback="services" />
       </PageHead>
-      <SvcForm key={id || 'new'} base={base} close={() => go('services')} />
+      <SvcForm key={id || 'new'} base={base} close={() => goBack('services')} />
     </>
   );
 }
