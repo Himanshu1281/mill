@@ -43,6 +43,7 @@ const productDialog = (p: Product | null) => {
   ],
   save: (v) => {
     if (S.products.some((x) => x !== p && x.name.toLowerCase() === v.name.toLowerCase())) return { err: `A product named ${v.name} already exists` };
+    if (v.hsn?.trim() && !/^\d{4,8}$/.test(v.hsn.trim())) return { err: 'HSN should be 4 to 8 digits' };
     const known = S.cats.find((c) => c.toLowerCase() === v.newcat.toLowerCase());
     const cat = v.newcat ? known || v.newcat : v.cat;
     if (cat.toLowerCase() === 'services') return { err: 'Services are kept in Service master (Sales masters)' };
@@ -74,6 +75,7 @@ const variantDialog = (pid: string, x?: Variant) => {
   ],
   save: (v) => {
     if (!(+v.qtl > 0)) return { err: 'Enter a bag weight above 0' };
+    if (+v.katte < 0 || +v.bardana < 0) return { err: "Katte rate and bardana can't be negative" };
     if (S.variants.some((y) => y !== x && y.name.toLowerCase() === v.name.toLowerCase())) return { err: `A variant named ${v.name} already exists` };
     const set = { name: v.name, bill: v.bill.trim().toUpperCase(), qtl: +v.qtl, colour: v.colour, bardana: +v.bardana / 100, tax: v.tax === '1', katte: +v.katte };
     if (x) return saveMaster('Variant edit', x, set, inUse);

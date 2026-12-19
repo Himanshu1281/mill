@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { commit, S, useStore } from '../data/store';
 import {
-  B, BASIS, bal, blankSauda, byName, C, partyOpts, pName, dispOf, lifted, P, pendingEdit, pendSched, SAUDA_NOTE, saudaOverdue, saudaStatusKey, saudaWaText, SD, toTons, TYPE, unitOf, V,
+  B, BASIS, bal, blankSauda, byName, C, partyOpts, pName, dispOf, lifted, myName, P, pendingEdit, pendSched, SAUDA_NOTE, saudaOverdue, saudaStatusKey, saudaWaText, SD, toTons, TYPE, unitOf, V, withdrawFor,
 } from '../data/logic';
 import type { Sauda, SaudaType, WaTo } from '../data/types';
 import { dt, f0, f2, r2, today } from '../lib/format';
@@ -58,14 +58,14 @@ export function SaudaRow({ s, short }: { s: Sauda; short?: boolean }) {
 const cancelSauda = (x: Sauda) => confirmDialog({
   title: 'Cancel Sauda', text: `Cancel sauda ${x.id} for ${C(x.party).name}? Nothing has been lifted on it. This action cannot be undone.`,
   ok: 'Cancel sauda', cancel: 'Keep sauda', reason: 'Reason for cancelling', match: x.id,
-  onOk: (why) => { x.status = 'Cancelled'; x.history.push({ at: today(), by: 'User', lines: ['Sauda cancelled (nothing lifted). Reason: ' + why] }); commit(); toast(`Sauda ${x.id} cancelled`); },
+  onOk: (why) => { x.status = 'Cancelled'; withdrawFor(x.id, 'Sauda cancelled'); x.history.push({ at: today(), by: 'Cancelled by ' + myName(), lines: ['Sauda cancelled (nothing lifted). Reason: ' + why] }); commit(); toast(`Sauda ${x.id} cancelled`); },
 });
 const forceClose = (x: Sauda) => {
   const r = Math.max(0, bal(x).t);
   confirmDialog({
     title: 'Force close sauda', text: `Close sauda ${x.id} for ${C(x.party).name} with about ${f0(r)} t still not lifted? No more loading can be planned on it.`,
     ok: 'Force close', cancel: 'Keep open', reason: 'Reason for closing',
-    onOk: (why) => { x.status = 'Closed'; x.history.push({ at: today(), by: 'User', lines: [`Sauda force-closed with ≈${f0(r)} t not lifted. Reason: ${why}`] }); commit(); toast(`Sauda ${x.id} closed`); },
+    onOk: (why) => { x.status = 'Closed'; withdrawFor(x.id, 'Sauda closed'); x.history.push({ at: today(), by: 'Closed by ' + myName(), lines: [`Sauda force-closed with ≈${f0(r)} t not lifted. Reason: ${why}`] }); commit(); toast(`Sauda ${x.id} closed`); },
   });
 };
 

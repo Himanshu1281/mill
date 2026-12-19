@@ -9,7 +9,7 @@ import { can, go, goBack } from '../lib/router';
 import { BackBtn } from '../ui/Back';
 import { RecIds, SaudaIds } from './Sauda';
 import { Combo } from '../ui/Combo';
-import { confirmDialog, DL, Icon, PageHead, Tag, toast } from '../ui/kit';
+import { blockedDialog, confirmDialog, DL, Icon, PageHead, Tag, toast } from '../ui/kit';
 import { clearSearches, IOButtons, ListPage, type Item } from '../ui/ListPage';
 import { histDialog, PartyBox, RatesTable, saudaFacts, schStatus, approx, balTons } from './shared';
 import { NEW_SAUDA, saudaDialog } from './saudaForm';
@@ -240,10 +240,27 @@ export function ScheduleView({ id }: { id: string }) {
   const open = S.saudas.filter((x) => x.party === l.party && x.status === 'Open' && bal(x).u > 0);
   const link = () => {
     if (!pick) return toast('Select a sauda');
-    l.sauda = pick; l.broker = SD(pick)!.broker; l.status = 'Approved';
+    const x = SD(pick)!;
+    /* Only items that are on the sauda can be dispatched against it, so a sauda without them can't be linked. */
+    const missing = l.items.filter((it) => !x.items.some((i) => i.p === V(it.v).p));
+    if (missing.length) return blockedDialog(`Can't link ${pick}`,
+      `${missing.map((it) => V(it.v).name).join(', ')} ${missing.length > 1 ? 'are' : 'is'} not on sauda ${pick}. Pick another sauda, or edit the sauda to add the item (needs approval).`);
+    /* Same 5% rule as a new schedule: more than 5% over the sauda balance waits for approval. */
+    const aps: string[] = [];
+    if (x.type !== 'truck') {
+      const reserved = pendSched(x).filter((o) => o.id !== l.id).reduce((a, o) => a + schQty(x, o.items), 0);
+      const left = Math.max(0, +x.qty - lifted(x).u - reserved), q = schQty(x, l.items);
+      if (q > left * 1.05) {
+        const aid = nextApprovalId();
+        S.approvals.push({ id: aid, kind: 'Quantity variance', ref: l.id, sauda: pick, from: 'Loading schedule', at: today(), status: 'Pending',
+          lines: [`Total ${f0(q)} ${unitOf(x)} is over the ${f0(left)} ${unitOf(x)} left on the sauda by more than 5%. Needs approval, or edit the sauda quantity.`] });
+        aps.push(aid);
+      }
+    }
+    l.sauda = pick; l.broker = x.broker; l.approvals = aps; l.status = aps.length ? 'Waiting for approval' : 'Approved';
     (l.log = l.log || []).push({ at: today(), t: `Sauda ${pick} linked` });
     commit();
-    toast(`Sauda ${pick} linked to schedule ${l.id}`);
+    toast(aps.length ? `Sauda ${pick} linked to ${l.id}. It is over the sauda balance, so it waits for approval (${aps[0]}).` : `Sauda ${pick} linked to schedule ${l.id}`);
     setPick('');
   };
   /* Unlink: the schedule goes back to "Sauda not linked"; its pending quantity checks against that sauda are withdrawn. */

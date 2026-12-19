@@ -2,7 +2,7 @@ import { S } from './store';
 import { userName } from '../lib/firebase';
 import { getMe } from './me';
 /** the signed-in person's name as the admin set it on Users (not the login ID) */
-const myName = () => getMe()?.name?.trim() || userName();
+export const myName = () => getMe()?.name?.trim() || userName() || 'User';
 import { addDays, clone, dt, f0, f2, r2, today } from '../lib/format';
 import type {
   BasisKey, Broker, Dispatch, DispatchDraft, DraftLine, Party, Product, Sauda, SaudaFields, SaudaType, SchedItem, Schedule, Variant, WaTo,
@@ -83,6 +83,9 @@ export const pendingEdit = (sid: string) =>
 /** a product or variant edit waiting for approval */
 export const pendingMaster = (id: string) =>
   S.approvals.find((a) => (a.kind === 'Product edit' || a.kind === 'Variant edit') && a.master?.id === id && a.status === 'Pending');
+/** a sauda that is cancelled or closed takes its waiting approvals with it */
+export const withdrawFor = (sid: string, why: string) =>
+  S.approvals.filter((a) => a.sauda === sid && a.status === 'Pending').forEach((a) => { a.status = 'Withdrawn'; a.reason = why; });
 export const pend = () => S.approvals.filter((a) => a.status === 'Pending').length;
 
 export const saudaOverdue = (s: Sauda) => s.status === 'Open' && bal(s).u > 0 && !!s.loadBy && s.loadBy < today();

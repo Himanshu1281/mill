@@ -32,6 +32,9 @@ const brokerDialog = (b: Broker | null) => formDialog({
     for (const [f, label] of [['phone', 'Primary phone'], ['phone2', 'Second phone'], ['phone3', 'Third phone']] as const)
       if (v[f] && !phoneOk(v[f])) return { err: `${label} should be a phone number (10 to 13 digits)` };
     if (v.pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(v.pan)) return { err: 'PAN should look like ABCDE1234F' };
+    if (+v.commVal < 0) return { err: "Commission can't be negative" };
+    if (v.commType === '%' && +v.commVal > 100) return { err: 'Commission should be 100% or less' };
+    if (v.next !== '' && !(Number.isInteger(+v.next) && +v.next >= 1)) return { err: 'Next sauda number should be a whole number from 1' };
     if (v.series && S.brokers.some((x) => x !== b && x.series === v.series)) return { err: `Series ${v.series} is already used by another broker` };
     const rec: Omit<Broker, 'id'> = {
       name: v.name, phone: v.phone, phone2: v.phone2, phone3: v.phone3, addr: v.addr, aadhaar: v.aadhaar, pan: v.pan,

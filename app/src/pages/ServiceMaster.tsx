@@ -27,6 +27,8 @@ const svcForm = (p: Product | null) => formDialog({
     const name = v.name.trim();
     if (S.products.some((x) => x !== p && x.name.toLowerCase() === name.toLowerCase())) return { err: `${name} already exists` };
     if (+v.svcRate < 0 || +v.svcTax < 0) return { err: "Rate and GST can't be negative" };
+    if (+v.svcTax > 28) return { err: 'GST should be 28% or less' };
+    if (v.hsn?.trim() && !/^\d{4,8}$/.test(v.hsn.trim())) return { err: 'HSN / SAC should be 4 to 8 digits' };
     const set = { name, hsn: v.hsn, cat: SVC, svcUnit: v.svcUnit.trim(), svcRate: v.svcRate === '' ? '' : +v.svcRate, svcTax: v.svcTax === '' ? '' : +v.svcTax };
     if (p) Object.assign(p, set);
     else S.products.push({ id: 'P' + Date.now(), ...set });
