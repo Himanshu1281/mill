@@ -171,6 +171,8 @@ export function DispatchNew({ arg }: { arg: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [arg]);
   if (arg.startsWith('D-') && !x) return <><PageHead title="Dispatch not found" /><BackBtn fallback="dispatch" /></>;
+  if (arg.startsWith('L-') && !S.schedules.some((l) => l.id === arg))
+    return <><PageHead title="Loading schedule not found" lead={`No loading schedule ${arg}. It may have been deleted.`} /><BackBtn fallback="schedule" /></>;
   const title = !x ? 'Create New Dispatch' : x.state === 'Draft' ? `Draft ${x.id}` : `Correct dispatch ${x.id}`;
   const lead = !x || x.state === 'Draft' ? 'Loading, freight and bill for one truck.'
     : `Can be corrected for ${leftText(editLeft(x))}.`;

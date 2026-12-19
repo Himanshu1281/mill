@@ -73,7 +73,7 @@ const forceClose = (x: Sauda) => {
 /* ---------- links between records: a sauda, schedule or dispatch number opens it (if your role can open it) ---------- */
 function RecLink({ id, to, close }: { id: string; to: string; close?: () => void }) {
   if (!can(to.split('/')[0])) return <b>{id}</b>;
-  return <a href={'#' + to} onClick={() => close?.()}><b>{id}</b></a>;
+  return <a className="rec" href={'#' + to} onClick={() => close?.()}><b>{id}</b></a>;
 }
 /** "S-101, S-102" as links that open each sauda */
 export function SaudaIds({ ids }: { ids: string }) {
@@ -82,7 +82,7 @@ export function SaudaIds({ ids }: { ids: string }) {
   return <>{list.map((id, i) => {
     const s = SD(id);
     return <span key={id}>{i ? ', ' : ''}{s && can('sauda')
-      ? <a href="#" onClick={(e) => { e.preventDefault(); saudaView(s); }}><b>{id}</b></a> : <b>{id}</b>}</span>;
+      ? <a className="rec" href="#" onClick={(e) => { e.preventDefault(); saudaView(s); }}><b>{id}</b></a> : <b>{id}</b>}</span>;
   })}</>;
 }
 /** schedule or dispatch numbers ("L-0412, L-0413") as links to their pages */

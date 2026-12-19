@@ -389,6 +389,7 @@ aside .brand{position:relative}
  button.sm{min-height:40px}
  .combo-list li{padding:12px 10px}
  aside a{padding:12px}
+ a.rec{display:inline-block;padding:10px 4px;margin:-10px -4px}
 }
 @media print{.scrim,.menubtn{display:none!important}.app{display:block}}
 
