@@ -1,6 +1,7 @@
 import { commit, S, useStore } from '../data/store';
 import { B, byName } from '../data/logic';
 import type { Broker } from '../data/types';
+import { phoneOk } from '../lib/format';
 import { blockedDialog, confirmDialog, Dash, formDialog, Icon, PageHead, toast, usageText } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
@@ -28,6 +29,8 @@ const brokerDialog = (b: Broker | null) => formDialog({
   save: (v) => {
     if (S.brokers.some((x) => x !== b && x.name.toLowerCase() === v.name.toLowerCase())) return { err: `A broker named ${v.name} already exists` };
     if (v.aadhaar && !/^\d{12}$/.test(v.aadhaar)) return { err: 'Aadhaar number should be 12 digits' };
+    for (const [f, label] of [['phone', 'Primary phone'], ['phone2', 'Second phone'], ['phone3', 'Third phone']] as const)
+      if (v[f] && !phoneOk(v[f])) return { err: `${label} should be a phone number (10 to 13 digits)` };
     if (v.pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(v.pan)) return { err: 'PAN should look like ABCDE1234F' };
     if (v.series && S.brokers.some((x) => x !== b && x.series === v.series)) return { err: `Series ${v.series} is already used by another broker` };
     const rec: Omit<Broker, 'id'> = {

@@ -53,15 +53,15 @@ export const seed = (): State => ({
   ],
   parties: [
     { id: 'C1', name: 'Goyal Store Loni', nick: 'Goyal Loni', addr: 'Loni, Ghaziabad', gstin: '09ABCDE1234F1Z5', loc: 'Delhi NCR', gst: 2.5, katte: { '0.1': 10, '0.05': 8 },
-      phone: '98xxxxxx31', contact: 'Ramesh Goyal', contactPh: '98xxxxxx32', accountant: 'Sunil', accountantPh: '98xxxxxx33', owners: 'Ramesh Goyal (proprietor)',
+      phone: '9800000031', contact: 'Ramesh Goyal', contactPh: '9800000032', accountant: 'Sunil', accountantPh: '9800000033', owners: 'Ramesh Goyal (proprietor)',
       payDays: 15, cd: 1.5, cdDays: 7, places: [{ addr: 'Godown, Tronica City', loc: 'Delhi NCR', state: 'Uttar Pradesh' }] },
     { id: 'C2', name: 'Sharma Foods', addr: 'Rajpur Road, Dehradun', gstin: '05FGHIJ5678K1Z2', loc: 'Dehradun', gst: 2.5, katte: {}, payDays: 30, cd: 1, cdDays: 10 },
     { id: 'C3', name: 'Bansal Traders', addr: 'Kichha Road, Rudrapur', gstin: '05KLMNO9012P1Z8', loc: 'Rudrapur', gst: 2.5, katte: { '0.1': 7 } },
     ...MORE_PARTIES.map(([name, loc, addr], i) => ({ id: 'C' + (10 + i), name, addr, gstin: '', loc, gst: 2.5, katte: {} })),
   ],
   brokers: [
-    { id: 'B1', name: 'R.K. Brokers', phone: '98xxxxxx10', comm: '₹2 / bag', commType: 'bag', commVal: 2, addr: 'Mandi Road, Meerut', series: 'RK', next: 101 },
-    { id: 'B2', name: 'Mehta & Sons', phone: '98xxxxxx22', comm: '0.5%', commType: '%', commVal: 0.5 },
+    { id: 'B1', name: 'R.K. Brokers', phone: '9800000010', comm: '₹2 / bag', commType: 'bag', commVal: 2, addr: 'Mandi Road, Meerut', series: 'RK', next: 101 },
+    { id: 'B2', name: 'Mehta & Sons', phone: '9800000022', comm: '0.5%', commType: '%', commVal: 0.5 },
   ],
   saudas: [
     {

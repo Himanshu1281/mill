@@ -1,7 +1,7 @@
 import { commit, S, useStore } from '../data/store';
 import { byName, C, fromGst, GSTIN_RE, partyPan, partyState } from '../data/logic';
 import type { Party } from '../data/types';
-import { f0, uniq } from '../lib/format';
+import { f0, phoneOk, uniq } from '../lib/format';
 import { blockedDialog, confirmDialog, Dash, FormBody, Icon, openDialog, PageHead, Tag, toast, updateDialog, usageText, type FormOpts } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 import { useState } from 'react';
@@ -75,6 +75,13 @@ function partyForm(c: Party | null, reg: boolean, back?: () => void): FormOpts {
       if (g && !GSTIN_RE.test(g)) return { err: 'GSTIN should be 15 characters, like 09ABCDE1234F1Z5' };
       if (v.pan && !PAN_RE.test(v.pan) && !/^\d+$/.test(v.pan)) return { err: 'PAN should look like ABCDE1234F' };
       if (S.parties.some((x) => x !== c && x.name.toLowerCase() === v.name.toLowerCase())) return { err: `A party named ${v.name} already exists` };
+      const same = g && S.parties.find((x) => x !== c && (x.gstin || '').toUpperCase() === g.toUpperCase());
+      if (same) return { err: `GSTIN ${g} is already on party ${same.name}. For another branch of the same party, use Add place of business on that party.` };
+      for (const [f, label] of [['phone', 'Primary phone'], ['phone2', 'Second phone'], ['phone3', 'Third phone'], ['contactPh', 'Contact person phone'], ['accountantPh', 'Accountant phone']] as const)
+        if (v[f] && !phoneOk(v[f])) return { err: `${label} should be a phone number (10 to 13 digits)` };
+      for (const [f, label, max] of [['payDays', 'Payment due in (days)', 365], ['cd', 'Cash discount (%)', 100], ['cdDays', 'CD days', 365], ['gst', 'GST (%)', 28]] as const)
+        if (v[f] !== '' && (!(+v[f] >= 0) || +v[f] > max)) return { err: `${label} should be between 0 and ${max}` };
+      if (KATTE.some(([kg]) => v['k' + kg] !== '' && !(+v['k' + kg] >= 0))) return { err: "Katte rates can't be negative" };
       const k: Record<string, number> = {};
       for (const [kg, q] of KATTE) if (v['k' + kg] !== '') k[q] = +v['k' + kg];
       const n = (x: string): number | '' => (x === '' ? '' : +x);

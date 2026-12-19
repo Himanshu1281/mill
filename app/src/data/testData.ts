@@ -64,7 +64,7 @@ function dispatch(l: Schedule | null, state: 'Final' | 'Draft', daysAgo: number,
   if (!l) return;
   const d = newDraft(l.id);
   Object.assign(d, { truck: truckNo(), date: addDays(-daysAgo), maker: pick(DISP), checker: rnd() < 0.5 ? 'Office' : '',
-    driver: pick(DRIVERS), driverPh: '98xxxxxx' + between(10, 99), frRate: between(18, 35), adv: between(0, 4) * 1000 });
+    driver: pick(DRIVERS), driverPh: '98000000' + between(10, 99), frRate: between(18, 35), adv: between(0, 4) * 1000 });
   if (state === 'Final' && overLift(d)) return; // the app would refuse it too
   const id = saveDispatch(d, state);
   const x = S.dispatches.find((y) => y.id === id)!;

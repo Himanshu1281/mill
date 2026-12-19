@@ -1,5 +1,8 @@
 import { S } from './store';
 import { userName } from '../lib/firebase';
+import { getMe } from './me';
+/** the signed-in person's name as the admin set it on Users (not the login ID) */
+const myName = () => getMe()?.name?.trim() || userName();
 import { addDays, clone, dt, f0, f2, r2, today } from '../lib/format';
 import type {
   BasisKey, Broker, Dispatch, DispatchDraft, DraftLine, Party, Product, Sauda, SaudaFields, SaudaType, SchedItem, Schedule, Variant, WaTo,
@@ -128,9 +131,9 @@ export const blankSauda = (): SaudaFields => ({
 });
 /** the last name typed in Created by on a dispatch on this computer, so the next dispatch starts with it */
 /* the signed-in person's name first; the last name typed here only when signed in without a name */
-export const lastMaker = () => { try { return userName() || localStorage.getItem('mill.createdBy') || ''; } catch { return userName(); } };
+export const lastMaker = () => { try { return myName() || localStorage.getItem('mill.createdBy') || ''; } catch { return myName(); } };
 /** the last name typed in Booked by on this computer, so the next sauda starts with it */
-export const lastBooker = () => { try { return userName() || localStorage.getItem('mill.bookedBy') || ''; } catch { return userName(); } };
+export const lastBooker = () => { try { return myName() || localStorage.getItem('mill.bookedBy') || ''; } catch { return myName(); } };
 export const diffSauda = (a: SaudaFields, b: SaudaFields) => {
   const L: string[] = [];
   if (a.type !== b.type) L.push(`Type: ${TYPE[a.type]} → ${TYPE[b.type]}`);

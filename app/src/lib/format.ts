@@ -20,3 +20,5 @@ export const clone = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
 const one = (w: string) => (w === 'parties' ? 'party' : w === 'dispatches' ? 'dispatch' : w.replace(/s$/, ''));
 export const nOf = (n: number, w: string) => `${n} ${n === 1 ? one(w) : w}`;
 export const uniq = (a: string[]) => [...new Set(a.filter(Boolean))].sort();
+/** a phone number as people write it: digits with spaces, dashes, brackets or a leading +, 10 to 13 digits */
+export const phoneOk = (s: string) => /^\+?[\d\s()-]+$/.test(s.trim()) && /^\d{10,13}$/.test(s.replace(/\D/g, ''));

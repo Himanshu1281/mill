@@ -6,7 +6,7 @@ import {
   billRows, MILL, toggleSchedule, waSend, waText,
 } from '../data/logic';
 import type { Dispatch, DispatchDraft, DraftLine, WaTo } from '../data/types';
-import { clone, dt, f0, f2, r2, today } from '../lib/format';
+import { clone, dt, f0, f2, phoneOk, r2, today } from '../lib/format';
 import { can, go, goBack } from '../lib/router';
 import { BackBtn } from '../ui/Back';
 import { RecIds, SaudaIds } from './Sauda';
@@ -220,6 +220,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
       if (!c.sds.length) return toast('Select a sauda first');
       if (!d.truck) return toast('Enter the truck number');
       if (!c.lines.length) return toast('Add at least one item');
+      if (!c.lines.some((l) => +l.act > 0)) return toast('Enter the actual bags loaded');
+      if (d.driverPh && !phoneOk(d.driverPh)) return toast('Driver phone should be a phone number (10 to 13 digits)');
       if (c.lines.some((l) => +l.act < 0 || (l.ov !== '' && +l.ov < 0))) return toast("Quantities and rates can't be negative");
       if ([d.weight, d.frRate, d.adv, d.bal, d.tcs].some((v) => +v < 0)) return toast("Freight, weight and TCS can't be negative");
       const badSmp = c.lines.find((l) => l.smp && (!+l.act || !+l.base));
