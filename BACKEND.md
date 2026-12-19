@@ -3,6 +3,11 @@
 **Two Netlify sites:** the app (frontend) is **https://millsales.netlify.app** (Himanshu1281's Netlify, built from this repo on every push). The API is **https://mill-sales-erp.netlify.app** (twistmytale-max team), deployed from this computer with
 `netlify deploy --prod --no-build --dir app/netlify/api-site --functions app/netlify/functions`.
 
+**What goes live how:**
+- A change in `app/src` (the screens) goes live by itself: push to GitHub and millsales builds it.
+- A change in `app/netlify/functions` or `app/shared` (the API) is **not** built on push: deploy it to mill-sales-erp with the command above, signed in to Netlify as the twistmytale-max team. (A change in `app/shared` needs both.)
+- **millsales.netlify.app is the only link of the software.** The old prototype site (mill-software-sagar) was deleted on 19 Dec 2026; don't deploy the app anywhere else.
+
 | Site | Settings (environment variables) |
 |---|---|
 | millsales (app) | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_API_URL=https://mill-sales-erp.netlify.app` |
