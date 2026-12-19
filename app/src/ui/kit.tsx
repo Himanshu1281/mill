@@ -28,11 +28,18 @@ let toastTimer = 0;
 export const toast = (m: string) => {
   toastStore.set({ m, k: Date.now() });
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => toastStore.set(null), 3500);
+  /* long enough to read a check that failed; the × closes it at once */
+  toastTimer = window.setTimeout(() => toastStore.set(null), 8000);
 };
+const closeToast = () => { clearTimeout(toastTimer); toastStore.set(null); };
 export function ToastHost() {
   const t = toastStore.use();
-  return <div className="toast" role="status" style={{ display: t ? 'block' : 'none' }}>{t?.m}</div>;
+  return (
+    <div className="toast" role="status" style={{ display: t ? 'flex' : 'none' }}>
+      <span className="toast-m">{t?.m}</span>
+      <button type="button" className="toast-x" aria-label="Close message" title="Close" onClick={closeToast}><Icon n="x" /></button>
+    </div>
+  );
 }
 
 /* ---------- dialogs: every create and edit opens in one ----------

@@ -357,7 +357,7 @@ aside .brand{position:relative}
  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
  .dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
  .sum .tot input.num{width:120px}
- .toast{left:12px;right:12px;bottom:12px;max-width:none}
+ .toast{left:12px;right:12px;top:72px;bottom:auto;max-width:none}
  /* tables become label / value cards */
  .stack td{white-space:normal}
  .stack tbody tr{border-bottom:1px solid var(--line)}
@@ -574,3 +574,10 @@ tr.edrow>td{background:#fff7e6}
 .cellrow{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .row.nw{flex-wrap:nowrap;justify-content:flex-end}
 .row.nw>button:last-child{width:120px;justify-content:center}
+
+/* messages (saved, or a check that failed) sit at the top right with a close button */
+.toast{top:76px;right:20px;bottom:auto;align-items:flex-start;gap:12px;max-width:420px}
+.toast-m{flex:1 1 auto;line-height:1.45}
+.toast-x{flex:none;min-height:0;height:26px;width:26px;padding:0;margin:-3px -8px -3px 0;border:0;background:transparent;color:var(--mut);display:grid;place-items:center;border-radius:6px;cursor:pointer}
+.toast-x:hover{background:var(--line);color:var(--ink)}
+@media(max-width:640px){.toast{left:12px;right:12px;top:72px;max-width:none}}
