@@ -3,7 +3,7 @@ import { commit, S, useStore } from '../data/store';
 import {
   overLift,
   B, bal, BASIS, C, calc, defaultDraft, EDIT_HOURS, editLeft, newDraft, P, partyOpts, pName, sampleDraft, saveDispatch, TYPE, qtyText, V,
-  billRows, MILL, toggleSchedule, waSend, waText,
+  billRows, MILL, myName, toggleSchedule, waSend, waText,
 } from '../data/logic';
 import type { Dispatch, DispatchDraft, DraftLine, WaTo } from '../data/types';
 import { clone, dt, f0, f2, phoneOk, r2, today } from '../lib/format';
@@ -17,6 +17,14 @@ import { clearSearches, IOButtons, ListPage, type Item } from '../ui/ListPage';
 const WA_TO: WaTo[] = ['Party', 'Broker', 'Admin group'];
 const waSentText = (x: Dispatch) => [...new Set((x.wa || []).map((w) => w.to))].join(', ');
 const leftText = (ms: number) => { const m = Math.max(0, Math.round(ms / 6e4)); return `${Math.floor(m / 60)}h ${m % 60}m`; };
+/** when a dispatch was first saved, "19-12-2026 16:53"; older ones only know when they were made final */
+const createdText = (x: Dispatch) => {
+  const ms = x.created ?? x.finalAt;
+  if (!ms) return '';
+  const n = new Date(ms);
+  return `${dt(ymdOf(n))} ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
+};
+const ymdOf = (n: Date) => `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
 const stateTag = (x: Dispatch) => (x.state === 'Draft' ? <Tag t="Draft" c="a" /> : <Tag t="Final" c="o" />);
 
 export function DispatchList() {
@@ -26,11 +34,11 @@ export function DispatchList() {
     f: { party: x.party, state: x.state || 'Final', wa: x.wa?.length ? 'Sent' : 'Not sent', date: x.date },
     text: [x.id, dt(x.date), x.draft.maker || '', C(x.party).name, C(x.party).nick || '', x.truck, x.sauda, x.sch || '', x.state || 'Final'].join(' '),
     node: (
-      <tr><td><b>{x.id}</b></td><td>{dt(x.date)}</td><td>{x.draft.maker || <span className="note">—</span>}</td><td>{pName(x.party)}</td><td>{x.truck || <span className="note">—</span>}</td><td>{x.sauda}</td>
+      <tr><td><b>{x.id}</b></td><td>{dt(x.date)}</td><td>{createdText(x) || <span className="note">—</span>}</td><td>{x.draft.maker || <span className="note">—</span>}</td><td>{pName(x.party)}</td><td>{x.truck || <span className="note">—</span>}</td><td>{x.sauda}</td>
         <td className="n">{f0(x.bags)}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(calc(x.draft).receive)}</td>
-        <td>{stateTag(x)}{calc(x.draft).lines.some(isEdited) ? <div><Tag t="edited lines" c="w" /></div> : null}{x.state !== 'Draft' && editLeft(x) > 0 ? <div className="note">editable {leftText(editLeft(x))}</div> : null}</td>
-        <td>{x.wa?.length ? <><Tag t="Sent" c="o" /> <span className="note">{waSentText(x)}</span></> : x.state === 'Draft' ? <span className="note">—</span> : <Tag t="Not sent" c="a" />}</td>
-        <td className="r"><div className="row">
+        <td><span className="cellrow">{stateTag(x)}{calc(x.draft).lines.some(isEdited) ? <Tag t="edited lines" c="w" /> : null}{x.state !== 'Draft' && editLeft(x) > 0 ? <span className="note">editable {leftText(editLeft(x))}</span> : null}</span></td>
+        <td>{x.wa?.length ? <span className="cellrow"><Tag t="Sent" c="o" /><span className="note">{waSentText(x)}</span></span> : x.state === 'Draft' ? <span className="note">—</span> : <Tag t="Not sent" c="a" />}</td>
+        <td className="r"><div className="row nw">
           <button className="sm ghost" onClick={() => go('dispatch-view/' + x.id)}><Icon n="eye" />View</button>
           {x.state === 'Draft' ? (can('dispatch-new') ? <button className="sm" onClick={() => dispOpen(x.id)}><Icon n="pencil" />Continue</button> : null)
             : <button className="sm ghost" onClick={() => waDialog(x)}><Icon n="send" />WhatsApp</button>}
@@ -41,17 +49,17 @@ export function DispatchList() {
     <>
       <PageHead title="Dispatch summary" lead="Loading, freight and bill for each truck.">
         <IOButtons name="dispatches" what="dispatches"
-          head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to be deducted', 'Freight to be added', 'Bill amount', 'CD', 'Grand total', 'Amount to receive', 'Driver', 'Driver phone', 'WhatsApp sent to', 'Created by', 'Checked by']}
+          head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to be deducted', 'Freight to be added', 'Bill amount', 'CD', 'Grand total', 'Amount to receive', 'Driver', 'Driver phone', 'WhatsApp sent to', 'Created on', 'Created by', 'Checked by']}
           rows={() => S.dispatches.map((x) => {
             const c = calc(x.draft);
             return [x.id, x.state || 'Final', dt(x.date), C(x.party).name, C(x.draft.billTo).name, x.truck, x.sauda, x.sch || '', x.bags, x.weight, r2(c.toPay), r2(c.frAdd), r2(c.bill), c.cd, x.grand, c.receive, x.draft.driver || '', x.draft.driverPh || '',
-              waSentText(x), x.draft.maker || '', x.draft.checker || ''];
+              waSentText(x), createdText(x), x.draft.maker || '', x.draft.checker || ''];
           })} />
         {can('dispatch-new') ? <button onClick={() => dispOpen()}><Icon n="plus" />Create New Dispatch</button> : null}
       </PageHead>
-      <ListPage k="dispatch" ph="Search dispatches by number, party, truck or sauda…" title="Dispatches" what="dispatches" ncol={12} empty="No dispatches yet." items={items}
+      <ListPage k="dispatch" ph="Search dispatches by number, party, truck or sauda…" title="Dispatches" what="dispatches" ncol={13} empty="No dispatches yet." items={items}
         note={`Drafts change nothing until made final. A final dispatch can be corrected for ${EDIT_HOURS} hours after it is saved.`}
-        head={<tr><th>Dispatch</th><th>Dispatch date</th><th>Created by</th><th>Party</th><th>Truck</th><th>Sauda</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Amount to receive (₹)</th><th>Status</th><th>WhatsApp</th><th className="r">Actions</th></tr>}
+        head={<tr><th>Dispatch</th><th>Dispatch date</th><th>Created on</th><th>Created by</th><th>Party</th><th>Truck</th><th>Sauda</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Amount to receive (₹)</th><th>Status</th><th>WhatsApp</th><th className="r">Actions</th></tr>}
         filters={[
           { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) },
           { k: 'state', label: 'Status', all: 'All', opts: [['Final', 'Final'], ['Draft', 'Draft']] },
@@ -219,13 +227,13 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
   /* a line is shown as edited when its rate was changed or its bags differ from the schedule; the log says who and what */
   const edited = isEdited;
   const logLine = (i: number, what: string, patch: Partial<DraftLine> = {}) =>
-    set({ lines: d.lines.map((l, j) => (j === i ? { ...l, ...patch, eds: [...(l.eds || []), { at: nowText(), by: d.maker || 'Dispatch desk', t: what }] } : l)) });
+    set({ lines: d.lines.map((l, j) => (j === i ? { ...l, ...patch, eds: [...(l.eds || []), { at: nowText(), by: myName(), t: what }] } : l)) });
   const brokers = [...new Set(c.sds.map((s) => s.broker).filter(Boolean))];
   const forParty = (p: string) => Object.assign(newDraft(''), { party: p, billTo: p, gst: C(p).gst });
 
   const save = (state: 'Draft' | 'Final') => {
-    if (!d.maker?.trim()) return toast('Enter who is creating this dispatch (Created by)');
-    try { localStorage.setItem('mill.createdBy', d.maker.trim()); } catch { /* storage off */ }
+    /* Created by is the person signed in when the dispatch is first saved; a draft or correction keeps it */
+    if (!d.maker?.trim()) d.maker = myName();
     if (c.lines.some((l) => +l.act < 0)) return toast("Quantities can't be negative");
     if (state === 'Final') {
       if (!c.sds.length) return toast('Select a sauda first');
@@ -292,7 +300,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             <label>Ship to<Combo noun="party" label="Ship to" value={d.shipTo} pinned={[{ v: 'SAME', t: 'Same as bill to' }]} options={pOpts} onChange={(v) => set({ shipTo: v })} /></label>
             {field('Truck number *', 'truck', { ph: 'e.g. UP14 AB 1234' })}
             {field('Dispatch date *', 'date', { type: 'date' })}
-            {field('Created by *', 'maker', { ph: 'Your name' })}
+            <label>Created by<input disabled value={d.maker || myName()} title="Filled from the login" /></label>
           </div>
           <div className="facts" style={{ marginTop: 12 }}>
             <div><span className="note">Items weight</span><b>{f2(tot(itm).wt)} qtl</b><span className="note">{f0(tot(itm).bags)} bags</span></div>

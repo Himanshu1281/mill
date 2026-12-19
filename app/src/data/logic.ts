@@ -294,7 +294,7 @@ export const saveDispatch = (d0: DispatchDraft, state: 'Draft' | 'Final' = 'Fina
   };
   let nid = id || '';
   if (was) Object.assign(was, rec);
-  else { nid = 'D-' + S.seq.d++; S.dispatches.push({ id: nid, ...rec, wa: [], edits: [] }); }
+  else { nid = 'D-' + S.seq.d++; S.dispatches.push({ id: nid, ...rec, created: Date.now(), wa: [], edits: [] }); }
   if (state === 'Final') for (const sid of d.schs) { const l = S.schedules.find((x) => x.id === sid); if (l) l.status = 'Dispatched'; }
   return nid;
 };

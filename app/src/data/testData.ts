@@ -68,6 +68,8 @@ function dispatch(l: Schedule | null, state: 'Final' | 'Draft', daysAgo: number,
   if (state === 'Final' && overLift(d)) return; // the app would refuse it too
   const id = saveDispatch(d, state);
   const x = S.dispatches.find((y) => y.id === id)!;
+  /* made on its dispatch date, a little before it was made final */
+  x.created = Date.now() - daysAgo * 864e5 - 2 * 3600e3;
   if (state === 'Final') {
     /* older trucks are past the correction window; today's are still open */
     x.finalAt = Date.now() - daysAgo * 864e5 - 3600e3;

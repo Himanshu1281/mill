@@ -108,6 +108,8 @@ export interface DispatchDraft {
 export interface Dispatch {
   id: string; date: string; party: string; sch: string; truck: string; sauda: string;
   bags: number; weight: number; grand: number; draft: DispatchDraft;
+  /** when it was first saved (ms) */
+  created?: number;
   /** Draft: saved but not final, changes nothing yet. Final: deducted from the sauda. */
   state?: 'Draft' | 'Final';
   /** when it was made final (ms), for the 6-hour edit window */

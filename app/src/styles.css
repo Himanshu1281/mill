@@ -569,3 +569,7 @@ tr.edrow>td{background:#fff7e6}
 .edlist{margin:0 0 4px;padding-left:22px}
 .edlist li{padding:6px 0;border-bottom:1px solid var(--line,#e5e7eb)}
 .edlist li:last-child{border-bottom:0}
+
+/* list cells kept on one line, so every row has the same height and the columns stay evenly spaced */
+.cellrow{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.row.nw{flex-wrap:nowrap;justify-content:flex-end}
