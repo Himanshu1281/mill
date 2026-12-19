@@ -121,11 +121,13 @@ const nowText = () => { const n = new Date(); return `${dt(today())} ${String(n.
 /* An edited line: its rate typed over, its bags different from the schedule, or a logged change. Shown tinted in the form and on the saved dispatch. */
 type CLine = ReturnType<typeof calc>['lines'][number];
 const isEdited = (l: CLine) => (l.ov !== '' && !l.smp) || (l.sch != null && +l.act !== +l.sch) || !!l.eds?.length;
+/** "edited 2 times": the count; who, when and what open on a click */
+const edTimes = (n: number) => `edited ${n} time${n === 1 ? '' : 's'}`;
 const EdTag = ({ l }: { l: CLine }) => l.eds?.length
-  ? <> <button type="button" className="tagbtn noprint" title="See who changed this line" onClick={() => editsDialog(l.v.name, l.eds!)}><Tag t={`edited · ${l.eds[l.eds.length - 1].by}`} c="w" /></button></>
+  ? <> <button type="button" className="tagbtn noprint" title="See the edit history of this line" onClick={() => editsDialog(l.v.name, l.eds!)}><Tag t={edTimes(l.eds.length)} c="w" /></button></>
   : isEdited(l) ? <> <span className="noprint"><Tag t="edited" c="w" /></span></> : null;
-const editsDialog = (name: string, eds: NonNullable<DraftLine['eds']>) => blockedDialog(`Changes to ${name}`,
-  eds.map((e) => `${e.at} · ${e.by}: ${e.t}`).join('\n'));
+const editsDialog = (name: string, eds: NonNullable<DraftLine['eds']>) => blockedDialog(`Edit history: ${name} (${eds.length})`,
+  eds.map((e, i) => `${i + 1}. ${e.at} · ${e.by}: ${e.t}`).join('\n'));
 
 /** bags, weight (qtl) and amount of a set of dispatch lines */
 const tot = (ls: ReturnType<typeof calc>['lines']) => ({
@@ -370,7 +372,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
                   const below = [l.v.unit === 'ton' ? 'in tons' : '', l.sch && df ? `${df > 0 ? '+' : ''}${f0(df)}%` : ''].filter(Boolean).join(' · ');
                   return (
                     <tr key={i} className={edited(l) ? 'edrow' : undefined}>
-                      <td>{l.v.name}{l.eds?.length ? <> <button type="button" className="tagbtn" title="See who changed this line" onClick={() => editsDialog(l.v.name, l.eds!)}><Tag t={`edited · ${l.eds[l.eds.length - 1].by}`} c="a" /></button></> : null}{multi ? <span className="note"> · {l.sx?.id || d.sauda}</span> : null}{!l.si && l.sx ? <> <Tag t="Not in sauda" c="w" /></> : null}</td>
+                      <td>{l.v.name}{l.eds?.length ? <> <button type="button" className="tagbtn" title="See the edit history of this line" onClick={() => editsDialog(l.v.name, l.eds!)}><Tag t={edTimes(l.eds.length)} c="a" /></button></> : null}{multi ? <span className="note"> · {l.sx?.id || d.sauda}</span> : null}{!l.si && l.sx ? <> <Tag t="Not in sauda" c="w" /></> : null}</td>
                       <td className="n">{l.v.qtl}</td>
                       <td className="n"><span className="fld">{l.sch ?? '—'}{l.v.unit === 'ton' && l.sch != null ? <span className="below">in tons</span> : null}</span></td>
                       <td className="n"><span className="fld"><input className="num" type="number" inputMode="decimal" min={0} aria-label="Actual" value={l.act} onChange={(e) => setLine(i, { act: num(e.target.value) })}
