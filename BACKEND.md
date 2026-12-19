@@ -1,17 +1,16 @@
 # Mill Sales: backend
 
-**Two Netlify sites:** the app (frontend) is **https://millsales.netlify.app** (Himanshu1281's Netlify, built from this repo on every push). The API is **https://mill-sales-erp.netlify.app** (twistmytale-max team), deployed from this computer with
-`netlify deploy --prod --no-build --dir app/netlify/api-site --functions app/netlify/functions`.
+**One Netlify site:** **https://millsales.netlify.app** (Himanshu1281's Netlify) serves the app and its API (`/api/*`, the function in `app/netlify/functions`). Since 19 Dec 2026 both are built from this repo on every push.
 
 **What goes live how:**
-- A change in `app/src` (the screens) goes live by itself: push to GitHub and millsales builds it.
-- A change in `app/netlify/functions` or `app/shared` (the API) is **not** built on push: deploy it to mill-sales-erp with the command above, signed in to Netlify as the twistmytale-max team. (A change in `app/shared` needs both.)
+- Any change (`app/src`, `app/netlify/functions`, `app/shared`) goes live by itself: push to GitHub and millsales builds the app and the API together.
+- A push that changes nothing under `app/` is skipped by Netlify ("Canceled"); after changing only environment variables, use Deploys → Trigger deploy.
 - **millsales.netlify.app is the only link of the software.** The old prototype site (mill-software-sagar) was deleted on 19 Dec 2026; don't deploy the app anywhere else.
+- mill-sales-erp.netlify.app (twistmytale-max team) was the API before; it is no longer used by the app (its team ran out of Netlify credits).
 
 | Site | Settings (environment variables) |
 |---|---|
-| millsales (app) | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_API_URL=https://mill-sales-erp.netlify.app` |
-| mill-sales-erp (API) | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` (set with `scripts/set-firebase-key.mjs`), `ALLOWED_ORIGINS=https://millsales.netlify.app,…`, `AWS_LAMBDA_JS_RUNTIME=nodejs22.x` |
+| millsales | Browser: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` (no `VITE_API_URL`: the API is on the same site). Server: `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` (entered by the owner; the API accepts the key pasted on one line) |
 
 ```
 Browser (React app, app/src)
