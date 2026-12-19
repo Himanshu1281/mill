@@ -27,11 +27,21 @@ const ZERO: Seq = { s: 101, l: 1, d: 1, a: 1, sv: 1 };
 const TXN_MAX = 450;
 
 let db: Firestore | undefined;
+/** The service-account key as Firebase wants it, however it was pasted into the host's settings:
+    with \n written out, with surrounding quotes, or with its line breaks turned into spaces by a one-line box. */
+const pem = (raw?: string) => {
+  if (!raw) return undefined;
+  const k = raw.trim().replace(/^['"]|['"],?$/g, '').replace(/\\r/g, '').replace(/\\n/g, '\n').replace(/\r/g, '');
+  const m = /-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/.exec(k);
+  if (!m) return k;
+  const body = m[2].replace(/\s+/g, '');
+  return `-----BEGIN ${m[1]}-----\n${(body.match(/.{1,64}/g) || []).join('\n')}\n-----END ${m[1]}-----\n`;
+};
 const init = () => {
   if (!getApps().length) {
     const projectId = process.env.FIREBASE_PROJECT_ID;
     const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-    const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
+    const privateKey = pem(process.env.FIREBASE_PRIVATE_KEY);
     /* on the emulators (FIRESTORE_EMULATOR_HOST set) no key is needed */
     initializeApp(clientEmail && privateKey ? { credential: cert({ projectId, clientEmail, privateKey }), projectId } : { projectId });
   }
