@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "app", "run", "dev", "--", "--port", "5173", "--strictPort"],
       "port": 5173
+    },
+    {
+      "name": "mill-full",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--yes", "netlify-cli", "dev", "--offline", "--command", "npm --prefix app run dev -- --port 5173 --strictPort", "--target-port", "5173", "--functions", "app/netlify/functions", "--port", "8888"],
+      "port": 8888
     }
   ]
 }

@@ -7,13 +7,19 @@
  *
  *   GET  /api/state   everything, to load the app
  *   POST /api/sync    the records that changed (see shared/sync.ts)
- *   GET  /api/me      who is signed in
+ *   GET  /api/me      who is signed in, with their role
+ *   GET  /api/users           the users (admin only)
+ *   POST /api/users           make a user: login, name, role, password (admin only)
+ *   POST /api/users/update    change a user's name, role, password, or turn the login off (admin only)
+ *   POST /api/users/remove    delete a user (admin only)
+ * A member document holds { name, role, login, disabled }. One with no role (made before roles) counts as admin.
  */
 import type { Config } from '@netlify/functions';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import { COLLS, type Seq, type StateResult, type SyncBody } from '../../shared/sync';
+import { EMAIL_RE, isRole, LOGIN_RE, loginEmail, loginOf, PW_MIN, type Member, type NewUser, type Role, type UserPatch } from '../../shared/roles';
 
 /** where the number series start on a new database: S-101, L-01, D-1, A-01, SV-001 */
 const ZERO: Seq = { s: 101, l: 1, d: 1, a: 1, sv: 1 };
@@ -67,6 +73,86 @@ async function getState(fs: Firestore): Promise<StateResult> {
 }
 
 class BadRequest extends Error {}
+class Clash extends Error {}
+
+/* ---------- users ---------- */
+const memberOf = (id: string, m: FirebaseFirestore.DocumentData): Member => ({
+  email: id, login: m.login || loginOf(id), name: m.name || loginOf(id).split('@')[0], role: isRole(m.role) ? m.role : 'admin',
+  ...(m.disabled ? { disabled: true } : {}), ...(m.at ? { at: m.at } : {}), ...(m.by ? { by: m.by } : {}),
+});
+const authCode = (e: unknown) => (e as { code?: string })?.code || '';
+const pwErr = (pw: unknown) => (typeof pw !== 'string' || pw.length < PW_MIN ? `The password needs at least ${PW_MIN} characters` : '');
+
+async function listUsers(fs: Firestore) {
+  const snap = await fs.collection('members').get();
+  return snap.docs.map((d) => memberOf(d.id, d.data())).sort((a, b) => a.name.localeCompare(b.name));
+}
+/** active admins other than this email: there must always be one left */
+const otherAdmins = async (fs: Firestore, email: string) =>
+  (await listUsers(fs)).filter((u) => u.email !== email && u.role === 'admin' && !u.disabled).length;
+
+async function addUser(fs: Firestore, b: NewUser, who: { email: string }) {
+  const login = String(b?.login || '').trim().toLowerCase(), name = String(b?.name || '').trim();
+  if (!name) throw new BadRequest('Enter the name');
+  if (!LOGIN_RE.test(login) && !EMAIL_RE.test(login)) throw new BadRequest('The login ID can have small letters, numbers, dot, dash or underscore (3 to 30), or be an email');
+  if (!isRole(b?.role)) throw new BadRequest('Choose a role');
+  const pe = pwErr(b?.password); if (pe) throw new BadRequest(pe);
+  const email = loginEmail(login), ref = fs.doc('members/' + email);
+  if ((await ref.get()).exists) throw new Clash(`The login ${login} is already taken`);
+  try {
+    const u = await getAuth().getUserByEmail(email);
+    /* a Firebase login with this email exists already (e.g. made in the console): give it this password and name */
+    await getAuth().updateUser(u.uid, { password: b.password, displayName: name, disabled: false });
+  } catch (e) {
+    if (authCode(e) !== 'auth/user-not-found') throw e;
+    await getAuth().createUser({ email, password: b.password, displayName: name });
+  }
+  const m = { login, name, role: b.role, at: new Date().toISOString(), by: who.email };
+  await ref.set(m);
+  return memberOf(email, m);
+}
+
+async function updateUser(fs: Firestore, b: UserPatch, who: { email: string }) {
+  const email = String(b?.email || '').toLowerCase(), ref = fs.doc('members/' + email);
+  const snap = await ref.get();
+  if (!email || !snap.exists) throw new BadRequest('No such user');
+  const cur = memberOf(email, snap.data()!);
+  const patch: Record<string, unknown> = {};
+  if (b.name !== undefined) { const n = String(b.name).trim(); if (!n) throw new BadRequest('Enter the name'); patch.name = n; }
+  if (b.role !== undefined) { if (!isRole(b.role)) throw new BadRequest('Choose a role'); patch.role = b.role; }
+  if (b.disabled !== undefined) patch.disabled = !!b.disabled;
+  if (b.password !== undefined) { const pe = pwErr(b.password); if (pe) throw new BadRequest(pe); }
+  const losesAdmin = cur.role === 'admin' && !cur.disabled && ((patch.role && patch.role !== 'admin') || patch.disabled === true);
+  if (losesAdmin && email === who.email) throw new BadRequest("You can't take away your own admin access or turn off your own login");
+  if (losesAdmin && !(await otherAdmins(fs, email))) throw new BadRequest('There must always be at least one admin');
+  try {
+    const u = await getAuth().getUserByEmail(email);
+    const up: { displayName?: string; password?: string; disabled?: boolean } = {};
+    if (patch.name) up.displayName = patch.name as string;
+    if (b.password !== undefined) up.password = b.password;
+    if (patch.disabled !== undefined) up.disabled = patch.disabled as boolean;
+    if (Object.keys(up).length) await getAuth().updateUser(u.uid, up);
+    if (patch.disabled === true || b.password !== undefined) await getAuth().revokeRefreshTokens(u.uid);
+  } catch (e) {
+    if (authCode(e) !== 'auth/user-not-found') throw e;
+    if (b.password !== undefined) await getAuth().createUser({ email, password: b.password, displayName: (patch.name as string) || cur.name });
+  }
+  patch.changedAt = new Date().toISOString(); patch.changedBy = who.email;
+  await ref.set(patch, { merge: true });
+  return memberOf(email, { ...snap.data(), ...patch });
+}
+
+async function removeUser(fs: Firestore, b: { email?: string }, who: { email: string }) {
+  const email = String(b?.email || '').toLowerCase(), ref = fs.doc('members/' + email);
+  const snap = await ref.get();
+  if (!email || !snap.exists) throw new BadRequest('No such user');
+  if (email === who.email) throw new BadRequest("You can't delete your own login");
+  const cur = memberOf(email, snap.data()!);
+  if (cur.role === 'admin' && !cur.disabled && !(await otherAdmins(fs, email))) throw new BadRequest('There must always be at least one admin');
+  await ref.delete();
+  try { await getAuth().deleteUser((await getAuth().getUserByEmail(email)).uid); } catch (e) { if (authCode(e) !== 'auth/user-not-found') throw e; }
+  return { ok: true };
+}
 const badId = (id: unknown) => typeof id !== 'string' || !id || id.length > 200 || id.includes('/') || id === '.' || id === '..';
 
 async function sync(fs: Firestore, body: SyncBody, who: { email: string }) {
@@ -125,11 +211,24 @@ async function handle(req: Request) {
   const path = new URL(req.url).pathname.replace(/^\/api\/?/, '').replace(/\/$/, '');
   const who = await user(req);
   if (!who) return json({ error: 'Please sign in' }, 401);
-  if (!who.email || !(await fs.doc('members/' + who.email.toLowerCase()).get()).exists)
-    return json({ error: `${who.email || 'This login'} is not on the list of approved users. Ask the admin to add it.` }, 403);
+  const ms = who.email ? await fs.doc('members/' + who.email.toLowerCase()).get() : null;
+  if (!ms?.exists)
+    return json({ error: `${who.email ? loginOf(who.email) : 'This login'} is not on the list of approved users. Ask the admin to add it.` }, 403);
+  const me = memberOf(ms.id, ms.data()!);
+  if (me.disabled) return json({ error: 'This login has been turned off. Ask the admin.' }, 403);
+  const role: Role = me.role;
+  const meWho = { email: ms.id };
 
   try {
-    if (req.method === 'GET' && path === 'me') return json(who);
+    if (req.method === 'GET' && path === 'me') return json(me);
+    if (path === 'users' || path.startsWith('users/')) {
+      if (role !== 'admin') return json({ error: 'Only an admin can manage users' }, 403);
+      if (req.method === 'GET' && path === 'users') return json(await listUsers(fs));
+      if (req.method === 'POST' && path === 'users') return json(await addUser(fs, (await req.json()) as NewUser, meWho));
+      if (req.method === 'POST' && path === 'users/update') return json(await updateUser(fs, (await req.json()) as UserPatch, meWho));
+      if (req.method === 'POST' && path === 'users/remove') return json(await removeUser(fs, (await req.json()) as { email?: string }, meWho));
+      return json({ error: 'Not found' }, 404);
+    }
     if (req.method === 'GET' && path === 'state') return json(await getState(fs));
     if (req.method === 'POST' && path === 'sync') {
       const body = (await req.json()) as SyncBody;
@@ -139,6 +238,11 @@ async function handle(req: Request) {
     return json({ error: 'Not found' }, 404);
   } catch (e) {
     if (e instanceof BadRequest || e instanceof SyntaxError) return json({ error: e.message }, 400);
+    if (e instanceof Clash) return json({ error: e.message }, 409);
+    const code = authCode(e);
+    if (code === 'auth/invalid-password') return json({ error: 'That password is not allowed. Use at least 6 characters.' }, 400);
+    if (code === 'auth/invalid-email') return json({ error: 'That login ID is not allowed. Use letters and numbers.' }, 400);
+    if (code === 'auth/email-already-exists') return json({ error: 'That login is already taken' }, 409);
     console.error(e);
     return json({ error: 'Server error' }, 500);
   }

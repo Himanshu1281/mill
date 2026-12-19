@@ -19,7 +19,8 @@ Netlify Function  app/netlify/functions/api.mts   (Netlify team: twistmytale-max
 Cloud Firestore                                    (Firebase account: twistmytale)
 ```
 
-- **Everyone signed in can do everything** (no roles). Only **approved emails** get in: one document per email in the Firestore collection `members` (document id = the email in small letters, no fields needed). On the free Spark plan Firebase cannot turn off self sign-up, so this list is what keeps strangers out: a login that is not on it gets "not on the list of approved users".
+- **Users and roles.** Only people in the Firestore collection `members` get in (document id = their email in small letters). On the free Spark plan Firebase cannot turn off self sign-up, so this list is what keeps strangers out. An **admin makes users in the app** (menu **Admin → Users**): name, login ID, role and a starting password; later they can change the role, set a new password, turn a login off or delete it. A login ID like `rahul` is kept in Firebase as `rahul@login.millsales` (people type just `rahul`); an email works as a login too. Short IDs get no reset email: the admin sets a new password.
+- **Roles** (`app/shared/roles.ts`): Admin (everything + Users), Manager (everything but Users), Sales (saudas, schedules, sales masters), Dispatch (schedules, dispatch, service bills), Accounts (dispatch summary, service bills, parties). The role decides which pages open; only an admin can call the user API. A `members` document holds `{ name, role, login, disabled }`; **one with no role (made before roles) counts as admin**, so the first admin is simply a member document with no fields.
 - Firebase project: **mill-sales** (id `mill-sales-c2241`, twistmytale account), free Spark plan, Firestore in `asia-south1` (Mumbai). No backups (they need the paid plan).
 - Each list in the app (`products`, `variants`, `parties`, `brokers`, `saudas`, `schedules`, `dispatches`, `approvals`, `svcBills`) is a Firestore collection, one document per record, keyed by its id (`S-1047`, `L-0416`, `D-101` …). Categories and the number series are in `meta/app`. Every document also gets `_by` (email) and `_at` (time) of the last save.
 - Browsers cannot reach Firestore directly: `firestore.rules` denies everything, and only the API (Admin SDK) gets in.
@@ -30,7 +31,11 @@ Cloud Firestore                                    (Firebase account: twistmytal
 |---|---|
 | `GET /api/state` | everything, to load the app (`empty: true` on a new database) |
 | `POST /api/sync` | the records added, changed and removed since the last save (see `app/shared/sync.ts`) |
-| `GET /api/me` | who is signed in |
+| `GET /api/me` | who is signed in: email, login, name, role |
+| `GET /api/users` | the users (admin) |
+| `POST /api/users` | make a user: `{ login, name, role, password }` (admin) |
+| `POST /api/users/update` | `{ email, name?, role?, password?, disabled? }` (admin; an admin can't demote or turn off themself, and one admin must stay) |
+| `POST /api/users/remove` | `{ email }` (admin) |
 
 The app saves on its own after each change (top bar: *All changes saved / Saving… / Not saved · retrying*).
 If two people save the same new number (say both book `S-1048`) at the same moment, the second gets a 409: the app reloads and asks them to do that step again. Edits to the same record are last-save-wins. The app also picks up others' changes on page change, on coming back to the tab, and every minute.
@@ -41,8 +46,7 @@ If two people save the same new number (say both book `S-1048`) at the same mome
 
 1. Done: project **mill-sales** (`mill-sales-c2241`), Analytics and Gemini off, web app **Mill Sales** registered.
 2. **Build → Authentication → Get started → Email/Password → Enable.**
-   (Done.) **Users → Add user** for each staff member (email + a starting password; they can use *Forgot password?* to change it).
-   Then approve them: **Firestore → Data → members → Add document**, document ID = their email in small letters, no fields.
+   (Done.) Only the **first admin** is made here: **Users → Add user** (email + password), then **Firestore → Data → members → Add document**, document ID = that email in small letters, no fields (no role = admin). Everyone else is made in the app (Admin → Users).
 3. Done: Firestore database, Standard edition, production mode, `asia-south1 (Mumbai)`.
 4. Rules: in **Firestore → Rules**, paste the contents of `firestore.rules` and **Publish**
    (or with the CLI signed in to this account: `firebase login`, then `firebase deploy --only firestore:rules --project <project-id>`).

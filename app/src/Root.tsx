@@ -6,7 +6,9 @@ import { auth, configured } from './lib/firebase';
 import { seedSample } from './data/logic';
 import { seed } from './data/seed';
 import { commit, empty, replaceState } from './data/store';
-import { loadState, signedOut, startWith, unsaved } from './data/sync';
+import { api, loadState, signedOut, startWith, unsaved } from './data/sync';
+import { setMe } from './data/me';
+import { loginEmail, LOGIN_DOMAIN, type Member } from '../shared/roles';
 import { closeAllDialogs, DialogHost, toast, ToastHost } from './ui/kit';
 
 type Phase = 'boot' | 'out' | 'loading' | 'empty' | 'ready' | { error: string };
@@ -16,6 +18,7 @@ export async function logOut() {
   if (unsaved() && !confirm('Some changes have not been saved yet. Sign out anyway?')) return;
   closeAllDialogs();
   signedOut();
+  setMe(null);
   replaceState(empty());
   await signOut(auth);
 }
@@ -30,7 +33,8 @@ export default function Root() {
     if (user === undefined) return;
     if (!user) { setPhase('out'); return; }
     setPhase('loading');
-    loadState()
+    api<Member>('me')
+      .then((m) => { setMe(m); return loadState(); })
       .then((r) => setPhase(r.empty ? 'empty' : 'ready'))
       .catch((e: Error) => setPhase({ error: e.message }));
   }, [user]);
@@ -63,8 +67,8 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 const authError = (code: string) => ({
-  'auth/invalid-credential': 'Wrong email or password.',
-  'auth/invalid-email': 'That is not a valid email address.',
+  'auth/invalid-credential': 'Wrong login ID or password.',
+  'auth/invalid-email': 'That is not a valid login ID.',
   'auth/user-disabled': 'This login has been turned off. Ask the admin.',
   'auth/too-many-requests': 'Too many tries. Wait a few minutes, or reset the password.',
   'auth/network-request-failed': 'No internet connection.',
@@ -78,23 +82,24 @@ function Login() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr('');
-    try { await signInWithEmailAndPassword(auth, email.trim(), pw); } catch (x) { setErr(authError((x as { code: string }).code)); setBusy(false); }
+    try { await signInWithEmailAndPassword(auth, loginEmail(email), pw); } catch (x) { setErr(authError((x as { code: string }).code)); setBusy(false); }
   };
   const reset = async () => {
-    if (!email.trim()) { setErr('Type your email first, then press Forgot password.'); return; }
+    if (!email.trim()) { setErr('Type your login ID or email first, then press Forgot password.'); return; }
+    if (loginEmail(email).endsWith('@' + LOGIN_DOMAIN)) { setErr('Ask the admin to set a new password for you (Users page).'); return; }
     try { await sendPasswordResetEmail(auth, email.trim()); toast('A password reset link has been sent to ' + email.trim()); } catch (x) { setErr(authError((x as { code: string }).code)); }
   };
   return (
     <Shell>
       <h3>Sign in</h3>
       <form className="gate-form" onSubmit={submit}>
-        <label>Email<input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label>Login ID or email<input type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
         <label>Password<input type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} /></label>
         {err ? <p className="gate-err" role="alert">{err}</p> : null}
         <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <button type="button" className="ghost sm" onClick={reset}>Forgot password?</button>
       </form>
-      <p className="note">Logins are made by the admin in Firebase. There is no sign-up.</p>
+      <p className="note">The admin makes the logins (Users page). There is no sign-up.</p>
     </Shell>
   );
 }

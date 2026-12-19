@@ -559,3 +559,7 @@ tr.edrow>td{background:#fff7e6}
 /* save status in the top bar */
 .top .note.save-a{background:#fef9c3;color:#422006}
 .top .note.save-w{background:#ef4444;color:#fff}
+
+/* a checkbox line inside a form grid, e.g. Show password */
+.fgrid label.chk{display:flex;flex-direction:row;align-items:center;gap:8px;font-weight:500}
+.fgrid label.chk input{width:auto;margin:0}

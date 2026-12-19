@@ -127,9 +127,10 @@ export const blankSauda = (): SaudaFields => ({
   items: [{ p: 'P1', rate: '', basis: '50kg' }], loadBy: addDays(10), remark: '', bagKg: 50, date: today(), po: '', by: lastBooker(),
 });
 /** the last name typed in Created by on a dispatch on this computer, so the next dispatch starts with it */
-export const lastMaker = () => { try { return localStorage.getItem('mill.createdBy') || userName(); } catch { return userName(); } };
+/* the signed-in person's name first; the last name typed here only when signed in without a name */
+export const lastMaker = () => { try { return userName() || localStorage.getItem('mill.createdBy') || ''; } catch { return userName(); } };
 /** the last name typed in Booked by on this computer, so the next sauda starts with it */
-export const lastBooker = () => { try { return localStorage.getItem('mill.bookedBy') || userName(); } catch { return userName(); } };
+export const lastBooker = () => { try { return userName() || localStorage.getItem('mill.bookedBy') || ''; } catch { return userName(); } };
 export const diffSauda = (a: SaudaFields, b: SaudaFields) => {
   const L: string[] = [];
   if (a.type !== b.type) L.push(`Type: ${TYPE[a.type]} → ${TYPE[b.type]}`);

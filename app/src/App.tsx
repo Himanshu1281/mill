@@ -18,12 +18,16 @@ import Brokers from './pages/Brokers';
 import { ServiceBills, ServiceNew } from './pages/Services';
 import ServiceMaster from './pages/ServiceMaster';
 import CategoryMaster from './pages/CategoryMaster';
+import Users from './pages/Users';
+import { useMe } from './data/me';
+import { canOpen, ROLE_LABEL } from '../shared/roles';
 
 const NAV: [string, [string, string][]][] = [
   ['Overview', [['dashboard', 'Booking dashboard']]],
   ['Sales', [['sauda', 'Sauda booking'], ['schedule', 'Loading schedule'], ['dispatch', 'Dispatch summary'], ['services', 'Service summary']]],
   ['Approvals', [['approvals', 'Approvals']]],
   ['Sales masters', [['products', 'Products & variants'], ['category-master', 'Category master'], ['service-master', 'Service master'], ['parties', 'Parties'], ['brokers', 'Brokers']]],
+  ['Admin', [['users', 'Users']]],
 ];
 /** sub-pages light up their section in the menu */
 const SECTION: Record<string, string> = { 'sauda-new': 'sauda', 'schedule-view': 'schedule', 'schedule-new': 'schedule', 'dispatch-view': 'dispatch', 'dispatch-new': 'dispatch', 'service-new': 'services', 'service-edit': 'services' };
@@ -55,6 +59,7 @@ function Page({ k, arg }: { k: string; arg: string }) {
     case 'products': return <Products />;
     case 'parties': return <Parties />;
     case 'brokers': return <Brokers />;
+    case 'users': return <Users />;
     default: return <Dashboard />;
   }
 }
@@ -66,8 +71,21 @@ function SaveBadge() {
   return <span className={'note save-' + c} role="status">{t}</span>;
 }
 
+/* a page the signed-in role may not open */
+function NoAccess({ role }: { role: string }) {
+  return (
+    <div className="card">
+      <h3 className="ih"><Icon n="lock" />No access</h3>
+      <p className="note">Your role ({role}) can't open this page. Ask the admin if you need it.</p>
+      <button onClick={() => { location.hash = '#dashboard'; }}>Go to the dashboard</button>
+    </div>
+  );
+}
+
 export default function App() {
   useStore();
+  const me = useMe();
+  const role = me?.role;
   const [k, arg] = useRoute();
   const [menu, setMenu] = useState(false);
   const cur = SECTION[k] || k;
@@ -90,7 +108,7 @@ export default function App() {
           <button className="plain sm side-x" aria-label="Close menu" onClick={() => setMenu(false)}><Icon n="x" /></button>
         </div>
         <nav className="navscroll" aria-label="Main">
-          {NAV.map(([g, ls]) => (
+          {NAV.map(([g, all]) => [g, all.filter(([key]) => canOpen(role, key))] as const).filter(([, ls]) => ls.length).map(([g, ls]) => (
             <div className="sec" key={g}>
               <h3 className="grp">{g}</h3>
               <ul>
@@ -107,7 +125,7 @@ export default function App() {
           ))}
           <div className="sec">
             <h3 className="grp">Signed in</h3>
-            <ul><li><a href="#" id="signout" title={auth.currentUser?.email || ''} onClick={(e) => { e.preventDefault(); setMenu(false); logOut(); }}><Icon n="user" />Sign out <span className="note">{auth.currentUser?.email}</span></a></li></ul>
+            <ul><li><a href="#" id="signout" title={auth.currentUser?.email || ''} onClick={(e) => { e.preventDefault(); setMenu(false); logOut(); }}><Icon n="user" />Sign out <span className="note">{me ? `${me.name} · ${ROLE_LABEL[me.role]}` : auth.currentUser?.email}</span></a></li></ul>
           </div>
         </nav>
       </aside>
@@ -123,7 +141,7 @@ export default function App() {
           </div>
         </header>
         <main>
-          <Page k={k} arg={arg} />
+          {canOpen(role, k || 'dashboard') ? <Page k={k} arg={arg} /> : <NoAccess role={role ? ROLE_LABEL[role] : '—'} />}
           <p className="byline">Mill sales · built by <img src={logo} alt="Zryth" /></p>
         </main>
       </div>

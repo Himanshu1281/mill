@@ -28,7 +28,7 @@ export const useSaveStatus = () => useSyncExternalStore((f) => { subs.add(f); re
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 export class ApiError extends Error { constructor(public status: number, m: string) { super(m); } }
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const token = await auth.currentUser?.getIdToken();
   const r = await fetch(API + '/api/' + path, { ...init, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token } });
   const body = await r.json().catch(() => ({}));
