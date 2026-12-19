@@ -11,7 +11,7 @@ import { RecIds, SaudaIds } from './Sauda';
 import { Combo } from '../ui/Combo';
 import { confirmDialog, DL, Icon, PageHead, Tag, toast } from '../ui/kit';
 import { clearSearches, IOButtons, ListPage, type Item } from '../ui/ListPage';
-import { histDialog, PartyBox, RatesTable, saudaFacts, schStatus, approx } from './shared';
+import { histDialog, PartyBox, RatesTable, saudaFacts, schStatus, approx, balTons } from './shared';
 import { NEW_SAUDA, saudaDialog } from './saudaForm';
 import { dispOpen } from './Dispatch';
 
@@ -171,7 +171,7 @@ function SchedForm({ close }: { close: () => void }) {
               <div className="facts">
                 <div><span className="note">Booked</span><b>{f0(s.qty)} {unitOf(s)}</b><span className="note">{approx(s).trim()}{f0(toTons(s, s.qty))} t</span></div>
                 <div><span className="note">Lifted</span><b>{qtyText(s, lifted(s).u)}</b><span className="note">{f0(lifted(s).t)} t</span></div>
-                <div><span className="note">Balance</span><b>{qtyText(s, bal(s).u)}</b><span className="note">{approx(s).trim()}{f0(Math.max(0, bal(s).t))} t</span></div>
+                <div><span className="note">Balance</span><b>{qtyText(s, bal(s).u)}</b><span className="note">{approx(s).trim()}{balTons(s)} t</span></div>
                 <div><span className="note">Other open schedules</span><b>{pendSched(s).length}</b><span className="note">{pendSched(s).map((x) => x.id).join(', ') || 'none'}</span></div>
                 <div><span className="note">Lift-by date</span><b>{dt(s.loadBy)}</b><span className="note">{B(s.broker).name || 'Direct'}, locked</span></div>
               </div>

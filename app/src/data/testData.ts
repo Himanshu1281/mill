@@ -1,5 +1,5 @@
 import { addDays, today } from '../lib/format';
-import { saveDispatch, newDraft, seedSample, waSend } from './logic';
+import { bal, newDraft, overLift, pendSched, saveDispatch, schQty, seedSample, waSend } from './logic';
 import { seed } from './seed';
 import { commit, empty, replaceState, S } from './store';
 import type { Sauda, Schedule } from './types';
@@ -41,20 +41,31 @@ function addSauda(kind: Kind, party: string, daysAgo: number, status: Sauda['sta
   return s;
 }
 
-function addSchedule(s: Sauda, daysAgo: number): Schedule {
-  const items = s.type === 'ton'
+/* a schedule that fits what is left on the sauda (as the app would require); null when nothing is left */
+function addSchedule(s: Sauda, daysAgo: number): Schedule | null {
+  let items = s.type === 'ton'
     ? [{ v: 'V8', q: between(8, 12) }]
     : s.items.filter((i) => BAG[i.p]).slice(0, 3).map((i) => ({ v: BAG[i.p], q: between(6, 14) * 10 }));
+  if (s.type !== 'truck') {
+    const left = bal(s).u - pendSched(s).reduce((a, l) => a + schQty(s, l.items), 0), want = schQty(s, items);
+    if (want > left) {
+      const k = left / want, step = s.type === 'ton' ? 1 : 10;
+      items = items.map((it) => ({ ...it, q: Math.floor((it.q * k) / step) * step })).filter((it) => it.q > 0);
+    }
+    if (!items.length) return null;
+  }
   const l: Schedule = { id: 'L-' + String(S.seq.l++).padStart(4, '0'), party: s.party, sauda: s.id, broker: s.broker, date: addDays(-daysAgo),
     instr: rnd() < 0.3 ? 'Call the party before the truck leaves.' : '', status: 'Approved', approvals: [], items };
   S.schedules.push(l);
   return l;
 }
 
-function dispatch(l: Schedule, state: 'Final' | 'Draft', daysAgo: number, wa = true) {
+function dispatch(l: Schedule | null, state: 'Final' | 'Draft', daysAgo: number, wa = true) {
+  if (!l) return;
   const d = newDraft(l.id);
   Object.assign(d, { truck: truckNo(), date: addDays(-daysAgo), maker: pick(DISP), checker: rnd() < 0.5 ? 'Office' : '',
     driver: pick(DRIVERS), driverPh: '98xxxxxx' + between(10, 99), frRate: between(18, 35), adv: between(0, 4) * 1000 });
+  if (state === 'Final' && overLift(d)) return; // the app would refuse it too
   const id = saveDispatch(d, state);
   const x = S.dispatches.find((y) => y.id === id)!;
   if (state === 'Final') {

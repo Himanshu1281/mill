@@ -8,7 +8,7 @@ import { dt, f0, f2, r2, today } from '../lib/format';
 import { backLabel, can, go } from '../lib/router';
 import { blockedDialog, confirmDialog, DL, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
-import { approx, bookedText, History, PartyBox, saudaFacts, saudaStatus, schStatus } from './shared';
+import { approx, balTons, bookedText, History, PartyBox, saudaFacts, saudaStatus, schStatus } from './shared';
 import { NEW_SAUDA, SaudaForm, saudaDialog } from './saudaForm';
 
 /* ---------- the sauda table, shared with the dashboard ---------- */
@@ -28,7 +28,7 @@ export const endSauda = (s: Sauda) => {
 const EndLabel = ({ s }: { s: Sauda }) => (lifted(s).u === 0 ? <><Icon n="trash" />Cancel sauda</> : <><Icon n="lock" />Force close</>);
 
 export function SaudaRow({ s, short }: { s: Sauda; short?: boolean }) {
-  const l = lifted(s), b = bal(s), bt = toTons(s, s.qty), pc = Math.min(100, (l.t / bt) * 100 || 0);
+  const l = lifted(s), bt = toTons(s, s.qty), pc = Math.min(100, (l.t / bt) * 100 || 0);
   /* An open sauda always shows View, Edit and one red button in the same places:
      Cancel sauda while nothing is lifted, Force close after. If it can't be done yet, the button says why. */
   const open = s.status === 'Open';
@@ -37,7 +37,7 @@ export function SaudaRow({ s, short }: { s: Sauda; short?: boolean }) {
     <tr>
       <td><b>{s.id}</b></td><td>{dt(s.date)}</td><td>{s.by || <span className="note">—</span>}</td><td>{pName(s.party)}</td><td>{s.po || <span className="note">—</span>}</td><td>{B(s.broker).name || <span className="note">Direct</span>}</td><td>{TYPE[s.type]}</td><td>{bookedText(s)}</td>
       <td className="n">{approx(s).trim()}{f0(bt)}</td><td className="n">{f0(l.t)}</td>
-      <td className="n"><b>{approx(s).trim()}{f0(Math.max(0, b.t))}</b></td>
+      <td className="n"><b>{approx(s).trim()}{balTons(s)}</b></td>
       <td><div className="bar"><i style={{ width: pc + '%' }} /></div></td>
       <td>{dt(s.loadBy)}{saudaOverdue(s) ? <> <Tag t="Overdue" c="w" /></> : null}</td>
       <td>{saudaStatus(s)}</td>

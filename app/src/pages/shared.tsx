@@ -18,14 +18,16 @@ export const schStatus = (l: Schedule) => (
   <Tag t={l.status} c={l.status === 'Approved' || l.status === 'Dispatched' ? 'o' : l.status === 'Rejected' ? 'w' : 'a'} />
 );
 export const approx = (_s: Sauda) => '';
+/** balance in tons; when more was lifted than booked (up to 5% is allowed) it says by how much, instead of a bare 0 */
+export const balTons = (s: Sauda) => { const t = bal(s).t; return t < -0.005 ? `0 (over by ${f0(-t)})` : f0(Math.max(0, t)); };
 export const bookedText = (s: Sauda) => `${f0(s.qty)} ${unitOf(s)}${s.type === 'truck' ? ` × ${s.truckWt} ${s.truckUnit}` : s.type === 'bags' ? ` × ${bagKg(s)} kg` : ''}`;
 
 /** The sauda's facts, as on the view dialog and the schedule page. */
 export const saudaFacts = (s: Sauda): [string, ReactNode][] => {
-  const l = lifted(s), b = bal(s);
+  const l = lifted(s);
   return [
     ['Status', saudaStatus(s)], ['Sauda date', dt(s.date)], ['Booked by', s.by || '—'], ['Party PO no.', s.po || '—'], ['Type', TYPE[s.type]], ['Quantity', bookedText(s)],
-    ['Quantity (t)', approx(s) + f0(toTons(s, s.qty))], ['Lifted (t)', f0(l.t)], ['Balance (t)', approx(s) + f0(Math.max(0, b.t))],
+    ['Quantity (t)', approx(s) + f0(toTons(s, s.qty))], ['Lifted (t)', f0(l.t)], ['Balance (t)', approx(s) + balTons(s)],
     ['Lift-by date', <>{dt(s.loadBy)}{saudaOverdue(s) ? <> <Tag t="Overdue" c="w" /></> : null}</>],
     ['Freight terms', s.terms], ['Broker', B(s.broker).name || 'Direct'],
   ];
