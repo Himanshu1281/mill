@@ -126,8 +126,13 @@ const edTimes = (n: number) => `edited ${n} time${n === 1 ? '' : 's'}`;
 const EdTag = ({ l }: { l: CLine }) => l.eds?.length
   ? <> <button type="button" className="tagbtn noprint" title="See the edit history of this line" onClick={() => editsDialog(l.v.name, l.eds!)}><Tag t={edTimes(l.eds.length)} c="w" /></button></>
   : isEdited(l) ? <> <span className="noprint"><Tag t="edited" c="w" /></span></> : null;
-const editsDialog = (name: string, eds: NonNullable<DraftLine['eds']>) => blockedDialog(`Edit history: ${name} (${eds.length})`,
-  eds.map((e, i) => `${i + 1}. ${e.at} · ${e.by}: ${e.t}`).join('\n'));
+const editsDialog = (name: string, eds: NonNullable<DraftLine['eds']>) => openDialog({
+  title: `Edit history: ${name}`, desc: `Edited ${eds.length} time${eds.length === 1 ? '' : 's'}, oldest first.`, size: 'sm',
+  body: (close) => <>
+    <ol className="edlist">{eds.map((e, i) => <li key={i}><span className="note">{e.at} · {e.by}</span><br />{e.t}</li>)}</ol>
+    <div className="dlg-foot"><button onClick={close}>OK</button></div>
+  </>,
+});
 
 /** bags, weight (qtl) and amount of a set of dispatch lines */
 const tot = (ls: ReturnType<typeof calc>['lines']) => ({

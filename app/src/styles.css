@@ -564,3 +564,8 @@ tr.edrow>td{background:#fff7e6}
 /* a checkbox line inside a form grid, e.g. Show password */
 .fgrid label.chk{display:flex;flex-direction:row;align-items:center;gap:8px;font-weight:500}
 .fgrid label.chk input{width:auto;margin:0}
+
+/* edit history of a dispatch line: one change per row */
+.edlist{margin:0 0 4px;padding-left:22px}
+.edlist li{padding:6px 0;border-bottom:1px solid var(--line,#e5e7eb)}
+.edlist li:last-child{border-bottom:0}
