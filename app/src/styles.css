@@ -680,16 +680,43 @@ label.chk{display:flex;flex-direction:row;align-items:center;gap:8px}
 .cologo.sm{height:28px;max-width:70px}
 
 /* ---------- Day charts: the mill's sheet layout (a line a party, a column a product and bag size) ---------- */
-.daychart .dc-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
-.daychart .dc-top h3{margin:0}
-table.dc{border-collapse:collapse;width:100%;font-size:13px}
-table.dc th,table.dc td{border:1px solid var(--line);padding:4px 6px;height:auto;white-space:nowrap}
-table.dc th{background:var(--soft);font-size:12px;font-weight:600;text-align:center;color:var(--ink)}
-table.dc th.dc-size{font-size:11px}
-table.dc td.dc-party{white-space:normal;min-width:160px;max-width:240px}
-table.dc tr.dc-tot td{background:var(--soft)}
-table.dc tr.dc-blank td{height:26px}
-table.dc tbody tr:hover{background:none}
+.dc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.dc-bar .tabs.radio{margin:0}
+.dc-date{display:flex;align-items:center;gap:6px}
+.dc-date input{width:160px}
+.dc-date button.icon{width:36px;min-height:36px;padding:0;justify-content:center}
+.daychart .dc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.daychart .dc-top h3{margin:0 0 2px}
+.daychart .dc-day{white-space:nowrap;font-size:15px}
+.dc-stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.dc-stats div{border:1px solid var(--line);border-radius:6px;padding:8px 14px;min-width:120px;background:var(--soft)}
+.dc-stats span{display:block;font-size:12px;color:var(--mut)}
+.dc-stats b{font-size:18px}
+.dc-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:36px 12px;color:var(--mut);text-align:center}
+.dc-empty svg{width:32px;height:32px;opacity:.6}.dc-empty p{margin:0}
+.dc-wrap{border:1px solid var(--line);border-radius:6px}
+table.dc{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+table.dc th,table.dc td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 8px;height:auto;white-space:nowrap;background:var(--bg)}
+table.dc tr>*:last-child{border-right:0}
+table.dc th{background:var(--soft);font-size:12px;font-weight:600;text-align:center;color:var(--ink);vertical-align:middle}
+table.dc thead tr:first-child th{position:sticky;top:0;z-index:2}
+table.dc th.dc-grp{font-size:13px}
+table.dc th.dc-size{font-size:11px;font-weight:500;color:var(--mut)}
+table.dc .gs{border-left:2px solid var(--line2,#9aa4b2)}
+table.dc td.alt{background:color-mix(in srgb,var(--soft) 55%,var(--bg))}
+table.dc th.alt{background:color-mix(in srgb,var(--soft) 70%,var(--line))}
+table.dc .st1,table.dc .st2{position:sticky;z-index:1}
+table.dc .st1{left:0;width:44px;min-width:44px;text-align:center}
+table.dc .st2{left:44px;box-shadow:1px 0 0 var(--line)}
+table.dc thead .st1,table.dc thead .st2{z-index:3}
+table.dc td.dc-party{white-space:normal;min-width:170px;max-width:240px;font-weight:500}
+table.dc td.dc-ref{white-space:normal;max-width:150px;color:var(--mut);font-size:12px}
+table.dc td.nw{white-space:nowrap}
+table.dc td.n{text-align:right}
+table.dc tr.dc-tot td{background:var(--soft);border-top:2px solid var(--line2,#9aa4b2);border-bottom:0}
+table.dc tr.dc-blank td{height:30px}
+table.dc tbody tr:hover td{background:color-mix(in srgb,var(--soft) 80%,var(--line))}
+table.dc tbody tr.dc-tot:hover td{background:var(--soft)}
 @page chart{size:A4 landscape;margin:8mm}
 @media print{
  body.print-chart main>*:not(.daychart){display:none!important}
@@ -697,6 +724,10 @@ table.dc tbody tr:hover{background:none}
  body.print-chart table.dc{font-size:10px}
  body.print-chart table.dc th,body.print-chart table.dc td{border-color:#555;padding:2px 4px;color:#000}
  body.print-chart table.dc th{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body.print-chart table.dc td{background:#fff!important}
+ body.print-chart table.dc .st1,body.print-chart table.dc .st2,body.print-chart table.dc thead tr:first-child th{position:static}
+ body.print-chart .dc-wrap{border:0}
+ body.print-chart table.dc{border:1px solid #555}
  body.print-chart .daychart .note{display:none}
 }
 label.chk input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;flex:none;margin:0}
