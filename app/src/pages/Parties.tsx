@@ -111,7 +111,7 @@ function PartyCreate({ getId, close, onCreated, page }: { getId?: () => number; 
   };
   if (reg == null) return (
     <>
-      <div className="dlg-body"><div className="choice">
+      <div className="dlg-body">{page ? <p className="note" style={{ margin: '4px 0 12px' }}>Is the party registered for GST?</p> : null}<div className="choice">
         {([[true, 'building', 'REGISTERED', 'Has a GSTIN'], [false, 'user', 'UNREGISTERED', 'No GSTIN']] as const).map(([r, i, k, s]) => (
           <button key={k} className="ghost" onClick={() => choose(r)}><span className="ring"><Icon n={i} /></span><b>{k}</b><small>{s}</small></button>
         ))}
@@ -136,7 +136,10 @@ export function PartyNew() {
         <button className="ghost" onClick={() => go('parties')}><Icon n="parties" />All parties</button>
       </PageHead>
       {made ? <div className="alert o" style={{ marginBottom: 16 }}>Party <b>{C(made).name}</b> created. Add another below, or see it in <a href="#parties">Parties</a>.</div> : null}
-      <div className="card pagedlg"><PartyCreate key={k} page close={() => setK((n) => n + 1)} onCreated={(id) => { setMade(id); }} /></div>
+      <div className="card pagedlg">
+        <h3 className="ih"><Icon n="party-new" />New party</h3>
+        <PartyCreate key={k} page close={() => setK((n) => n + 1)} onCreated={(id) => { setMade(id); }} />
+      </div>
     </>
   );
 }

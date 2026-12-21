@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { commit, S } from '../data/store';
 import {
-  B, BASIS, bagKg, blankSauda, byName, C, partyOpts, diffSauda, lastRate, nextApprovalId, partyLocked, pendingEdit, perTruckT, TYPE,
+  B, BASIS, bagKg, blankSauda, byName, C, partyOpts, diffSauda, lastRate, myName, nextApprovalId, partyLocked, pendingEdit, perTruckT, TYPE,
 } from '../data/logic';
 import type { BasisKey, Sauda, SaudaFields, SaudaType } from '../data/types';
 import { clone, f0, today } from '../lib/format';
@@ -71,8 +71,8 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
     if (!F.date) return toast('Enter the sauda date');
     if (!F.loadBy) return toast('Enter the lift-by date');
     if (F.loadBy < F.date) return toast('The lift-by date is before the sauda date');
-    if (!F.by?.trim()) return toast('Enter who booked the sauda');
-    try { localStorage.setItem('mill.bookedBy', F.by.trim()); } catch { /* storage off */ }
+    /* Booked by is the person signed in when the sauda is booked; an edit keeps the original */
+    if (!F.by?.trim()) F.by = myName();
     if (!F.items.length || F.items.some((i) => !+i.rate)) return toast('Enter a rate for every product');
     if (new Set(F.items.map((i) => i.p)).size !== F.items.length) return toast('The same product is listed twice');
     const out: SaudaFields = { ...F, by: F.by?.trim(), qty: +F.qty, truckWt: F.type === 'truck' ? +F.truckWt : '', bagKg: F.type === 'bags' ? +(F.bagKg ?? 0) : undefined, items: F.items.map((i) => ({ ...i, rate: +i.rate })) };
@@ -103,11 +103,10 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
   };
 
   const partyField = (
-    <label>Select party *
-      <div className="row" style={{ flexWrap: 'nowrap' }}>
-        <Combo noun="party" label="Select party" value={F.party} disabled={ctx.edit && partyLocked(base.id)} options={partyOpts()} onChange={(v) => set({ party: v })} style={{ flex: '1 1 auto', minWidth: 0 }} />
-        {ctx.edit && partyLocked(base.id) ? null : <button type="button" className="ghost" title="Create a new party and pick it here" onClick={() => newPartyDialog((id) => set({ party: id }))}><Icon n="plus" />New party</button>}
-      </div>
+    <label>
+      <span className="lblrow">Select party *
+        {ctx.edit && partyLocked(base.id) ? null : <button type="button" className="linkbtn" title="Create a new party and pick it here" onClick={(e) => { e.preventDefault(); newPartyDialog((id) => set({ party: id })); }}><Icon n="plus" />New party</button>}</span>
+      <Combo noun="party" label="Select party" value={F.party} disabled={ctx.edit && partyLocked(base.id)} options={partyOpts()} onChange={(v) => set({ party: v })} />
       {ctx.edit && partyLocked(base.id) ? <span className="note">The party can't be changed: a loading schedule or dispatch already uses this sauda.</span>
         : ctx.edit && F.party !== base.party ? <span className="note">Party changes from {C(base.party).name} once approved.</span> : null}
     </label>
@@ -117,8 +116,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
       {partyField}
       <label>Location<input disabled value={C(F.party).loc || ''} placeholder="Select a party first" /></label>
       <label>Sauda date *<input type="date" value={F.date || ''} onChange={(e) => set({ date: e.target.value })} /></label>
-      <label>Booked by *<input value={F.by || ''} placeholder="Your name" list="bookers" onChange={(e) => set({ by: e.target.value })} />
-        <datalist id="bookers">{[...new Set(S.saudas.map((s) => s.by).filter(Boolean))].map((n) => <option key={n} value={n} />)}</datalist></label>
+      <label>Booked by<input disabled value={F.by || myName()} title="Filled from the login" /></label>
       <label>Party PO no.<input value={F.po || ''} placeholder="Optional, the party's purchase order" onChange={(e) => set({ po: e.target.value })} /></label>
       <label>Lift-by date *<input type="date" min={F.date || undefined} value={F.loadBy} onChange={(e) => set({ loadBy: e.target.value })} />
         <span className="note">Saudas past this date go to the top of the sauda list until lifted or closed.</span></label>

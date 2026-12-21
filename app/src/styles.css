@@ -608,3 +608,12 @@ tr.edrow>td{background:#fff7e6}
 
 /* Party creation page: the create-party steps in a card */
 .card.pagedlg .dlg-body{padding:0}.card.pagedlg .dlg-foot{padding:16px 0 0;border-top:0;background:none}
+
+/* Create Sauda: New party sits on the label line, so the party box keeps its full width */
+.lblrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.linkbtn{min-height:0;height:auto;padding:0;border:0;background:none;color:#2563eb;font-size:13px;font-weight:600;gap:4px;cursor:pointer}
+.linkbtn svg{width:14px;height:14px}
+.linkbtn:hover{text-decoration:underline;opacity:1}
+/* Party creation page: a centred card, not stretched across the screen */
+.card.pagedlg{max-width:760px}
+.card.pagedlg .choice{max-width:520px}

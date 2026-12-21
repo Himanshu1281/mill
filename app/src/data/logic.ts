@@ -170,7 +170,7 @@ export const lastRate = (p: string, party: string, date: string, basis: BasisKey
 };
 export const blankSauda = (): SaudaFields => ({
   type: 'ton', party: '', broker: '', qty: '', truckWt: 17, truckUnit: 'ton', terms: 'Ex-Mill',
-  items: [{ p: 'P1', rate: '', basis: '50kg' }], loadBy: addDays(10), remark: '', bagKg: 50, date: today(), po: '', by: lastBooker(),
+  items: [{ p: 'P1', rate: '', basis: '50kg' }], loadBy: addDays(10), remark: '', bagKg: 50, date: today(), po: '', by: myName(),
 });
 /** the last name typed in Created by on a dispatch on this computer, so the next dispatch starts with it */
 /* the signed-in person's name first; the last name typed here only when signed in without a name */
