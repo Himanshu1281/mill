@@ -83,7 +83,7 @@ export interface WaSend { to: WaTo; at: string }
 export interface DispatchDraft {
   party: string;
   /** sender's name at the top of the dispatch summary; empty means the mill's name */
-  sender?: string;
+  sender?: string | null;
   /** the party's purchase order number(s), comma separated, and the ASN number (optional); both go on the bill */
   po?: string; asn?: string;
   /** the loading schedules going in this truck: any number, each from a sauda of the same party */

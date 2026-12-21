@@ -6,6 +6,8 @@ import {
   billName, billRows, MILL, myName, senderOf, toggleSchedule, waSend, waText, dispatchDiff, nextApprovalId, releaseSchedules,
 } from '../data/logic';
 import { isAdminLogin } from './Approvals';
+import { getMe } from '../data/me';
+import { canWrite } from '../../shared/roles';
 import { billingDialog } from './Billing';
 import { billsOf, KIND } from '../data/billing';
 import type { Dispatch, DispatchDraft, DraftLine, WaTo } from '../data/types';
@@ -34,13 +36,14 @@ const fixLeft = (x: Dispatch) => (x.state === 'Cancelled' ? 0 : x.state !== 'Dra
 /* Sender's name at the top of the dispatch summary: the mill's name when the dispatch is made, changed afterwards here */
 const senderDialog = (x: Dispatch) => formDialog({
   title: `Sender's name · ${x.id}`, desc: 'Shown at the top of the dispatch summary and its WhatsApp message.', size: 'sm', submit: 'Save',
-  fields: [{ k: 'sender', label: "Sender's name (optional)", value: (x.draft.sender || '').trim(), ph: 'Blank: ' + MILL }],
+  fields: [{ k: 'sender', label: "Sender's name (optional)", value: senderOf(x.draft), ph: 'Leave blank for no name',
+    hint: `Clear it to show no name at the top. Type ${MILL} to go back to the mill's name.` }],
   save: (v) => {
-    /* blank means the mill's own name */
-    const was = senderOf(x.draft), now = (v.sender || '').trim() || MILL;
+    /* blank: no name at the top (null); the mill's name: back to the default */
+    const was = senderOf(x.draft), now = (v.sender || '').trim();
     if (now === was) return 'No change';
-    x.draft.sender = now === MILL ? '' : now;
-    (x.edits = x.edits || []).push({ at: today(), t: `Sender's name changed by ${myName()}: ${was} → ${now}` });
+    x.draft.sender = !now ? null : now === MILL ? '' : now;
+    (x.edits = x.edits || []).push({ at: today(), t: `Sender's name changed by ${myName()}: ${was || '(blank)'} → ${now || '(blank)'}` });
     commit();
     return `Sender's name of ${x.id} saved`;
   },
@@ -598,7 +601,7 @@ export function DispatchView({ id }: { id: string }) {
       </div>
       <div className="card billcard">
         <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch Summary</h3><span className="note">As sent to the party on WhatsApp. Print Dispatch Summary prints only this sheet.</span><span className="note phone-only">Swipe sideways to see the whole summary.</span></div>
-          {x.state === 'Final' && can('dispatch-new') ? <button className="ghost sm" onClick={() => senderDialog(x)}><Icon n="pencil" />Edit sender's name</button> : null}</div>
+          {x.state !== 'Cancelled' && (can('dispatch-new') || canWrite(getMe()?.role || 'admin', 'dispatches')) ? <button className="ghost sm" onClick={() => senderDialog(x)}><Icon n="pencil" />Edit sender's name</button> : null}</div>
         <div className="scroll"><BillSheet x={x} /></div>
       </div>
       <div className="card sumcard">
@@ -615,7 +618,7 @@ function BillSheet({ x }: { x: Dispatch }) {
   const rows = billRows(c);
   return (
     <div className="bill billprint">
-      <div className="bill-h"><b>{senderOf(d)}</b><b>{p.name.toUpperCase()}</b></div>
+      <div className="bill-h">{senderOf(d) ? <b>{senderOf(d)}</b> : null}<b>{p.name.toUpperCase()}</b></div>
       <table>
         <tbody>
           <tr><td><b>DATE</b></td><td colSpan={3}>{dt(d.date).replace(/-/g, '.')}</td><td><b>DISPATCH</b></td><td colSpan={2}>{x.id}</td></tr>
