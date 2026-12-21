@@ -78,6 +78,9 @@ export const schQty = (s: Sauda, items: SchedItem[]) =>
   }, 0);
 export const pendingNew = (sid: string) =>
   S.approvals.find((a) => a.kind === 'New sauda' && a.sauda === sid && a.status === 'Pending');
+/** a cancel or force close of a sauda waiting for approval */
+export const pendingClose = (sid: string) =>
+  S.approvals.find((a) => a.kind === 'Sauda close' && a.sauda === sid && a.status === 'Pending');
 export const pendingEdit = (sid: string) =>
   S.approvals.find((a) => a.kind === 'Sauda edit' && a.sauda === sid && a.status === 'Pending');
 /** a product or variant edit waiting for approval */
@@ -91,7 +94,7 @@ export const pend = () => S.approvals.filter((a) => a.status === 'Pending').leng
 export const saudaOverdue = (s: Sauda) => s.status === 'Open' && bal(s).u > 0 && !!s.loadBy && s.loadBy < today();
 export const saudaStatusKey = (s: Sauda): string[] =>
   s.status !== 'Open' ? [s.status] : bal(s).u <= 0 ? ['Completed']
-    : [pendingEdit(s.id) ? 'Edit waiting for approval' : 'Open', ...(saudaOverdue(s) ? ['Overdue'] : []),
+    : [pendingClose(s.id) ? 'Close waiting for approval' : pendingEdit(s.id) ? 'Edit waiting for approval' : 'Open', ...(saudaOverdue(s) ? ['Overdue'] : []),
       ...(s.approved === false ? ['Not approved yet'] : s.approved === 'rejected' ? ['Approval rejected'] : [])];
 export const SAUDA_NOTE =
   'By-bags saudas go down by weight: bags of another size count in that ratio. Lifted tons come from the actual loaded weight.';

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
+import { getMe } from '../data/me';
 import { commit, S, useStore } from '../data/store';
 import {
-  B, BASIS, bal, blankSauda, byName, C, partyOpts, pName, dispOf, lifted, myName, P, pendingEdit, pendSched, SAUDA_NOTE, saudaOverdue, saudaStatusKey, saudaWaText, SD, toTons, TYPE, unitOf, V, withdrawFor,
+  B, BASIS, bal, blankSauda, byName, C, partyOpts, pName, dispOf, lifted, myName, P, pendingEdit, pendSched, SAUDA_NOTE, saudaOverdue, saudaStatusKey, saudaWaText, SD, toTons, TYPE, unitOf, V, withdrawFor, nextApprovalId, pendingClose,
 } from '../data/logic';
 import type { Sauda, SaudaType, WaTo } from '../data/types';
 import { dt, f0, f2, r2, today } from '../lib/format';
@@ -20,6 +21,8 @@ export function SaudaHead({ short }: { short?: boolean }) {
 }
 /** The red action of an open sauda: Cancel while nothing is lifted, Force close after; explains when schedules are still open. */
 export const endSauda = (s: Sauda) => {
+  const pc = pendingClose(s.id);
+  if (pc) return toast(`${pc.close === 'Cancelled' ? 'Cancelling' : 'Closing'} ${s.id} is already waiting for approval (${pc.id})`, 'err');
   const ps = pendSched(s), none = lifted(s).u === 0;
   if (!ps.length) return none ? cancelSauda(s) : forceClose(s);
   blockedDialog(`Can't ${none ? 'cancel' : 'close'} ${s.id} yet`,
@@ -55,17 +58,29 @@ export function SaudaRow({ s, short }: { s: Sauda; short?: boolean }) {
   );
 }
 /* Like the reference's Delete Sales Order: give a reason and type the number to confirm. */
+/* Only the admin cancels or force-closes at once. Sales and manager send it for approval: the sauda stays open till then. */
+const closeNeedsApproval = () => getMe()?.role !== 'admin' && !!getMe();
+const askClose = (x: Sauda, to: 'Cancelled' | 'Closed', line: string, why: string) => {
+  const id = nextApprovalId();
+  S.approvals.push({ id, kind: 'Sauda close', sauda: x.id, from: myName(), fromLogin: getMe()?.email, at: today(), status: 'Pending', close: to,
+    lines: [line, 'Reason: ' + why] });
+  x.history.push({ at: today(), by: `${to === 'Cancelled' ? 'Cancel' : 'Force close'} asked by ${myName()} (${id})`, lines: [line, 'Reason: ' + why] });
+  commit();
+  toast(`${to === 'Cancelled' ? 'Cancel' : 'Force close'} of ${x.id} sent for approval (${id}). The sauda stays open till then.`, 'ok');
+};
 const cancelSauda = (x: Sauda) => confirmDialog({
-  title: 'Cancel Sauda', text: `Cancel sauda ${x.id} for ${C(x.party).name}? Nothing has been lifted on it. This action cannot be undone.`,
-  ok: 'Cancel sauda', cancel: 'Keep sauda', reason: 'Reason for cancelling', match: x.id,
-  onOk: (why) => { x.status = 'Cancelled'; withdrawFor(x.id, 'Sauda cancelled'); x.history.push({ at: today(), by: 'Cancelled by ' + myName(), lines: ['Sauda cancelled (nothing lifted). Reason: ' + why] }); commit(); toast(`Sauda ${x.id} cancelled`); },
+  title: 'Cancel Sauda', text: `Cancel sauda ${x.id} for ${C(x.party).name}? Nothing has been lifted on it.${closeNeedsApproval() ? ' It goes to the admin for approval.' : ' This action cannot be undone.'}`,
+  ok: closeNeedsApproval() ? 'Send for approval' : 'Cancel sauda', cancel: 'Keep sauda', reason: 'Reason for cancelling', match: x.id,
+  onOk: (why) => {
+    if (closeNeedsApproval()) return askClose(x, 'Cancelled', 'Sauda cancelled (nothing lifted)', why); x.status = 'Cancelled'; withdrawFor(x.id, 'Sauda cancelled'); x.history.push({ at: today(), by: 'Cancelled by ' + myName(), lines: ['Sauda cancelled (nothing lifted). Reason: ' + why] }); commit(); toast(`Sauda ${x.id} cancelled`); },
 });
 const forceClose = (x: Sauda) => {
   const r = Math.max(0, bal(x).t);
   confirmDialog({
-    title: 'Force close sauda', text: `Close sauda ${x.id} for ${C(x.party).name} with about ${f0(r)} t still not lifted? No more loading can be planned on it.`,
-    ok: 'Force close', cancel: 'Keep open', reason: 'Reason for closing',
-    onOk: (why) => { x.status = 'Closed'; withdrawFor(x.id, 'Sauda closed'); x.history.push({ at: today(), by: 'Closed by ' + myName(), lines: [`Sauda force-closed with ≈${f0(r)} t not lifted. Reason: ${why}`] }); commit(); toast(`Sauda ${x.id} closed`); },
+    title: 'Force close sauda', text: `Close sauda ${x.id} for ${C(x.party).name} with about ${f0(r)} t still not lifted? No more loading can be planned on it.${closeNeedsApproval() ? ' It goes to the admin for approval.' : ''}`,
+    ok: closeNeedsApproval() ? 'Send for approval' : 'Force close', cancel: 'Keep open', reason: 'Reason for closing',
+    onOk: (why) => {
+      if (closeNeedsApproval()) return askClose(x, 'Closed', `Sauda force-closed with ≈${f0(r)} t not lifted`, why); x.status = 'Closed'; withdrawFor(x.id, 'Sauda closed'); x.history.push({ at: today(), by: 'Closed by ' + myName(), lines: [`Sauda force-closed with ≈${f0(r)} t not lifted. Reason: ${why}`] }); commit(); toast(`Sauda ${x.id} closed`); },
   });
 };
 
@@ -216,7 +231,7 @@ export function SaudaList() {
         filters={[
           { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) },
           { k: 'broker', label: 'Broker', combo: 'broker', all: 'All brokers', opts: [['-', 'Direct, no broker'] as [string, string], ...byName(S.brokers).map((b) => [b.id, b.name] as [string, string])] },
-          { k: 'status', label: 'Status', all: 'All statuses', opts: ['Open', 'Not approved yet', 'Overdue', 'Edit waiting for approval', 'Completed', 'Closed', 'Cancelled', 'Approval rejected'].map((v) => [v, v]) },
+          { k: 'status', label: 'Status', all: 'All statuses', opts: ['Open', 'Not approved yet', 'Overdue', 'Edit waiting for approval', 'Close waiting for approval', 'Completed', 'Closed', 'Cancelled', 'Approval rejected'].map((v) => [v, v]) },
           { k: 'type', label: 'Type', all: 'All types', opts: Object.entries(TYPE) },
           { k: 'loadBy', label: 'Lift-by', type: 'range' },
         ]} />

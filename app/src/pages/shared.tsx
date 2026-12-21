@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { S } from '../data/store';
-import { B, BASIS, bagKg, bal, C, P, partyPan, partyState, pendingEdit, saudaOverdue, toTons, TYPE, unitOf, lifted } from '../data/logic';
+import { B, BASIS, bagKg, bal, C, P, partyPan, partyState, pendingClose, pendingEdit, saudaOverdue, toTons, TYPE, unitOf, lifted } from '../data/logic';
 import type { Sauda, Schedule } from '../data/types';
 import { dt, f0, f2 } from '../lib/format';
 import { DL, openDialog, Tag } from '../ui/kit';
@@ -9,7 +9,8 @@ import { DL, openDialog, Tag } from '../ui/kit';
 export const saudaStatus = (s: Sauda) => {
   const b = bal(s);
   const main = s.status !== 'Open' ? <Tag t={s.status} c="m" /> : b.u <= 0 ? <Tag t="Completed" c="o" />
-    : pendingEdit(s.id) ? <Tag t="Edit waiting for approval" c="a" /> : <Tag t="Open" c="o" />;
+    : pendingClose(s.id) ? <Tag t={pendingClose(s.id)!.close === 'Cancelled' ? 'Cancel waiting for approval' : 'Close waiting for approval'} c="a" />
+      : pendingEdit(s.id) ? <Tag t="Edit waiting for approval" c="a" /> : <Tag t="Open" c="o" />;
   /* a new sauda not yet approved: work goes on, but it stays marked until reviewed */
   const ap = s.approved === false ? <Tag t="Not approved yet" c="a" /> : s.approved === 'rejected' ? <Tag t="Approval rejected" c="w" /> : null;
   return ap ? <>{main} {ap}</> : main;

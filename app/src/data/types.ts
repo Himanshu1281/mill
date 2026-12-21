@@ -117,7 +117,9 @@ export interface Dispatch {
   wa?: WaSend[]; edits?: { at: string; t: string }[];
 }
 export interface Approval {
-  id: string; kind: 'New sauda' | 'Sauda edit' | 'Quantity variance' | 'Product edit' | 'Variant edit'; sauda: string; ref?: string; from: string; at: string;
+  id: string; kind: 'New sauda' | 'Sauda edit' | 'Quantity variance' | 'Product edit' | 'Variant edit' | 'Sauda close'; sauda: string; ref?: string; from: string; at: string;
+  /** Sauda close: what the sauda becomes once approved, and the login that asked (they can't approve it themselves) */
+  close?: 'Cancelled' | 'Closed'; fromLogin?: string;
   /** product or variant edit: what changes once approved */
   master?: { id: string; set: Partial<Product> | Partial<Variant> };
   status: 'Pending' | 'Approved' | 'Rejected' | 'Withdrawn'; reason?: string;

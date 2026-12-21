@@ -1,5 +1,6 @@
 import { commit, S, useStore } from '../data/store';
-import { SD } from '../data/logic';
+import { myName, SD } from '../data/logic';
+import { getMe } from '../data/me';
 import { dt, today } from '../lib/format';
 import { Icon, PageHead, Tag, toast } from '../ui/kit';
 
@@ -24,6 +25,16 @@ const act = (id: string, ok: boolean) => {
         }
       }
       s.history.push({ at: today(), by: ok ? `Approved (${a.id}, from ${a.from})` : `Rejected (${a.id})`, lines: a.lines });
+    }
+  }
+  if (a.kind === 'Sauda close') {
+    const s = SD(a.sauda);
+    if (s) {
+      if (ok && s.status === 'Open') {
+        s.status = a.close || 'Closed';
+        S.approvals.filter((x) => x !== a && x.sauda === s.id && x.status === 'Pending').forEach((x) => { x.status = 'Withdrawn'; x.reason = `Sauda ${s.status.toLowerCase()}`; });
+      }
+      s.history.push({ at: today(), by: `${a.close === 'Cancelled' ? 'Cancel' : 'Force close'} ${ok ? 'approved' : 'rejected'} by ${myName()} (${a.id}, asked by ${a.from})`, lines: a.lines });
     }
   }
   if ((a.kind === 'Product edit' || a.kind === 'Variant edit') && ok && a.master) {
@@ -59,7 +70,7 @@ export default function Approvals() {
                   <td className="wrap">{a.lines.map((x, i) => <div key={i}>{x}</div>)}{a.reason ? <div className="note">Reason: {a.reason}</div> : null}</td>
                   <td>{dt(a.at)}</td>
                   <td><Tag t={a.status} c={a.status === 'Pending' ? 'a' : a.status === 'Approved' ? 'o' : 'w'} /></td>
-                  <td>{a.status === 'Pending' ? (
+                  <td>{a.status === 'Pending' && a.kind === 'Sauda close' && a.fromLogin && a.fromLogin === getMe()?.email ? <span className="note">Another approver decides (you asked)</span> : a.status === 'Pending' ? (
                     <div className="row" style={{ flexWrap: 'nowrap' }}>
                       <button className="sm" onClick={() => act(a.id, true)}><Icon n="check" />Approve</button>
                       <button className="sm danger" onClick={() => act(a.id, false)}><Icon n="x" />Reject</button>

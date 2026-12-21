@@ -191,18 +191,31 @@ const GRACE = 5 * 60_000;
 const canCorrect = (d: Rec) => d.state === 'Draft' || (typeof d.finalAt === 'number' && Date.now() < d.finalAt + EDIT_HOURS * 36e5 + GRACE);
 
 /** Checks one change by a role that doesn't decide (sales, dispatch, accounts). next null: a delete. cur: the record as saved now. */
-function checkChange(role: Role, c: Coll, id: string, next: Rec | null, cur: Rec | undefined) {
+function checkChange(role: Role, c: Coll, id: string, next: Rec | null, cur: Rec | undefined, body: SyncBody, email: string) {
   const no = (m: string): never => { throw new Forbidden(`${ROLE_LABEL[role]} login: ${m}`); };
+  /* Cancel or force close of a sauda: only the admin does it at once. A manager's goes through an approved
+     'Sauda close' request in the same save, raised by someone else; sales only raise the request. */
+  if (role === 'manager') {
+    if (c === 'saudas' && cur && next && next.status !== cur.status) {
+      const ok = (body.put?.approvals || []).some((a) => { const r = a as unknown as Rec;
+        return r.kind === 'Sauda close' && r.sauda === id && r.status === 'Approved' && r.close === next.status && r.fromLogin !== email; });
+      if (!ok) no(`closing sauda ${id} needs an approved request from someone else`);
+    }
+    if (c === 'approvals' && next && next.kind === 'Sauda close') {
+      if (!cur && next.fromLogin !== email) no('a close request must be in your own name');
+      if (cur && cur.status === 'Pending' && next.status === 'Approved' && cur.fromLogin === email) no("you can't approve your own close request");
+    }
+    return;
+  }
   if (c === 'saudas') {
     if (!next) no(`sauda ${id} can't be deleted`);
     if (!cur) { if (next!.approved !== false || next!.status !== 'Open') no('a new sauda must go for approval'); return; }
     const bad = changed(cur, next!).filter((k) => !['status', 'history', 'wa'].includes(k));
     if (bad.length) no(`changing sauda ${id} needs approval (${bad.join(', ')})`);
-    if (next!.status !== cur.status && !(cur.status === 'Open' && (next!.status === 'Cancelled' || next!.status === 'Closed')))
-      no(`sauda ${id} can't go from ${cur.status} to ${next!.status}`);
+    if (next!.status !== cur.status) no(`cancelling or closing sauda ${id} needs approval`);
   } else if (c === 'approvals') {
     if (!next) no(`approval ${id} can't be deleted`);
-    if (!cur) { if (next!.status !== 'Pending') no('only an admin or manager approves or rejects'); return; }
+    if (!cur) { if (next!.status !== 'Pending') no('only an admin or manager approves or rejects'); if (next!.kind === 'Sauda close' && next!.fromLogin !== email) no('a close request must be in your own name'); return; }
     const bad = changed(cur, next!).filter((k) => k !== 'status' && k !== 'reason');
     if (bad.length || (next!.status !== cur.status && !(cur.status === 'Pending' && next!.status === 'Withdrawn')))
       no('only an admin or manager approves or rejects');
@@ -229,7 +242,7 @@ async function sync(fs: Firestore, body: SyncBody, who: { email: string }, role:
   const checks: { c: Coll; id: string; next: Rec | null; ref: DocumentReference }[] = [];
   for (const c of COLLS) {
     if ((body.put?.[c]?.length || body.del?.[c]?.length) && !canWrite(role, c)) throw new Forbidden(`${ROLE_LABEL[role]} login can't change ${c === 'svcBills' ? 'service bills' : c}`);
-    if (!decides(role) && CHECKED.includes(c)) {
+    if ((!decides(role) || (role === 'manager' && (c === 'saudas' || c === 'approvals'))) && CHECKED.includes(c)) {
       for (const rec of body.put?.[c] || []) if (!badId(rec?.id)) checks.push({ c, id: rec.id, next: rec as unknown as Rec, ref: fs.collection(c).doc(rec.id) });
       for (const id of body.del?.[c] || []) if (!badId(id)) checks.push({ c, id, next: null, ref: fs.collection(c).doc(id) });
     }
@@ -248,7 +261,7 @@ async function sync(fs: Firestore, body: SyncBody, who: { email: string }, role:
   /* new records whose number already exists: someone else saved the same number first */
   const runChecks = (snaps: FirebaseFirestore.DocumentSnapshot[]) => checks.forEach((k, i) => {
     const d = snaps[i]?.data();
-    checkChange(role, k.c, k.id, k.next, d && !d._deleted ? d : undefined);
+    checkChange(role, k.c, k.id, k.next, d && !d._deleted ? d : undefined, body, who.email);
   });
   const taken = (snaps: FirebaseFirestore.DocumentSnapshot[]) => snaps.filter((s) => s.exists && !s.data()?._deleted).map((s) => `${s.ref.parent.id}/${s.id}`);
   const metaPatch = (cur: FirebaseFirestore.DocumentData | undefined) => {
