@@ -630,3 +630,7 @@ tr.edrow>td{background:#fff7e6}
 .combo-btn span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;line-height:1.3}
 /* Print Dispatch Summary: the other cards leave the printout altogether, so no blank pages follow the summary */
 @media print{body.print-bill main .card:not(.billcard),body.print-bill main .alert{display:none!important}}
+
+/* Print Dispatch Summary Sheet: only the Excel-layout sheet goes to the printer */
+@media print{body.print-sheet main .card:not(.sumcard),body.print-sheet main .alert,body.print-sheet .sumcard>.hd{display:none!important}
+ body.print-sheet .sumcard{border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}}

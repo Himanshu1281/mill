@@ -116,10 +116,11 @@ function WaBody({ x, close }: { x: Dispatch; close: () => void }) {
 }
 
 /** Print Dispatch Summary: prints (or saves as PDF) only the dispatch summary sheet, nothing else on the page. */
-export const printBill = (id: string) => {
-  if (!location.hash.startsWith('#dispatch-view/' + id)) { go('dispatch-view/' + id); setTimeout(() => printBill(id), 400); return; }
-  document.body.classList.add('print-bill');
-  const done = () => { document.body.classList.remove('print-bill'); window.removeEventListener('afterprint', done); };
+export const printBill = (id: string, what: 'bill' | 'sheet' = 'bill') => {
+  if (!location.hash.startsWith('#dispatch-view/' + id)) { go('dispatch-view/' + id); setTimeout(() => printBill(id, what), 400); return; }
+  const cls = what === 'sheet' ? 'print-sheet' : 'print-bill';
+  document.body.classList.add(cls);
+  const done = () => { document.body.classList.remove(cls); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
   window.print();
   setTimeout(done, 1500);
@@ -511,6 +512,7 @@ export function DispatchView({ id }: { id: string }) {
       <PageHead title={`${draft ? 'Draft' : 'Dispatch'} ${x.id}`} lead={`${C(x.party).name} · ${x.truck || 'no truck yet'} · ${dt(x.date)}`}>
         <BackBtn fallback="dispatch" />
         <button className="ghost" onClick={() => printBill(x.id)}><Icon n="print" />Print Dispatch Summary</button>
+        <button className="ghost" onClick={() => printBill(x.id, 'sheet')}><Icon n="print" />Print Dispatch Summary Sheet</button>
         {draft ? (!can('dispatch-new') ? null :
           <>
             <button className="danger" onClick={() => confirmDialog({
@@ -546,7 +548,8 @@ export function DispatchView({ id }: { id: string }) {
         <div className="scroll"><BillSheet x={x} /></div>
       </div>
       <div className="card sumcard">
-        <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch sheet (Excel layout)</h3><span className="note">Same layout as your Excel sheet.</span><span className="note phone-only">Swipe sideways to see the whole sheet.</span></div></div>
+        <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch summary sheet</h3><span className="note">Same layout as your Excel sheet.</span><span className="note phone-only">Swipe sideways to see the whole sheet.</span></div>
+          <button className="ghost sm" onClick={() => printBill(x.id, 'sheet')}><Icon n="print" />Print Dispatch Summary Sheet</button></div>
         <div className="scroll"><Sheet x={x} /></div>
       </div>
     </>
