@@ -699,3 +699,5 @@ table.dc tbody tr:hover{background:none}
  body.print-chart table.dc th{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  body.print-chart .daychart .note{display:none}
 }
+label.chk input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;flex:none;margin:0}
+label.chk{font-weight:500}
