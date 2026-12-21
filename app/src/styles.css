@@ -505,7 +505,9 @@ aside .brand{position:relative}
 @media (min-width:700px){.grid>.w2{grid-column:span 2}}
 
 /* sauda row actions: View, Edit and the red button always in the same columns, same widths */
-.sacts{display:grid!important;grid-template-columns:max-content max-content 9.6em;justify-content:end}
+.sacts{display:grid!important;grid-template-columns:6.4em 6.4em 9.6em;justify-content:end}
+/* View, Edit and the red button keep their own slot, so a closed sauda (no Edit, no red button) lines up with the rest */
+.sacts>button{width:100%}
 .sacts>button{justify-content:center}
 @media (max-width:640px){.stack td .sacts{grid-template-columns:repeat(3,40px);justify-content:start}}
 
