@@ -2,10 +2,10 @@ import { commit, S, useStore } from '../data/store';
 import { myName, partyLocked, SD } from '../data/logic';
 import { getMe } from '../data/me';
 import { dt, today } from '../lib/format';
-import { Icon, PageHead, Tag, toast } from '../ui/kit';
+import { confirmDialog, Icon, PageHead, Tag, toast } from '../ui/kit';
 
 /* Sauda edits and loadings more than 5% over the sauda wait here. A change takes effect only once approved. */
-const act = (id: string, ok: boolean) => {
+const act = (id: string, ok: boolean, quiet?: boolean) => {
   const a = S.approvals.find((x) => x.id === id)!;
   a.status = ok ? 'Approved' : 'Rejected';
   if (a.kind === 'New sauda') {
@@ -55,8 +55,14 @@ const act = (id: string, ok: boolean) => {
     l.status = st.includes('Rejected') ? 'Rejected' : st.every((x) => x === 'Approved') ? 'Approved' : 'Waiting for approval';
   }
   commit();
-  toast(`Approval ${a.id} ${a.status.toLowerCase()}`, 'ok');
+  if (!quiet) toast(`Approval ${a.id} ${a.status.toLowerCase()}`, 'ok');
 };
+/* Admin: what goes for approval for other logins is only confirmed (Are you sure? Yes / No) and then applied at once.
+   The request is still recorded on the Approvals page, approved by the admin, so the trail stays. */
+export const isAdminLogin = () => getMe()?.role === 'admin';
+export const selfApprove = (ids: string[]) => { for (const id of ids) act(id, true, true); };
+export const adminSure = (text: string, onYes: () => void) =>
+  confirmDialog({ title: 'Are you sure?', text, ok: 'Yes', cancel: 'No', onOk: () => onYes() });
 
 export default function Approvals() {
   useStore();

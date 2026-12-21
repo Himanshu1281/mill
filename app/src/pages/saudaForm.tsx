@@ -11,6 +11,7 @@ import { Icon, openDialog, toast } from '../ui/kit';
 import { clearSearches } from '../ui/ListPage';
 import { PartyBox } from './shared';
 import { newPartyDialog } from './Parties';
+import { adminSure, isAdminLogin, selfApprove } from './Approvals';
 
 /* Where Create Sauda returns to. ret: a schedule waiting for the new sauda (it comes back with it preselected). */
 export const NEW_SAUDA: { draft: SaudaFields | null; back: string; ret: string; presel: string } = { draft: null, back: 'sauda', ret: '', presel: '' };
@@ -76,7 +77,10 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
     if (!F.items.length || F.items.some((i) => !+i.rate)) return toast('Enter a rate for every product');
     if (new Set(F.items.map((i) => i.p)).size !== F.items.length) return toast('The same product is listed twice');
     const out: SaudaFields = { ...F, by: F.by?.trim(), qty: +F.qty, truckWt: F.type === 'truck' ? +F.truckWt : '', bagKg: F.type === 'bags' ? +(F.bagKg ?? 0) : undefined, items: F.items.map((i) => ({ ...i, rate: +i.rate })) };
+    const admin = isAdminLogin();
     if (!ctx.edit) {
+      const unitTxt = `${f0(out.qty)} ${out.type === 'bags' ? 'bags' : out.type === 'ton' ? 't' : 'trucks'}`;
+      const create = () => {
       clearSearches();
       /* A broker with its own series numbers its saudas (e.g. RK-101); others use the mill's S- series. */
       const br = B(out.broker);
@@ -84,22 +88,28 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
       if (br.series) br.next = (br.next || 1) + 1;
       /* A new sauda goes to Approvals; work on it is not held up, but it shows Not approved yet until approved. */
       const aid = nextApprovalId();
-      S.saudas.push({ ...out, id, date: out.date || today(), status: 'Open', approved: false, history: [{ at: today(), by: 'Booked', lines: ['Sauda booked by ' + out.by + ', sent for approval (' + aid + ')'] }] });
+      S.saudas.push({ ...out, id, date: out.date || today(), status: 'Open', approved: false, history: [{ at: today(), by: 'Booked', lines: ['Sauda booked by ' + out.by + (admin ? '' : ', sent for approval (' + aid + ')')] }] });
       S.approvals.push({ id: aid, kind: 'New sauda', sauda: id, from: ctx.from || 'Sauda booking', at: today(), status: 'Pending', changes: null,
         lines: [`${C(out.party).name} · ${TYPE[out.type]} · ${f0(out.qty)} ${out.type === 'bags' ? 'bags' : out.type === 'ton' ? 't' : 'trucks'} · ${out.terms}`] });
-      commit();
+      if (admin) selfApprove([aid]); else commit();
       ctx.onDone(id);
-      toast(`Sauda ${id} created, sent for approval (${aid})`);
-      return;
+      toast(admin ? `Sauda ${id} created` : `Sauda ${id} created, sent for approval (${aid})`, 'ok');
+      };
+      if (admin) return void adminSure(`Create the sauda for ${C(out.party).name} (${unitTxt})?`, create);
+      return create();
     }
     const lines = diffSauda(base, out);
     if (!lines.length) return toast('Nothing changed');
     if (pendingEdit(base.id!)) return toast(`An edit of ${base.id} is already waiting for approval`);
+    const send = () => {
     const id = nextApprovalId();
     S.approvals.push({ id, kind: 'Sauda edit', sauda: base.id!, from: ctx.from || 'Sauda list', reason, at: today(), status: 'Pending', changes: clone(out), lines });
-    commit();
+    if (admin) selfApprove([id]); else commit();
     ctx.onDone(id);
-    toast(`Edit of ${base.id} sent for approval (${id})`);
+    toast(admin ? `Sauda ${base.id} updated` : `Edit of ${base.id} sent for approval (${id})`, 'ok');
+    };
+    if (admin) return void adminSure(`Save these changes to sauda ${base.id}? ${lines.join('; ')}`, send);
+    send();
   };
 
   const partyField = (
@@ -187,7 +197,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
     <>
       {ctx.back ? <button className="plain" onClick={ctx.back}>Back</button> : null}
       <button className="ghost" onClick={() => ctx.onDone(null)}>Cancel</button>
-      <button onClick={save}>{ctx.edit ? 'Send for approval' : 'Create Sauda'}</button>
+      <button onClick={save}>{ctx.edit ? (isAdminLogin() ? 'Save changes' : 'Send for approval') : 'Create Sauda'}</button>
     </>
   );
 
@@ -211,7 +221,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
   return (
     <>
       <div className="dlg-body">
-        {ctx.edit ? <div className="alert a" style={{ marginBottom: 16 }}>Saving sends this change for approval. It takes effect only once approved.</div> : null}
+        {ctx.edit ? <div className="alert a" style={{ marginBottom: 16 }}>{isAdminLogin() ? 'As admin, saving asks you to confirm and then applies the change at once.' : 'Saving sends this change for approval. It takes effect only once approved.'}</div> : null}
         {ctx.edit ? (
           <>
             <span className="note" id={typeId}>Sauda type *</span>

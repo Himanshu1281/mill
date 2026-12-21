@@ -6,6 +6,7 @@ import { f0, r2, today } from '../lib/format';
 import { blockedDialog, closeAllDialogs, confirmDialog, Dash, formDialog, Icon, PageHead, Tag, toast } from '../ui/kit';
 import { go } from '../lib/router';
 import { prodCats } from './CategoryMaster';
+import { adminSure, isAdminLogin, selfApprove } from './Approvals';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
 /* ---------- Editing a product or variant that saudas, schedules or dispatches already use goes to Approvals ---------- */
@@ -20,8 +21,16 @@ const saveMaster = (kind: 'Product edit' | 'Variant edit', cur: Product | Varian
   const lines = diffLines(cur, set as Partial<typeof cur>);
   if (!lines.length) return 'No changes to save';
   if (!inUse) { Object.assign(cur, set); commit(); return `${cur.name} updated`; }
-  const id = nextApprovalId();
-  S.approvals.push({ id, kind, sauda: '', ref: cur.name, from: 'Products & variants', at: today(), status: 'Pending', lines, master: { id: cur.id, set } });
+  const raise = () => {
+    const id = nextApprovalId();
+    S.approvals.push({ id, kind, sauda: '', ref: cur.name, from: 'Products & variants', at: today(), status: 'Pending', lines, master: { id: cur.id, set } });
+    return id;
+  };
+  if (isAdminLogin()) {
+    adminSure(`${cur.name} is already used on saudas, schedules or dispatches. Save the change? ${lines.join('; ')}`, () => { selfApprove([raise()]); toast(`${cur.name} updated`, 'ok'); });
+    return '';
+  }
+  const id = raise();
   commit();
   return `Change to ${cur.name} sent for approval (${id}). It takes effect once approved.`;
 };

@@ -14,6 +14,7 @@ import { clearSearches, IOButtons, ListPage, type Item } from '../ui/ListPage';
 import { histDialog, PartyBox, RatesTable, saudaFacts, schStatus, approx, balTons } from './shared';
 import { NEW_SAUDA, saudaDialog } from './saudaForm';
 import { dispOpen } from './Dispatch';
+import { adminSure, isAdminLogin, selfApprove } from './Approvals';
 
 /* Same buttons on every schedule row: View · Dispatch · Delete. A button that can't be used yet is greyed out, with the reason on hover. */
 function SchActions({ l, view = true, after }: { l: Schedule; view?: boolean; after?: () => void }) {
@@ -117,12 +118,18 @@ function SchedForm({ close }: { close: () => void }) {
     if (!L.date) return toast('Enter the loading date');
     if (!L.items.length || L.items.some((i) => !+i.q)) return toast('Enter a quantity for every item');
     if (L.items.some((i) => +i.q < 0 || +i.rate < 0)) return toast("Quantities and rates can't be negative");
+    const vars = iss.filter((x) => x.k === 'var');
+    if (isAdminLogin() && vars.length) return void adminSure(vars.map((x) => x.t).join(' ') + ' Create the schedule anyway?', () => saveNow(true));
+    saveNow(false);
+  };
+  const saveNow = (admin: boolean) => {
     const id = 'L-0' + S.seq.l++;
+    const mine: string[] = [];
     const aps: string[] = [];
     for (const x of iss.filter((x) => x.k === 'var')) {
       const aid = nextApprovalId();
       S.approvals.push({ id: aid, kind: 'Quantity variance', ref: id, sauda: L.sauda, from: 'Loading schedule', at: today(), status: 'Pending', lines: [x.t] });
-      aps.push(aid);
+      aps.push(aid); mine.push(aid);
     }
     const pe = s && pendingEdit(s.id);
     if (pe && iss.some((x) => x.k === 'pen')) aps.push(pe.id);
@@ -132,9 +139,10 @@ function SchedForm({ close }: { close: () => void }) {
       status: !L.sauda ? 'Sauda not linked' : aps.length ? 'Waiting for approval' : 'Approved', approvals: aps,
       items: L.items.map((i) => ({ v: i.v, q: +i.q, rate: i.rate === '' ? '' : +i.rate })),
     });
-    commit();
+    if (admin) selfApprove(mine); else commit();
     close();
-    toast(aps.length ? `Schedule ${id} created, waiting for approval` : `Schedule ${id} created`);
+    const waits = S.schedules.find((x) => x.id === id)?.status === 'Waiting for approval';
+    toast(waits ? `Schedule ${id} created, waiting for approval` : `Schedule ${id} created`, 'ok');
   };
 
   const bg = L.items.reduce((a, it) => a + (V(it.v).unit === 'bag' ? +it.q || 0 : 0), 0);
@@ -238,7 +246,7 @@ export function ScheduleView({ id }: { id: string }) {
   if (!l) return null;
   const s = l.sauda ? SD(l.sauda) : undefined;
   const open = S.saudas.filter((x) => x.party === l.party && x.status === 'Open' && bal(x).u > 0);
-  const link = () => {
+  const link = (sure?: boolean) => {
     if (!pick) return toast('Select a sauda');
     const x = SD(pick)!;
     /* Only items that are on the sauda can be dispatched against it, so a sauda without them can't be linked. */
@@ -247,9 +255,11 @@ export function ScheduleView({ id }: { id: string }) {
       `${missing.map((it) => V(it.v).name).join(', ')} ${missing.length > 1 ? 'are' : 'is'} not on sauda ${pick}. Pick another sauda, or edit the sauda to add the item (needs approval).`);
     /* Same 5% rule as a new schedule: more than 5% over the sauda balance waits for approval. */
     const aps: string[] = [];
+    const admin = isAdminLogin();
     if (x.type !== 'truck') {
       const reserved = pendSched(x).filter((o) => o.id !== l.id).reduce((a, o) => a + schQty(x, o.items), 0);
       const left = Math.max(0, +x.qty - lifted(x).u - reserved), q = schQty(x, l.items);
+      if (q > left * 1.05 && admin && !sure) return void adminSure(`Total ${f0(q)} ${unitOf(x)} is over the ${f0(left)} ${unitOf(x)} left on sauda ${pick} by more than 5%. Link it anyway?`, () => link(true));
       if (q > left * 1.05) {
         const aid = nextApprovalId();
         S.approvals.push({ id: aid, kind: 'Quantity variance', ref: l.id, sauda: pick, from: 'Loading schedule', at: today(), status: 'Pending',
@@ -259,6 +269,7 @@ export function ScheduleView({ id }: { id: string }) {
     }
     l.sauda = pick; l.broker = x.broker; l.approvals = aps; l.status = aps.length ? 'Waiting for approval' : 'Approved';
     (l.log = l.log || []).push({ at: today(), t: `Sauda ${pick} linked` });
+    if (admin && aps.length) { selfApprove(aps); toast(`Sauda ${pick} linked to schedule ${l.id}`, 'ok'); setPick(''); return; }
     commit();
     toast(aps.length ? `Sauda ${pick} linked to ${l.id}. It is over the sauda balance, so it waits for approval (${aps[0]}).` : `Sauda ${pick} linked to schedule ${l.id}`);
     setPick('');
@@ -322,7 +333,7 @@ export function ScheduleView({ id }: { id: string }) {
                 <label style={{ minWidth: 280, flex: '1 1 280px' }}>Open sauda *
                   <Combo noun="sauda" label="Open sauda" value={pick} placeholder="Select sauda" onChange={setPick}
                     options={open.map((x) => ({ v: x.id, t: `${x.id} · ${TYPE[x.type]} · balance ${approx(x).trim()}${f0(Math.max(0, bal(x).t))} t · lift by ${dt(x.loadBy)}` }))} /></label>
-                <button onClick={link}><Icon n="plus" />Link sauda</button>
+                <button onClick={() => link()}><Icon n="plus" />Link sauda</button>
                 <span className="note">or</span>
                 <button className="ghost" onClick={newSauda}><Icon n="plus" />Create New Sauda</button>
               </div>
