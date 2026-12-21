@@ -17,10 +17,10 @@ const sizeOf = (v: Variant): Pick<Col, 'k' | 'label' | 'ord'> => {
   const kg = Math.round(v.qtl * 1000) / 10;
   return { k: String(kg), label: `${kg} KG`, ord: kg };
 };
-const prodOrder = () => {
-  /* the master's order, services left out */
-  return S.products.filter((p) => p.cat !== 'Services');
-};
+/* the paper sheet's order: Maida, Suji, Rawa, Mill Atta, Mota Chokar, Fine Chokar, Chakki Atta, Daliya; any other product after its nearest kind, then the rest in the master's order */
+const SHEET = [/maida|mpm/i, /suji|sooji/i, /rawa/i, /mill atta/i, /tandoori/i, /^(?!.*(fine|superfine)).*chokar/i, /chokar/i, /chakki/i, /dal(i|l)?ya|dalia/i];
+const rank = (name: string) => { const i = SHEET.findIndex((re) => re.test(name)); return i < 0 ? SHEET.length : i; };
+const prodOrder = () => S.products.filter((p) => p.cat !== 'Services').map((p, i) => ({ p, i })).sort((a, b) => rank(a.p.name) - rank(b.p.name) || a.i - b.i).map((x) => x.p);
 /** every size column of every product (for the full blank sheet) */
 const allCols = (): Col[] => {
   const m = new Map<string, Col>();
