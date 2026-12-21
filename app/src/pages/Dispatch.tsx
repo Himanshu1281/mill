@@ -36,8 +36,7 @@ const fixLeft = (x: Dispatch) => (x.state === 'Cancelled' ? 0 : x.state !== 'Dra
 /* Sender's name at the top of the dispatch summary: the mill's name when the dispatch is made, changed afterwards here */
 const senderDialog = (x: Dispatch) => formDialog({
   title: `Sender's name · ${x.id}`, desc: 'Shown at the top of the dispatch summary and its WhatsApp message.', size: 'sm', submit: 'Save',
-  fields: [{ k: 'sender', label: "Sender's name (optional)", value: senderOf(x.draft), ph: 'Leave blank for no name',
-    hint: `Clear it to show no name at the top. Type ${MILL} to go back to the mill's name.` }],
+  fields: [{ k: 'sender', label: "Sender's name (optional)", value: senderOf(x.draft), ph: 'Leave blank for no name' }],
   save: (v) => {
     /* blank: no name at the top (null); the mill's name: back to the default */
     const was = senderOf(x.draft), now = (v.sender || '').trim();
