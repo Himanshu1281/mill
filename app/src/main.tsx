@@ -18,4 +18,11 @@ document.addEventListener('focusin', (e) => {
   if (t.matches?.('td input[type=number]')) setTimeout(() => { try { t.select(); } catch { /* ignore */ } }, 0);
 });
 
+/* The mouse wheel over a focused number box (quantity, weight, rate…) would change its value: take the focus off
+   instead, so the wheel only scrolls the page and the typed number stays as it is. */
+document.addEventListener('wheel', (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t instanceof HTMLInputElement && t.type === 'number' && document.activeElement === t) t.blur();
+}, { capture: true, passive: true });
+
 createRoot(document.getElementById('root')!).render(<StrictMode><Root /></StrictMode>);
