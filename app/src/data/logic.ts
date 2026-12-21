@@ -131,17 +131,26 @@ export const partyPan = (c: Party) => c.pan || fromGst(c.gstin).pan;
 /* ---------- Rate Card: a day-wise rate for each base product, by location ---------- */
 export const ALL_LOC = 'All locations';
 /** places to keep a rate for: every party location, and any already on the card */
-export const rateLocs = () => [...new Set([...S.parties.map((c) => (c.loc || '').trim()), ...S.rates.map((r) => r.loc)])].filter((l) => l && l !== ALL_LOC).sort();
+export const rateLocs = () => {
+  /* the same place typed as DEHRADUN and Dehradun is one location; the card's own spelling wins, else not all capitals */
+  const m = new Map<string, string>();
+  for (const l of [...S.rates.map((r) => r.loc), ...S.parties.map((c) => (c.loc || '').trim())]) {
+    const k = l.toLowerCase(), had = m.get(k);
+    if (l && l !== ALL_LOC && (!had || (had === had.toUpperCase() && l !== l.toUpperCase() && !S.rates.some((r) => r.loc === had)))) m.set(k, l);
+  }
+  return [...m.values()].sort((a, b) => a.localeCompare(b));
+};
+const sameLoc = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 /** a rate in another basis, by weight (per 50 kg ₹1,500 = per quintal ₹3,000) */
 export const convRate = (rate: number, from: BasisKey, to: BasisKey) => (from === to ? rate : r2((rate * BASIS[to][1]) / BASIS[from][1]));
 const newest = (a: RateEntry, b: RateEntry) => (a.date === b.date ? b.at - a.at : a.date < b.date ? 1 : -1);
 /** the rate of a product in force at a place on a day: the latest on or before it there, else the latest for all locations */
 export const cardRate = (p: string, loc: string, date: string): RateEntry | undefined => {
-  const at = (l: string) => S.rates.filter((r) => r.p === p && r.loc === l && r.date <= date).sort(newest)[0];
+  const at = (l: string) => S.rates.filter((r) => r.p === p && sameLoc(r.loc, l) && r.date <= date).sort(newest)[0];
   return (loc && loc !== ALL_LOC ? at(loc) : undefined) || at(ALL_LOC);
 };
 /** the rate before this one at the same place, for the change shown on the card */
-export const prevCard = (e: RateEntry) => S.rates.filter((r) => r.p === e.p && r.loc === e.loc && r.date < e.date).sort(newest)[0];
+export const prevCard = (e: RateEntry) => S.rates.filter((r) => r.p === e.p && sameLoc(r.loc, e.loc) && r.date < e.date).sort(newest)[0];
 export const rateId = (date: string, loc: string, p: string) => `R-${date}-${loc.replace(/[^A-Za-z0-9]+/g, '_')}-${p}`;
 /** What Create Sauda fills in for a product: the Rate Card rate at the party's location, else the rate of the last sauda
     for it (at the same location first). The user can still change it. */
@@ -151,7 +160,7 @@ export const lastRate = (p: string, party: string, date: string, basis: BasisKey
   if (c) return { rate: convRate(c.rate, c.basis, basis), from: `Rate card ${dt(c.date)} · ${c.loc}` };
   const sds = S.saudas.filter((s) => s.status !== 'Cancelled' && s.approved !== 'rejected' && s.items.some((i) => i.p === p && +i.rate))
     .sort((a, b) => (a.date === b.date ? (a.id < b.id ? 1 : -1) : a.date < b.date ? 1 : -1));
-  const s = (loc && sds.find((x) => (C(x.party).loc || '').trim() === loc)) || sds[0];
+  const s = (loc && sds.find((x) => sameLoc(C(x.party).loc || '', loc))) || sds[0];
   if (!s) return null;
   const it = s.items.find((i) => i.p === p)!;
   return { rate: convRate(+it.rate, it.basis, basis), from: `Last sauda ${s.id} · ${dt(s.date)}` };

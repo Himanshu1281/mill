@@ -23,7 +23,7 @@ const changeTag = (e?: RateEntry, prev?: RateEntry) => {
 const r2c = (n: number) => Math.round(n * 100) / 100;
 
 const historyDialog = (p: Product, loc: string) => {
-  const list = S.rates.filter((r) => r.p === p.id && (r.loc === loc || r.loc === ALL_LOC))
+  const list = S.rates.filter((r) => r.p === p.id && (r.loc.toLowerCase() === loc.toLowerCase() || r.loc === ALL_LOC))
     .sort((a, b) => (a.date === b.date ? b.at - a.at : a.date < b.date ? 1 : -1));
   openDialog({
     title: `Rate history: ${p.name}`, desc: loc === ALL_LOC ? 'All locations, newest first.' : `${loc} and all locations, newest first.`, size: 'md',
@@ -120,7 +120,7 @@ export default function RateCard() {
                       onChange={(x) => setEd({ ...ed!, [p.id]: { ...v, rate: x.target.value } })} /> : e ? <b>{f2(e.rate)}</b> : <span className="note">Not set</span>}</td>
                     <td data-l="Rate basis">{v ? <select aria-label={`Rate basis of ${p.name}`} value={v.basis} onChange={(x) => setEd({ ...ed!, [p.id]: { ...v, basis: x.target.value as BasisKey } })}>
                       {Object.entries(BASIS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select> : e ? BASIS[e.basis][0] : <span className="note">—</span>}</td>
-                    <td data-l="Rate from">{e ? <>{dt(e.date)}{e.date === date ? null : <span className="note"> (carried)</span>}{e.loc !== loc ? <div className="note">{e.loc}</div> : null}</> : <span className="note">—</span>}</td>
+                    <td data-l="Rate from">{e ? <>{dt(e.date)}{e.date === date ? null : <span className="note"> (carried)</span>}{e.loc.toLowerCase() !== loc.toLowerCase() ? <div className="note">{e.loc}</div> : null}</> : <span className="note">—</span>}</td>
                     <td data-l="Change">{changeTag(e, prev)}</td>
                     <td data-l="Set by">{e?.by || <span className="note">—</span>}</td>
                     <td className="r"><button className="sm ghost" onClick={() => historyDialog(p, loc)}><Icon n="history" />History</button></td>
