@@ -22,7 +22,8 @@ export const dt = (s?: string) => (s ? String(s).split('-').reverse().join('-') 
 export const clone = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
 
 /** "parties" → "party" when there is one. */
-const one = (w: string) => (w === 'parties' ? 'party' : w === 'dispatches' ? 'dispatch' : w.replace(/s$/, ''));
+/* one of a plural word: companies → company, dispatches → dispatch, bills → bill */
+const one = (w: string) => (/ies$/.test(w) ? w.slice(0, -3) + 'y' : /(ch|sh|x|ss)es$/.test(w) ? w.slice(0, -2) : w.replace(/s$/, ''));
 export const nOf = (n: number, w: string) => `${n} ${n === 1 ? one(w) : w}`;
 export const uniq = (a: string[]) => [...new Set(a.filter(Boolean))].sort();
 /** a phone number as people write it: digits with spaces, dashes, brackets or a leading +, 10 to 13 digits */

@@ -99,7 +99,7 @@ export function ListPage(p: {
         sl.length ? sl.map((i) => <div key={i.key}>{i.node}</div>) : <div className="card"><p className="note" style={{ margin: 0 }}>{none}</p></div>
       ) : (
         <div className="card">
-          <div className="hd"><div><h3>{p.title}</h3><span className="note">{p.items.length} total {p.what}</span></div></div>
+          <div className="hd"><div><h3>{p.title}</h3><span className="note">Total: {nOf(p.items.length, p.what)}</span></div></div>
           <div className="scroll">
             <table className="stack sticky1">
               <thead>{p.head}</thead>

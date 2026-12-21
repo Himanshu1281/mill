@@ -731,3 +731,17 @@ table.dc tbody tr.dc-tot:hover td{background:var(--soft)}
 }
 label.chk input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;flex:none;margin:0}
 label.chk{font-weight:500}
+@media (max-width:640px){
+ .dc-bar{gap:12px}
+ .dc-bar .tabs.radio{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+ .dc-bar .tabs.radio label{justify-content:center;text-align:center;font-size:13px;padding:4px 6px;line-height:1.2;white-space:normal}
+ .dc-date{width:100%}.dc-date input{flex:1;width:auto;min-width:0}
+ .daychart .dc-top{flex-direction:column;gap:4px}
+ .dc-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .dc-stats div{min-width:0;padding:6px 10px}.dc-stats b{font-size:16px}
+ table.dc{font-size:12px}
+ table.dc th,table.dc td{padding:5px 6px}
+ table.dc .st1{width:32px;min-width:32px}
+ table.dc .st2{left:32px}
+ table.dc td.dc-party{min-width:96px;max-width:120px;font-size:12px}
+}
