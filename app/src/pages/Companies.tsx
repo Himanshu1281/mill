@@ -5,6 +5,7 @@ import { coState, fyOf } from '../data/billing';
 import type { Company } from '../data/types';
 import { today } from '../lib/format';
 import { confirmDialog, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
+import { ListPage, type Item } from '../ui/ListPage';
 
 /* Company master: the companies the mill bills from. Their details, bank, number series, declarations,
    logo and signature fill the Tax Invoice and Bill of Supply automatically. */
@@ -109,38 +110,51 @@ function CompanyForm({ base, close }: { base: Company | null; close: () => void 
 const companyDialog = (c: Company | null) =>
   openDialog({ title: c ? `Edit ${c.name}` : 'Add company', desc: 'Its details fill the bills made from it.', size: 'lg', body: (close) => <CompanyForm base={c} close={close} /> });
 
+const delCompany = (c: Company) => {
+  const used = S.bills.filter((b) => b.company === c.id).length;
+  if (used) return toast(`${c.name} is on ${used} bill${used > 1 ? 's' : ''}, so it can't be deleted`, 'err');
+  confirmDialog({ title: 'Delete company', text: `Delete ${c.name}? This cannot be undone.`, ok: 'Delete', onOk: () => { S.companies = S.companies.filter((x) => x !== c); commit(); toast(`${c.name} deleted`, 'ok'); } });
+};
+
 export default function Companies() {
   useStore();
+  const fy = fyOf(today());
+  const items: Item[] = S.companies.map((c) => {
+    const used = S.bills.filter((b) => b.company === c.id).length;
+    return {
+      key: c.id,
+      f: { state: coState(c) || '—', logo: c.logo ? 'yes' : 'no', used: used ? 'yes' : 'no' },
+      text: [c.name, c.gstin, c.pan, coState(c), c.cin || '', c.email || '', c.phone || '', c.taxPrefix, c.supPrefix, c.bankName || '', c.bankAcc || ''].join(' '),
+      node: (
+        <tr>
+          <td className="nm"><span className="cellrow">{c.logo ? <img src={c.logo} alt="" className="cologo sm" /> : null}<b>{c.name}</b></span></td>
+          <td>{c.gstin || '—'}</td><td>{coState(c) || '—'}</td>
+          <td>{c.taxPrefix}/{fy}/… <span className="note">from {c.taxStart}</span></td>
+          <td>{c.supPrefix}/{fy}/… <span className="note">from {c.supStart}</span></td>
+          <td>{c.bankName || '—'}{c.bankAcc ? <div className="note">A/c {c.bankAcc}</div> : null}</td>
+          <td className="n">{used}</td>
+          <td>{c.logo ? <Tag t="Logo" c="o" /> : <span className="note">No logo</span>} {c.sign ? <Tag t="Signature" c="o" /> : null}</td>
+          <td className="r"><span className="cellrow" style={{ justifyContent: 'flex-end' }}>
+            <button className="ghost sm" onClick={() => companyDialog(c)}><Icon n="pencil" />Edit</button>
+            <button className="danger sm" aria-label="Delete" onClick={() => delCompany(c)}><Icon n="trash" /></button></span></td>
+        </tr>
+      ),
+    };
+  });
+  const states = [...new Set(S.companies.map((c) => coState(c) || '—'))].sort();
   return (
     <>
       <PageHead title="Company master" lead="The companies the mill bills from. The one picked at billing fills the bill: details, bank, number series, logo and signature.">
         <button onClick={() => companyDialog(null)}><Icon n="plus" />Add company</button>
       </PageHead>
-      {S.companies.length ? S.companies.map((c) => {
-        const used = S.bills.filter((b) => b.company === c.id).length;
-        return (
-          <div key={c.id} className="card cocard">
-            <div className="hd">
-              <div className="row" style={{ alignItems: 'center', gap: 14 }}>
-                {c.logo ? <img src={c.logo} alt="" className="cologo" /> : <span className="ring"><Icon n="building" /></span>}
-                <div><h3 style={{ margin: 0 }}>{c.name}</h3><span className="note">{[c.gstin, coState(c)].filter(Boolean).join(' · ') || 'No GSTIN yet'}</span></div>
-              </div>
-              <div className="row">
-                <button className="ghost sm" onClick={() => companyDialog(c)}><Icon n="pencil" />Edit</button>
-                <button className="danger sm" aria-label="Delete" onClick={() => used
-                  ? toast(`${c.name} is on ${used} bill${used > 1 ? 's' : ''}, so it can't be deleted`, 'err')
-                  : confirmDialog({ title: 'Delete company', text: `Delete ${c.name}? This cannot be undone.`, onOk: () => { S.companies = S.companies.filter((x) => x !== c); commit(); toast(`${c.name} deleted`, 'ok'); } })}><Icon n="trash" /></button>
-              </div>
-            </div>
-            <div className="facts">
-              <div><span className="note">Tax Invoice series</span><b>{c.taxPrefix}/{fyOf(today())}/…</b><span className="note">starts at {c.taxStart} ({c.startFy})</span></div>
-              <div><span className="note">Bill of Supply series</span><b>{c.supPrefix}/{fyOf(today())}/…</b><span className="note">starts at {c.supStart} ({c.startFy})</span></div>
-              <div><span className="note">Bank</span><b>{c.bankName || '—'}</b><span className="note">{c.bankAcc ? 'A/c ' + c.bankAcc : ''}</span></div>
-              <div><span className="note">Bills made</span><b>{used}</b><span className="note">{c.logo ? <Tag t="Logo" c="o" /> : 'No logo'} {c.sign ? <Tag t="Signature" c="o" /> : null}</span></div>
-            </div>
-          </div>
-        );
-      }) : <div className="card"><p className="note" style={{ margin: 0 }}>No companies yet. Add the company the mill bills from: its details fill every bill.</p></div>}
+      <ListPage k="companies" ph="Search by name, GSTIN, PAN, prefix, bank or phone…" title="Companies" what="companies" ncol={9}
+        empty="No companies yet. Add the company the mill bills from: its details fill every bill." items={items}
+        head={<tr><th>Company</th><th>GSTIN/UIN</th><th>State</th><th>Tax Invoice series</th><th>Bill of Supply series</th><th>Bank</th><th className="n">Bills</th><th>Logo</th><th className="r">Actions</th></tr>}
+        filters={[
+          { k: 'state', label: 'State', all: 'All states', opts: states.map((x) => [x, x]) },
+          { k: 'logo', label: 'Logo', all: 'All', opts: [['yes', 'Has a logo'], ['no', 'No logo']] },
+          { k: 'used', label: 'Bills', all: 'All', opts: [['yes', 'Has bills'], ['no', 'No bills yet']] },
+        ]} />
     </>
   );
 }

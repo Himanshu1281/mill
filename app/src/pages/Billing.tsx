@@ -188,7 +188,6 @@ export function BillView({ id }: { id: string }) {
           onOk: () => { S.bills = S.bills.filter((y) => y !== b); commit(); toast(`${b.no} deleted`, 'ok'); goBack('bills'); },
         })}><Icon n="trash" />Delete bill</button> : null}
       </PageHead>
-      <div className="card noprint" style={{ marginBottom: 16 }}><span className="note">Tally sync and the e-way bill / e-invoice API come next; until then type the e-way bill number at billing.</span></div>
       <div className="scroll"><BillDoc b={b} /></div>
     </>
   );

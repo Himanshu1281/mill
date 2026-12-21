@@ -677,3 +677,4 @@ label.chk{display:flex;flex-direction:row;align-items:center;gap:8px}
  body.print-doc main .card{display:none!important}
  body.print-doc .billdoc{min-width:0;max-width:none;border:1px solid #555}
 }
+.cologo.sm{height:28px;max-width:70px}
