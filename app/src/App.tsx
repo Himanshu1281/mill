@@ -29,7 +29,7 @@ const NAV: [string, [string, string][]][] = [
   ['Overview', [['dashboard', 'Booking dashboard']]],
   ['Sales', [['sauda', 'Sauda booking'], ['schedule', 'Loading schedule'], ['dispatch', 'Dispatch summary'], ['bills', 'Billing'], ['services', 'Service summary'], ['rates', 'Rate card']]],
   ['Approvals', [['approvals', 'Approvals']]],
-  ['Sales masters', [['products', 'Products & variants'], ['category-master', 'Category master'], ['service-master', 'Service master'], ['parties', 'Parties'], ['party-new', 'Party creation'], ['companies', 'Company master'], ['brokers', 'Brokers']]],
+  ['Sales masters', [['products', 'Products & variants'], ['category-master', 'Category master'], ['service-master', 'Service master'], ['parties', 'Parties'], ['companies', 'Company master'], ['brokers', 'Brokers']]],
   ['Admin', [['users', 'Users']]],
 ];
 /** sub-pages light up their section in the menu */
