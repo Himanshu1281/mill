@@ -28,7 +28,7 @@ import { canOpen, ROLE_LABEL } from '../shared/roles';
 
 const NAV: [string, [string, string][]][] = [
   ['Overview', [['dashboard', 'Booking dashboard'], ['charts', 'Day charts']]],
-  ['Sales', [['sauda', 'Sauda booking'], ['schedule', 'Loading schedule'], ['dispatch', 'Dispatch summary'], ['bills', 'Billing'], ['services', 'Service summary'], ['rates', 'Rate card']]],
+  ['Sales', [['rates', 'Rate card'], ['sauda', 'Sauda booking'], ['schedule', 'Loading schedule'], ['dispatch', 'Dispatch summary'], ['services', 'Service summary'], ['bills', 'Billing']]],
   ['Approvals', [['approvals', 'Approvals']]],
   ['Sales masters', [['products', 'Products & variants'], ['category-master', 'Category master'], ['service-master', 'Service master'], ['parties', 'Parties'], ['companies', 'Company master'], ['brokers', 'Brokers']]],
   ['Admin', [['users', 'Users']]],
