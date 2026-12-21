@@ -138,24 +138,31 @@ export const usageText = (parts: [number, string][]) => {
   return p.length > 1 ? p.slice(0, -1).join(', ') + ' and ' + p[p.length - 1] : p[0] || '';
 };
 
-export function confirmDialog(o: { title: string; text: string; ok?: string; cancel?: string; reason?: string; match?: string; onOk: (why: string) => void }) {
+export function confirmDialog(o: { title: string; text: string; ok?: string; cancel?: string; reason?: string; reasons?: string[]; match?: string; onOk: (why: string) => void }) {
   return openDialog({ title: o.title, desc: o.text, size: 'sm', body: (close) => <ConfirmBody o={o} close={close} /> });
 }
 function ConfirmBody({ o, close }: { o: Parameters<typeof confirmDialog>[0]; close: () => void }) {
   const [why, setWhy] = useState('');
+  /* reasons: pick one from a list; Other needs the details written */
+  const [pick, setPick] = useState('');
   const [typed, setTyped] = useState('');
   const why$ = useRef<HTMLTextAreaElement>(null);
+  const pick$ = useRef<HTMLSelectElement>(null);
   const okDisabled = !!o.match && typed.trim().toUpperCase() !== o.match.toUpperCase();
+  const other = pick === 'Other';
   const ok = () => {
-    if (o.reason && !why.trim()) { why$.current?.focus(); toast('Enter the reason'); return; }
+    if (o.reasons && !pick) { pick$.current?.focus(); toast('Select the reason'); return; }
+    if (o.reason && (!o.reasons || other) && !why.trim()) { why$.current?.focus(); toast(other ? 'Write the reason' : 'Enter the reason'); return; }
     close();
-    o.onOk(why.trim());
+    o.onOk(o.reasons ? (other ? why.trim() : pick + (why.trim() ? ` (${why.trim()})` : '')) : why.trim());
   };
   return (
     <>
       {o.reason || o.match ? (
         <div className="dlg-body"><div className="fgrid">
-          {o.reason ? <label className="span2">{o.reason} *<textarea ref={why$} rows={2} placeholder="Enter reason…" value={why} onChange={(e) => setWhy(e.target.value)} /></label> : null}
+          {o.reasons ? <label className="span2">{o.reason || 'Reason'} *<select ref={pick$} value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">Select a reason…</option>{[...o.reasons, 'Other'].map((r) => <option key={r} value={r}>{r}</option>)}</select></label> : null}
+          {o.reason ? <label className="span2">{o.reasons ? (other ? 'Write the reason *' : 'Details (optional)') : `${o.reason} *`}<textarea ref={why$} rows={2} placeholder={o.reasons && !other ? 'Anything more to add…' : 'Enter reason…'} value={why} onChange={(e) => setWhy(e.target.value)} /></label> : null}
           {o.match ? <label className="span2"><span>Type <b style={{ color: 'var(--ink)' }}>{o.match}</b> to confirm</span><input autoComplete="off" placeholder={o.match} value={typed} onChange={(e) => setTyped(e.target.value)} /></label> : null}
         </div></div>
       ) : null}

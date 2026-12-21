@@ -59,6 +59,8 @@ export function SaudaRow({ s, short }: { s: Sauda; short?: boolean }) {
 }
 /* Like the reference's Delete Sales Order: give a reason and type the number to confirm. */
 /* Only the admin cancels or force-closes at once. Sales and manager send it for approval: the sauda stays open till then. */
+/** the usual reasons to cancel or force close a sauda; Other lets them write their own */
+const END_REASONS = ['Party asked to cancel', 'Party not lifting', 'Rate changed / rate dispute', 'Payment not received', 'Stock not available', 'Wrong or duplicate entry'];
 const closeNeedsApproval = () => getMe()?.role !== 'admin' && !!getMe();
 const askClose = (x: Sauda, to: 'Cancelled' | 'Closed', line: string, why: string) => {
   const id = nextApprovalId();
@@ -70,7 +72,7 @@ const askClose = (x: Sauda, to: 'Cancelled' | 'Closed', line: string, why: strin
 };
 const cancelSauda = (x: Sauda) => confirmDialog({
   title: 'Cancel Sauda', text: `Cancel sauda ${x.id} for ${C(x.party).name}? Nothing has been lifted on it.${closeNeedsApproval() ? ' It goes to the admin for approval.' : ' This action cannot be undone.'}`,
-  ok: closeNeedsApproval() ? 'Send for approval' : 'Cancel sauda', cancel: 'Keep sauda', reason: 'Reason for cancelling', match: x.id,
+  ok: closeNeedsApproval() ? 'Send for approval' : 'Cancel sauda', cancel: 'Keep sauda', reason: 'Reason for cancelling', reasons: END_REASONS, match: x.id,
   onOk: (why) => {
     if (closeNeedsApproval()) return askClose(x, 'Cancelled', 'Sauda cancelled (nothing lifted)', why); x.status = 'Cancelled'; withdrawFor(x.id, 'Sauda cancelled'); x.history.push({ at: today(), by: 'Cancelled by ' + myName(), lines: ['Sauda cancelled (nothing lifted). Reason: ' + why] }); commit(); toast(`Sauda ${x.id} cancelled`); },
 });
@@ -78,7 +80,7 @@ const forceClose = (x: Sauda) => {
   const r = Math.max(0, bal(x).t);
   confirmDialog({
     title: 'Force close sauda', text: `Close sauda ${x.id} for ${C(x.party).name} with about ${f0(r)} t still not lifted? No more loading can be planned on it.${closeNeedsApproval() ? ' It goes to the admin for approval.' : ''}`,
-    ok: closeNeedsApproval() ? 'Send for approval' : 'Force close', cancel: 'Keep open', reason: 'Reason for closing',
+    ok: closeNeedsApproval() ? 'Send for approval' : 'Force close', cancel: 'Keep open', reason: 'Reason for closing', reasons: END_REASONS,
     onOk: (why) => {
       if (closeNeedsApproval()) return askClose(x, 'Closed', `Sauda force-closed with ≈${f0(r)} t not lifted`, why); x.status = 'Closed'; withdrawFor(x.id, 'Sauda closed'); x.history.push({ at: today(), by: 'Closed by ' + myName(), lines: [`Sauda force-closed with ≈${f0(r)} t not lifted. Reason: ${why}`] }); commit(); toast(`Sauda ${x.id} closed`); },
   });
