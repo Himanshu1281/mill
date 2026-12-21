@@ -134,8 +134,8 @@ function BillDoc({ b }: { b: Bill }) {
         <tbody>
           {hsnRows(b).map((r, i) => (
             <tr key={i}><td>{r.hsn}</td><td className="n">{f2(r.taxable)}</td>
-              {tax ? (inter ? <><td className="n">{r.g}%</td><td className="n">{f2(r.tax)}</td></> : <><td className="n">{r.g / 2}%</td><td className="n">{f2(r.tax / 2)}</td><td className="n">{r.g / 2}%</td><td className="n">{f2(r.tax / 2)}</td></>) : null}
-              {tax ? <td className="n">{f2(r.tax)}</td> : null}</tr>
+              {tax ? (inter ? <><td className="n">{r.g}%</td><td className="n">{f2(r.tax)}</td></> : <><td className="n">{r.g / 2}%</td><td className="n">{f2(r.half)}</td><td className="n">{r.g / 2}%</td><td className="n">{f2(r.half)}</td></>) : null}
+              {tax ? <td className="n">{f2(inter ? r.tax : r.half * 2)}</td> : null}</tr>
           ))}
           <tr className="bd-tot"><td className="r">Total</td><td className="n">{f2(b.taxable)}</td>
             {tax ? (inter ? <><td></td><td className="n">{f2(b.igst)}</td></> : <><td></td><td className="n">{f2(b.cgst)}</td><td></td><td className="n">{f2(b.sgst)}</td></>) : null}

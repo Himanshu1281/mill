@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { getMe } from '../data/me';
 import { canOpen } from '../../shared/roles';
+import { S } from '../data/store';
 
 /* Hash routes (#sauda, #schedule-view/L-0412 …) so the built site works on any static host. */
 const sub = (f: () => void) => {
@@ -55,7 +56,9 @@ const LIST: Record<string, string> = {
 /** "Back to schedules", "Back to L-0412" … */
 export const backLabel = (h: string) => {
   const [k, id] = h.split('/');
-  return 'Back to ' + (id ? decodeURIComponent(id) : LIST[k] || 'the last page');
+  /* a bill is named by its number, not its id */
+  const bill = k === 'bill-view' && id ? S.bills.find((b) => b.id === decodeURIComponent(id)) : undefined;
+  return 'Back to ' + (bill ? bill.no : id ? decodeURIComponent(id) : LIST[k] || 'the last page');
 };
 
 /** can the signed-in person open this page (by its route key)? */

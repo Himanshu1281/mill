@@ -571,7 +571,7 @@ export function DispatchView({ id }: { id: string }) {
         ) : (
           <>
             {can('dispatch-new') && !gone ? <button className="ghost" disabled={left <= 0} title={left <= 0 ? `Corrections are allowed for ${EDIT_HOURS} hours after saving` : undefined}
-              onClick={() => dispOpen(x.id)}><Icon n="pencil" />{left === Infinity ? 'Correct' : left > 0 ? `Correct (${leftText(left)} left)` : 'Correction window closed'}</button> : null}
+              onClick={() => billsOf(x.id).length ? toast(`Dispatch ${x.id} is billed (${billsOf(x.id).map((b) => b.no).join(', ')}). Delete its bill first, then correct.`, 'err') : dispOpen(x.id)}><Icon n="pencil" />{left === Infinity ? 'Correct' : left > 0 ? `Correct (${leftText(left)} left)` : 'Correction window closed'}</button> : null}
             {!gone && can('bills') ? (billsOf(x.id).length
               ? billsOf(x.id).map((b) => <button key={b.id} onClick={() => go('bill-view/' + b.id)}><Icon n="reports" />{KIND[b.kind]} {b.no}</button>)
               : <button onClick={() => billingDialog(x)}><Icon n="reports" />Billing</button>) : null}

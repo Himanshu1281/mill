@@ -74,9 +74,10 @@ function CompanyForm({ base, close }: { base: Company | null; close: () => void 
         <h4 className="span2 fhead">Company</h4>
         {t('Company name', 'name', { req: true, ph: 'e.g. Sheel Chand Flour Mills Private Limited', span: true })}
         {area('Address', 'addr', 'Khet No., road, town, district')}
-        {t('GSTIN/UIN', 'gstin', { up: true, ph: '15 characters' })}
+        {/* a new GSTIN brings its own state and PAN */}
+        <label>GSTIN/UIN<input value={c.gstin} placeholder="15 characters" onChange={(e) => set({ gstin: e.target.value.toUpperCase(), state: '', pan: '' })} /></label>
         <label>State<input value={c.state || fromGst(c.gstin).state} placeholder="From the GSTIN" onChange={(e) => set({ state: e.target.value })} /></label>
-        {t('PAN', 'pan', { up: true, ph: 'From the GSTIN' })}
+        <label>PAN<input value={c.pan || fromGst(c.gstin).pan} placeholder="From the GSTIN" onChange={(e) => set({ pan: e.target.value.toUpperCase() })} /></label>
         {t('CIN', 'cin', { up: true, ph: 'Optional' })}
         {t('FSSAI licence no.', 'fssai', { ph: 'Optional' })}
         {t('Certification', 'iso', { ph: 'e.g. ISO 22000:2018 Certified Organisation' })}

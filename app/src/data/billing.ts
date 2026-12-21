@@ -52,19 +52,21 @@ export const billLines = (x: Dispatch) => {
 /** totals of one bill: GST is IGST between states, CGST + SGST within the state; TCS from the dispatch; round off to the rupee */
 export const billTotals = (lines: BillLine[], inter: boolean, tcs: number) => {
   const taxable = r2(lines.reduce((a, l) => a + l.amt, 0));
-  const tax = r2(lines.reduce((a, l) => a + (l.amt * l.g) / 100, 0));
-  const igst = inter ? tax : 0, cgst = inter ? 0 : r2(tax / 2), sgst = inter ? 0 : r2(tax - r2(tax / 2));
+  /* CGST and SGST are each worked out at half the rate, so they are always equal (as Tally prints them) */
+  const half = r2(lines.reduce((a, l) => a + (l.amt * l.g) / 200, 0));
+  const tax = inter ? r2(lines.reduce((a, l) => a + (l.amt * l.g) / 100, 0)) : r2(half * 2);
+  const igst = inter ? tax : 0, cgst = inter ? 0 : half, sgst = inter ? 0 : half;
   const pre = taxable + igst + cgst + sgst + tcs;
   const total = Math.round(pre);
   return { taxable, igst, cgst, sgst, tcs, round: r2(total - pre), total };
 };
 /** HSN-wise summary: taxable value and tax per HSN and rate */
 export const hsnRows = (b: Bill) => {
-  const m = new Map<string, { hsn: string; g: number; taxable: number; tax: number }>();
+  const m = new Map<string, { hsn: string; g: number; taxable: number; tax: number; half: number }>();
   for (const l of b.lines) {
     const k = l.hsn + '|' + l.g;
-    const r = m.get(k) || { hsn: l.hsn, g: l.g, taxable: 0, tax: 0 };
-    r.taxable = r2(r.taxable + l.amt); r.tax = r2(r.taxable * r.g / 100);
+    const r = m.get(k) || { hsn: l.hsn, g: l.g, taxable: 0, tax: 0, half: 0 };
+    r.taxable = r2(r.taxable + l.amt); r.half = r2(r.taxable * r.g / 200); r.tax = r2(r.taxable * r.g / 100);
     m.set(k, r);
   }
   return [...m.values()];
