@@ -699,7 +699,6 @@ table.dc{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;fon
 table.dc th,table.dc td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 8px;height:auto;white-space:nowrap;background:var(--bg)}
 table.dc tr>*:last-child{border-right:0}
 table.dc th{background:var(--soft);font-size:12px;font-weight:600;text-align:center;color:var(--ink);vertical-align:middle}
-table.dc thead tr:first-child th{position:sticky;top:0;z-index:2}
 table.dc th.dc-grp{font-size:13px}
 table.dc th.dc-size{font-size:11px;font-weight:500;color:var(--mut)}
 table.dc .gs{border-left:2px solid var(--line2,#9aa4b2)}
@@ -708,7 +707,7 @@ table.dc th.alt{background:color-mix(in srgb,var(--soft) 70%,var(--line))}
 table.dc .st1,table.dc .st2{position:sticky;z-index:1}
 table.dc .st1{left:0;width:44px;min-width:44px;text-align:center}
 table.dc .st2{left:44px;box-shadow:1px 0 0 var(--line)}
-table.dc thead .st1,table.dc thead .st2{z-index:3}
+table.dc thead tr th.st1,table.dc thead tr th.st2{z-index:3}
 table.dc td.dc-party{white-space:normal;min-width:170px;max-width:240px;font-weight:500}
 table.dc td.dc-ref{white-space:normal;max-width:150px;color:var(--mut);font-size:12px}
 table.dc td.nw{white-space:nowrap}
@@ -725,7 +724,7 @@ table.dc tbody tr.dc-tot:hover td{background:var(--soft)}
  body.print-chart table.dc th,body.print-chart table.dc td{border-color:#555;padding:2px 4px;color:#000}
  body.print-chart table.dc th{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  body.print-chart table.dc td{background:#fff!important}
- body.print-chart table.dc .st1,body.print-chart table.dc .st2,body.print-chart table.dc thead tr:first-child th{position:static}
+ body.print-chart table.dc .st1,body.print-chart table.dc .st2{position:static}
  body.print-chart .dc-wrap{border:0}
  body.print-chart table.dc{border:1px solid #555}
  body.print-chart .daychart .note{display:none}
