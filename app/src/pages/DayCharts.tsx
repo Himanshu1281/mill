@@ -43,7 +43,8 @@ const groupCls = (cols: Col[]) => {
   for (const c of cols) { const first = c.p !== last; if (first) g++; last = c.p; m.set(c.p + '|' + c.k, (first ? 'gs' : '') + (g % 2 ? ' alt' : '')); }
   return (c: Col) => m.get(c.p + '|' + c.k) || '';
 };
-const addDay = (d: string, n: number) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+/* worked in UTC, so India's time zone can't shift the day */
+const addDay = (d: string, n: number) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
 interface Row { party: string; refs: string[]; q: Map<string, number> }
 /** bags by party for schedules or dispatches on the date */
