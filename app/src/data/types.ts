@@ -132,6 +132,8 @@ export interface Approval {
 /** a bill for services (e.g. grinding), made apart from the dispatch */
 export interface ServiceBill {
   id: string; date: string; party: string; remark: string;
+  /** who the bill is made out to and where the work goes; empty: the party. shipTo 'SAME': same as bill to */
+  billTo?: string; shipTo?: string;
   /** name and GST % are kept as billed, so later edits in Service master don't change old bills */
   lines: { p: string; q: number | string; rate: number | string; name?: string; g?: number }[];
   wa?: WaSend[];

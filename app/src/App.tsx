@@ -15,7 +15,7 @@ import Approvals from './pages/Approvals';
 import Products from './pages/Products';
 import Parties, { PartyNew } from './pages/Parties';
 import Brokers from './pages/Brokers';
-import { ServiceBills, ServiceNew } from './pages/Services';
+import { ServiceBills, ServiceNew, ServiceView } from './pages/Services';
 import ServiceMaster from './pages/ServiceMaster';
 import RateCard from './pages/RateCard';
 import CategoryMaster from './pages/CategoryMaster';
@@ -31,7 +31,7 @@ const NAV: [string, [string, string][]][] = [
   ['Admin', [['users', 'Users']]],
 ];
 /** sub-pages light up their section in the menu */
-const SECTION: Record<string, string> = { 'sauda-new': 'sauda', 'schedule-view': 'schedule', 'schedule-new': 'schedule', 'dispatch-view': 'dispatch', 'dispatch-new': 'dispatch', 'service-new': 'services', 'service-edit': 'services' };
+const SECTION: Record<string, string> = { 'sauda-new': 'sauda', 'schedule-view': 'schedule', 'schedule-new': 'schedule', 'dispatch-view': 'dispatch', 'dispatch-new': 'dispatch', 'service-new': 'services', 'service-edit': 'services', 'service-view': 'services' };
 
 /* A menu item turns red (overdue / waiting) or amber (due soon) when it needs attention, like the reference. */
 const navFlag = (k: string, al: ReturnType<typeof alerts>) => {
@@ -55,6 +55,7 @@ function Page({ k, arg }: { k: string; arg: string }) {
     case 'category-master': return <CategoryMaster />;
     case 'service-new': return <ServiceNew />;
     case 'service-edit': return <ServiceNew id={arg} />;
+    case 'service-view': return <ServiceView id={arg} />;
     case 'dispatch-view': return <DispatchView id={arg} />;
     case 'dispatch-new': return <DispatchNew arg={arg} />;
     case 'approvals': return <Approvals />;

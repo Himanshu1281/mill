@@ -23,8 +23,8 @@ export const PAGES: Record<Role, string[] | '*' | typeof ALL_BUT_USERS> = {
   admin: '*',
   manager: ALL_BUT_USERS,
   sales: ['dashboard', 'sauda', 'sauda-new', 'schedule', 'schedule-new', 'schedule-view', 'rates', 'products', 'category-master', 'service-master', 'parties', 'party-new', 'brokers'],
-  dispatch: ['dashboard', 'schedule', 'schedule-new', 'schedule-view', 'dispatch', 'dispatch-new', 'dispatch-view', 'services', 'service-new', 'service-edit'],
-  accounts: ['dashboard', 'dispatch', 'dispatch-view', 'services', 'service-new', 'service-edit', 'parties', 'party-new'],
+  dispatch: ['dashboard', 'schedule', 'schedule-new', 'schedule-view', 'dispatch', 'dispatch-new', 'dispatch-view', 'services', 'service-new', 'service-edit', 'service-view'],
+  accounts: ['dashboard', 'dispatch', 'dispatch-view', 'services', 'service-new', 'service-edit', 'service-view', 'parties', 'party-new'],
 };
 export const canOpen = (role: Role | undefined, page: string) => {
   /* no role: an API from before roles, where everyone could open everything */
