@@ -32,15 +32,15 @@ const fixLeft = (x: Dispatch) => (x.state === 'Cancelled' ? 0 : x.state !== 'Dra
 const DISP_CANCEL = ['Wrong party', 'Wrong sauda or schedule', 'Truck did not go', 'Entered twice', 'Party refused the goods'];
 /** Admin: cancel a final dispatch. Its bags go back to the sauda, its schedules can be dispatched again; recorded on Approvals. */
 const cancelDispatch = (x: Dispatch) => confirmDialog({
-  title: `Cancel dispatch ${x.id}?`, text: `The ${f0(x.bags)} bags go back to sauda ${x.sauda} and its loading schedules can be dispatched again. The dispatch stays in the list, marked Cancelled.`,
-  ok: 'Yes, cancel dispatch', cancel: 'No', reasons: DISP_CANCEL,
+  title: `Cancel dispatch ${x.id}?`, text: `${x.bags ? f0(x.bags) + ' bags' : f2(x.weight) + ' qtl'} go back to sauda ${x.sauda} and its loading schedules can be dispatched again. The dispatch stays in the list, marked Cancelled.`,
+  ok: 'Yes, cancel dispatch', cancel: 'No', reason: 'Reason for cancelling', reasons: DISP_CANCEL,
   onOk: (why) => {
     x.state = 'Cancelled';
     x.cancelled = { at: today(), by: myName(), why };
     releaseSchedules(x.draft.schs);
     (x.edits = x.edits || []).push({ at: today(), t: `Cancelled by ${myName()}: ${why}` });
     S.approvals.push({ id: nextApprovalId(), kind: 'Dispatch cancel', sauda: x.sauda, ref: x.id, from: 'Dispatch', at: today(), status: 'Approved',
-      lines: [`${C(x.party).name} · ${x.truck} · ${f0(x.bags)} bags · ₹${f2(calc(x.draft).receive)}`, `Cancelled by ${myName()} (admin)`], reason: why });
+      lines: [`${C(x.party).name} · ${x.truck} · ${x.bags ? f0(x.bags) + ' bags' : f2(x.weight) + ' qtl'} · ₹${f2(calc(x.draft).receive)}`, `Cancelled by ${myName()} (admin)`], reason: why });
     commit();
     toast(`Dispatch ${x.id} cancelled`, 'ok');
   },
