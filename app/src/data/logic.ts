@@ -177,8 +177,11 @@ export const blankSauda = (): SaudaFields => ({
 export const lastMaker = () => { try { return myName() || localStorage.getItem('mill.createdBy') || ''; } catch { return myName(); } };
 /** the last name typed in Booked by on this computer, so the next sauda starts with it */
 export const lastBooker = () => { try { return myName() || localStorage.getItem('mill.bookedBy') || ''; } catch { return myName(); } };
+/** a sauda's party can change only while no loading schedule or dispatch uses the sauda */
+export const partyLocked = (sid?: string) => !!sid && (S.schedules.some((l) => l.sauda === sid) || S.dispatches.some((d) => d.sauda.split(', ').includes(sid)));
 export const diffSauda = (a: SaudaFields, b: SaudaFields) => {
   const L: string[] = [];
+  if (a.party !== b.party) L.push(`Party: ${C(a.party).name} → ${C(b.party).name}`);
   if (a.type !== b.type) L.push(`Type: ${TYPE[a.type]} → ${TYPE[b.type]}`);
   if (+a.qty !== +b.qty) L.push(`Quantity: ${f0(a.qty)} ${unitOf(a)} → ${f0(b.qty)} ${unitOf(b)}`);
   if (b.type === 'bags' && bagKg(a) !== bagKg(b)) L.push(`Weight of one bag: ${bagKg(a)} kg → ${bagKg(b)} kg`);

@@ -1,5 +1,5 @@
 import { commit, S, useStore } from '../data/store';
-import { myName, SD } from '../data/logic';
+import { myName, partyLocked, SD } from '../data/logic';
 import { getMe } from '../data/me';
 import { dt, today } from '../lib/format';
 import { Icon, PageHead, Tag, toast } from '../ui/kit';
@@ -17,8 +17,13 @@ const act = (id: string, ok: boolean) => {
     if (s) {
       if (ok) {
         if (a.changes) {
-          const { type, broker, qty, truckWt, truckUnit, terms, items, loadBy, remark, bagKg, date, po, by } = a.changes;
+          const { type, broker, qty, truckWt, truckUnit, terms, items, loadBy, remark, bagKg, date, po, by, party } = a.changes;
           Object.assign(s, { type, broker, qty, truckWt, truckUnit, terms, items, loadBy, remark, bagKg, po, ...(by ? { by } : {}), ...(date ? { date } : {}) });
+          /* the party changes only if nothing has been planned or dispatched on the sauda since */
+          if (party && party !== s.party) {
+            if (partyLocked(s.id)) a.lines = [...a.lines, 'Party not changed: a loading schedule or dispatch now uses this sauda'];
+            else s.party = party;
+          }
         } else if (a.lines[0]?.startsWith('Rate: Chakki Atta')) {
           const it = s.items.find((i) => i.p === 'P1');
           if (it) it.rate = 2950; // the sample request

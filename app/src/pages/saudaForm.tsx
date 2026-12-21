@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { commit, S } from '../data/store';
 import {
-  B, BASIS, bagKg, blankSauda, byName, C, partyOpts, diffSauda, lastRate, nextApprovalId, pendingEdit, perTruckT, TYPE,
+  B, BASIS, bagKg, blankSauda, byName, C, partyOpts, diffSauda, lastRate, nextApprovalId, partyLocked, pendingEdit, perTruckT, TYPE,
 } from '../data/logic';
 import type { BasisKey, Sauda, SaudaFields, SaudaType } from '../data/types';
 import { clone, f0, today } from '../lib/format';
@@ -103,7 +103,9 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
 
   const partyField = (
     <label>Select party *
-      <Combo noun="party" label="Select party" value={F.party} disabled={ctx.edit} options={partyOpts()} onChange={(v) => set({ party: v })} />
+      <Combo noun="party" label="Select party" value={F.party} disabled={ctx.edit && partyLocked(base.id)} options={partyOpts()} onChange={(v) => set({ party: v })} />
+      {ctx.edit && partyLocked(base.id) ? <span className="note">The party can't be changed: a loading schedule or dispatch already uses this sauda.</span>
+        : ctx.edit && F.party !== base.party ? <span className="note">Party changes from {C(base.party).name} once approved.</span> : null}
     </label>
   );
   const top = (
