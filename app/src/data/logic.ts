@@ -3,7 +3,7 @@ import { userName } from '../lib/firebase';
 import { getMe } from './me';
 /** the signed-in person's name as the admin set it on Users (not the login ID) */
 export const myName = () => getMe()?.name?.trim() || userName() || 'User';
-import { addDays, clone, dt, f0, f2, r2, today } from '../lib/format';
+import { addDays, clone, dt, f0, f2, f3, r2, r3, today } from '../lib/format';
 import type {
   BasisKey, Broker, Dispatch, RateEntry, DispatchDraft, DraftLine, Party, Product, Sauda, SaudaFields, SaudaType, SchedItem, Schedule, Variant, WaTo,
 } from './types';
@@ -275,10 +275,10 @@ export const calc = (d: DispatchDraft) => {
     const katte = l.smp ? 0 : v.packs ? katteOf(v.packQtl || 0, v.katte) * v.packs : v.unit === 'bag' ? katteOf(v.qtl, v.katte) : 0;
     const kg = kgOf(v);
     const bk = BASIS[basis]?.[1] || kg, plus = BASIS[basis]?.[2] || 0;
-    const rpu = l.smp ? r2(base) : r2(r2((base / bk) * (kg + plus)) + katte);
+    const rpu = l.smp ? r3(base) : r3((base / bk) * (kg + plus) + katte);
     const g = v.tax ? +d.gst : 0;
     const rg = rpu * (1 + g / 100);
-    return { ...l, v, sx, si, base, basis, katte, rpu, rg: v.tax ? r2(rg) : null, rgRaw: v.tax ? rg : rpu, wt: (+l.act || 0) * v.qtl, fpb: 0, net: 0, amt: 0 };
+    return { ...l, v, sx, si, base, basis, katte, rpu, rg: v.tax ? r3(rg) : null, rgRaw: v.tax ? rg : rpu, wt: (+l.act || 0) * v.qtl, fpb: 0, net: 0, amt: 0 };
   });
   const totWt = lines.reduce((a, l) => a + l.wt, 0);
   /* Truck weight comes from the items' total weight unless it is changed (e.g. a minimum weight for the truck). */
@@ -288,9 +288,9 @@ export const calc = (d: DispatchDraft) => {
   const sign = -1;
   const perQ = totWt ? toPay / totWt : 0;
   for (const l of lines) {
-    l.fpb = r2(perQ * l.v.qtl);
+    l.fpb = r3(perQ * l.v.qtl);
     const nr = l.rgRaw - l.fpb;
-    l.net = r2(nr);
+    l.net = r3(nr);
     l.amt = r2((+l.act || 0) * nr);
   }
   const svc = (d.svc || []).map((x) => ({ ...x, name: P(x.p).name, amt: +x.amt || 0 }));
@@ -362,7 +362,7 @@ export const waText = (x: Dispatch) => {
   const L = [`*${MILL}*`, `*${p.name.toUpperCase()}*`, '',
     `Date: ${dotDate(d.date)} · Dispatch ${x.id}`,
     `Truck: ${d.truck || '—'}${d.driver || d.driverPh ? ` · Driver: ${[d.driver, d.driverPh].filter(Boolean).join(', ')}` : ''}`, ''];
-  for (const r of billRows(c)) L.push(`${r.item} · ${f2(r.kg)} · ${f0(r.katta)} ${r.unit === 'ton' ? 't' : 'katta'} · ${r.sauda ? `sauda ${f0(r.sauda)}` : 'sample'} · katte ${f2(r.katte)} · rate ${f2(r.rate)} = *₹${f2(r.total)}*`);
+  for (const r of billRows(c)) L.push(`${r.item} · ${f2(r.kg)} · ${f0(r.katta)} ${r.unit === 'ton' ? 't' : 'katta'} · ${r.sauda ? `sauda ${f0(r.sauda)}` : 'sample'} · katte ${f2(r.katte)} · rate ${f3(r.rate)} = *₹${f2(r.total)}*`);
   L.push('', `TOTAL: ₹${f2(c.sub)}`);
   if (c.cdPct) L.push(`CD ${c.cdPct}%: − ₹${f2(c.cd)}`);
   if (c.gstAmt) L.push(`TAX INVOICE ${d.gst}%: + ₹${f2(c.gstAmt)}`);

@@ -6,7 +6,7 @@ import {
   billRows, MILL, myName, toggleSchedule, waSend, waText,
 } from '../data/logic';
 import type { Dispatch, DispatchDraft, DraftLine, WaTo } from '../data/types';
-import { clone, dt, f0, f2, phoneOk, r2, today } from '../lib/format';
+import { clone, dt, f0, f2, f3, phoneOk, r2, today } from '../lib/format';
 import { can, go, goBack } from '../lib/router';
 import { BackBtn } from '../ui/Back';
 import { RecIds, SaudaIds } from './Sauda';
@@ -362,7 +362,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
                     <div className="facts">
                       <div><span className="note">Freight total</span><b>₹{f2(c.frTotal)}</b></div>
                       <div><span className="note">Freight to be deducted (party pays trucker)</span><b>₹{f2(c.toPay)}</b></div>
-                      <div><span className="note">To pay per qtl</span><b>₹{f2(c.perQ)}</b></div>
+                      <div><span className="note">To pay per qtl</span><b>₹{f3(c.perQ)}</b></div>
                     </div>
                     <div className="formula">To pay = weight × rate − advance − balance = {f2(c.truckWt)} × {f0(d.frRate)} − {f0(d.adv)} − {f0(d.bal)}</div>
                   </>
@@ -395,8 +395,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
                         onCommit={(v) => { const ov = v === '' || (l.si && +v === +l.si.rate) ? '' : +v; if (+(ov === '' ? l.si?.rate || 0 : ov) !== +l.base) logLine(i, `Sauda rate ₹${f2(l.base)} → ₹${f2(ov === '' ? l.si?.rate || 0 : ov)}`, { ov }); else setLine(i, { ov }); }} />
                         {l.ov !== '' ? <span className="below edited">edited</span> : l.si ? <span className="below">{BASIS[l.basis]?.[0]}</span> : null}</span></td>
                       <td className="n">{l.katte ? <span className="fld">{f2(l.katte)}{l.v.packs ? <span className="below">{l.v.packs} packs</span> : null}</span> : ''}</td>
-                      <td className="n">{f2(l.rpu)}</td><td className="n">{l.rg != null ? f2(l.rg) : ''}</td>
-                      <td className="n">{f2(l.fpb)}</td><td className="n"><b>{f2(l.net)}</b></td><td className="n">{f2(l.amt)}</td>
+                      <td className="n">{f3(l.rpu)}</td><td className="n">{l.rg != null ? f3(l.rg) : ''}</td>
+                      <td className="n">{f3(l.fpb)}</td><td className="n"><b>{f3(l.net)}</b></td><td className="n">{f2(l.amt)}</td>
                       <td><button className="sm ghost" aria-label="Remove item" onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
                     </tr>
                   );
@@ -428,8 +428,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
                       <td className="n">{l.v.qtl}</td>
                       <td className="n"><input className="num" type="number" inputMode="decimal" aria-label="Sample quantity" min={0} value={l.act} onChange={(e) => setLine(i, { act: num(e.target.value) })} /></td>
                       <td className="n"><NumIn className="num" aria-label="Sample rate" value={l.ov} onCommit={(v) => setLine(i, { ov: v })} /></td>
-                      <td className="n">{l.rg != null ? f2(l.rg) : ''}</td>
-                      <td className="n">{f2(l.fpb)}</td><td className="n"><b>{f2(l.net)}</b></td><td className="n">{f2(l.amt)}</td>
+                      <td className="n">{l.rg != null ? f3(l.rg) : ''}</td>
+                      <td className="n">{f3(l.fpb)}</td><td className="n"><b>{f3(l.net)}</b></td><td className="n">{f2(l.amt)}</td>
                       <td><button className="sm ghost" aria-label="Remove sample" onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
                     </tr>
                   )))}
@@ -568,7 +568,7 @@ function BillSheet({ x }: { x: Dispatch }) {
           <tr className="bh"><td>ITEM</td><td className="n">KG</td><td className="n">KATTA</td><td className="n">SAUDA</td><td className="n">KATTE @</td><td className="n">RATE</td><td className="n">TOTAL</td></tr>
           {rows.map((r, i) => (
             <tr key={i}><td>{r.item}</td><td className="n">{f2(r.kg)}</td><td className="n">{f0(r.katta)}</td><td className="n">{r.sauda ? f0(r.sauda) : '—'}</td>
-              <td className="n">{f2(r.katte)}</td><td className="n">{f2(r.rate)}</td><td className="n">{f2(r.total)}</td></tr>
+              <td className="n">{f2(r.katte)}</td><td className="n">{f3(r.rate)}</td><td className="n">{f2(r.total)}</td></tr>
           ))}
           <tr className="bt"><td colSpan={5}></td><td><b>TOTAL</b></td><td className="n"><b>{f2(c.sub)}</b></td></tr>
           <tr><td colSpan={5}></td><td>CD {c.cdPct || 0}%</td><td className="n">{f2(c.cd)}</td></tr>
@@ -595,7 +595,7 @@ function Sheet({ x }: { x: Dispatch }) {
         <tr className="h"><td><b>Party name</b></td><td colSpan={3}>{p.name}</td><td><b>Truck no.</b></td><td colSpan={2}>{d.truck}</td><td><b>Date</b></td><td>{dt(d.date)}</td>
           <td><b>Freight total rate</b></td><td>{f0(d.frRate)}</td><td><b>Weight</b></td><td>{f2(c.truckWt)}</td></tr>
         <tr className="h"><td><b>Bill to</b></td><td colSpan={3}>{C(d.billTo).name}</td><td><b>Ship to</b></td><td colSpan={2}>{d.shipTo === 'SAME' ? 'SAME' : C(d.shipTo).name}</td>
-          <td><b>Freight rate</b></td><td>{f2(c.perQ)}</td><td><b>Advance</b></td><td>{f0(d.adv)}</td><td><b>Freight to pay</b></td><td>{f0(c.toPay)}</td></tr>
+          <td><b>Freight rate</b></td><td>{f3(c.perQ)}</td><td><b>Advance</b></td><td>{f0(d.adv)}</td><td><b>Freight to pay</b></td><td>{f0(c.toPay)}</td></tr>
         <tr className="h"><td><b>A10 rate</b></td><td>{k10}</td><td><b>A5 rate</b></td><td>{k5}</td><td><b>Balance</b></td><td>{f0(d.bal)}</td><td><b>GST rate</b></td><td>{d.gst}</td>
           <td><b>Broker</b></td><td colSpan={4}>{[...new Set(c.sds.map((s) => B(s.broker).name || 'Direct'))].join(', ')}</td></tr>
       </tbody></table>
@@ -603,8 +603,8 @@ function Sheet({ x }: { x: Dispatch }) {
         <thead><tr><th>Particulars</th><th>Bag weight</th><th>Katte</th><th>Sauda rate</th><th>Rate / unit</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead>
         <tbody>
           {c.lines.filter((l) => !l.smp).map((l, i) => (
-            <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{l.v.name}{c.sds.length > 1 ? ` (${l.sx?.id || d.sauda})` : ''}<EdTag l={l} /></td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.base)}</td><td className="n">{f2(l.rpu)}</td>
-              <td className="n">{l.rg != null ? f2(l.rg) : ''}</td><td className="n">{f2(l.fpb)}</td><td className="n">{f2(l.net)}</td><td className="n">{f2(l.amt)}</td></tr>
+            <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{l.v.name}{c.sds.length > 1 ? ` (${l.sx?.id || d.sauda})` : ''}<EdTag l={l} /></td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.base)}</td><td className="n">{f3(l.rpu)}</td>
+              <td className="n">{l.rg != null ? f3(l.rg) : ''}</td><td className="n">{f3(l.fpb)}</td><td className="n">{f3(l.net)}</td><td className="n">{f2(l.amt)}</td></tr>
           ))}
           {c.svc.map((s, i) => <tr key={'s' + i}><td>{P(s.p).name} (service)</td><td colSpan={7}></td><td className="n">{f2(s.amt)}</td></tr>)}
           <tr><td><b>Total weight</b></td><td className="n"><b>{f2(tot(itmS).wt)}</b></td><td className="n">{f0(tot(itmS).bags)}</td><td colSpan={5}></td><td className="n"><b>{f2(tot(itmS).amt + c.svc.reduce((a, s) => a + s.amt, 0))}</b></td></tr>
@@ -615,8 +615,8 @@ function Sheet({ x }: { x: Dispatch }) {
           <thead><tr><th>Sample items</th><th>Bag weight</th><th>Quantity</th><th>Rate</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead>
           <tbody>
             {smpS.map((l, i) => (
-              <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{l.v.name}<EdTag l={l} /></td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.rpu)}</td>
-                <td className="n">{l.rg != null ? f2(l.rg) : ''}</td><td className="n">{f2(l.fpb)}</td><td className="n">{f2(l.net)}</td><td className="n">{f2(l.amt)}</td></tr>
+              <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{l.v.name}<EdTag l={l} /></td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f3(l.rpu)}</td>
+                <td className="n">{l.rg != null ? f3(l.rg) : ''}</td><td className="n">{f3(l.fpb)}</td><td className="n">{f3(l.net)}</td><td className="n">{f2(l.amt)}</td></tr>
             ))}
             <tr><td><b>Total weight</b></td><td className="n"><b>{f2(tot(smpS).wt)}</b></td><td className="n">{f0(tot(smpS).bags)}</td><td colSpan={4}></td><td className="n"><b>{f2(tot(smpS).amt)}</b></td></tr>
           </tbody>
