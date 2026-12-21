@@ -350,6 +350,8 @@ export const waSend = (x: Dispatch, to: WaTo[]) => {
 /** The WhatsApp message: product-wise, payment and CD. The client's exact format will replace this. */
 /** the mill's name at the top of bills and messages */
 export const MILL = 'SHEEL CHAND FLOUR MILL RUDRAPUR';
+/** the sender's name on a dispatch summary: typed on the dispatch, else the mill's name */
+export const senderOf = (d: { sender?: string }) => (d.sender || '').trim() || MILL;
 const dotDate = (s: string) => dt(s).replace(/-/g, '.');
 /** The bill as the client sends it (WhatsApp text and PDF): item, kg, katta, sauda, katte, rate, total; then CD, GST, freight, round off. */
 /** The name on the bill: the variant's billing name exactly as typed, else its name. */
@@ -359,7 +361,7 @@ export const billRows = (c: Calc) => c.lines.filter((l) => +l.act).map((l) => ({
 }));
 export const waText = (x: Dispatch) => {
   const d = x.draft, c = calc(d), p = C(d.billTo || d.party);
-  const L = [`*${MILL}*`, `*${p.name.toUpperCase()}*`, '',
+  const L = [`*${senderOf(d)}*`, `*${p.name.toUpperCase()}*`, '',
     `Date: ${dotDate(d.date)} · Dispatch ${x.id}`,
     `Truck: ${d.truck || '—'}${d.driver || d.driverPh ? ` · Driver: ${[d.driver, d.driverPh].filter(Boolean).join(', ')}` : ''}`, ''];
   for (const r of billRows(c)) L.push(`${r.item} · ${f2(r.kg)} · ${f0(r.katta)} ${r.unit === 'ton' ? 't' : 'katta'} · ${r.sauda ? `sauda ${f0(r.sauda)}` : 'sample'} · katte ${f2(r.katte)} · rate ${f3(r.rate)} = *₹${f2(r.total)}*`);

@@ -3,7 +3,7 @@ import { commit, S, useStore } from '../data/store';
 import {
   overLift,
   B, bal, BASIS, C, calc, defaultDraft, EDIT_HOURS, editLeft, newDraft, P, partyOpts, pName, sampleDraft, saveDispatch, TYPE, qtyText, V,
-  billRows, MILL, myName, toggleSchedule, waSend, waText,
+  billName, billRows, MILL, myName, senderOf, toggleSchedule, waSend, waText,
 } from '../data/logic';
 import type { Dispatch, DispatchDraft, DraftLine, WaTo } from '../data/types';
 import { clone, dt, f0, f2, f3, phoneOk, r2, today } from '../lib/format';
@@ -302,6 +302,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             {field('Truck number *', 'truck', { ph: 'e.g. UP14 AB 1234' })}
             {field('Dispatch date *', 'date', { type: 'date' })}
             <label>Created by<input disabled value={d.maker || myName()} title="Filled from the login" /></label>
+            <label>Sender's name<input value={d.sender ?? MILL} placeholder={MILL} title="Shown at the top of the dispatch summary; filled with the mill's name, change it if needed" onChange={(e) => set({ sender: e.target.value })} /></label>
           </div>
           <div className="facts" style={{ marginTop: 12 }}>
             <div><span className="note">Items weight</span><b>{f2(tot(itm).wt)} qtl</b><span className="note">{f0(tot(itm).bags)} bags</span></div>
@@ -561,7 +562,7 @@ function BillSheet({ x }: { x: Dispatch }) {
   const rows = billRows(c);
   return (
     <div className="bill billprint">
-      <div className="bill-h"><b>{MILL}</b><b>{p.name.toUpperCase()}</b></div>
+      <div className="bill-h"><b>{senderOf(d)}</b><b>{p.name.toUpperCase()}</b></div>
       <table>
         <tbody>
           <tr><td><b>DATE</b></td><td colSpan={3}>{dt(d.date).replace(/-/g, '.')}</td><td><b>DISPATCH</b></td><td colSpan={2}>{x.id}</td></tr>
@@ -604,7 +605,7 @@ function Sheet({ x }: { x: Dispatch }) {
         <thead><tr><th>Particulars</th><th>Bag weight</th><th>Katte</th><th>Sauda rate</th><th>Rate / unit</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead>
         <tbody>
           {c.lines.filter((l) => !l.smp).map((l, i) => (
-            <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{l.v.name}{c.sds.length > 1 ? ` (${l.sx?.id || d.sauda})` : ''}<EdTag l={l} /></td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.base)}</td><td className="n">{f3(l.rpu)}</td>
+            <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{billName(l.v)}{c.sds.length > 1 ? ` (${l.sx?.id || d.sauda})` : ''}<EdTag l={l} /></td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.base)}</td><td className="n">{f3(l.rpu)}</td>
               <td className="n">{l.rg != null ? f3(l.rg) : ''}</td><td className="n">{f3(l.fpb)}</td><td className="n">{f3(l.net)}</td><td className="n">{f2(l.amt)}</td></tr>
           ))}
           {c.svc.map((s, i) => <tr key={'s' + i}><td>{P(s.p).name} (service)</td><td colSpan={7}></td><td className="n">{f2(s.amt)}</td></tr>)}
@@ -616,7 +617,7 @@ function Sheet({ x }: { x: Dispatch }) {
           <thead><tr><th>Sample items</th><th>Bag weight</th><th>Quantity</th><th>Rate</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead>
           <tbody>
             {smpS.map((l, i) => (
-              <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{l.v.name}<EdTag l={l} /></td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f3(l.rpu)}</td>
+              <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{billName(l.v)}<EdTag l={l} /></td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f3(l.rpu)}</td>
                 <td className="n">{l.rg != null ? f3(l.rg) : ''}</td><td className="n">{f3(l.fpb)}</td><td className="n">{f3(l.net)}</td><td className="n">{f2(l.amt)}</td></tr>
             ))}
             <tr><td><b>Total weight</b></td><td className="n"><b>{f2(tot(smpS).wt)}</b></td><td className="n">{f0(tot(smpS).bags)}</td><td colSpan={4}></td><td className="n"><b>{f2(tot(smpS).amt)}</b></td></tr>

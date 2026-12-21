@@ -82,6 +82,8 @@ export type WaTo = 'Party' | 'Broker' | 'Admin group';
 export interface WaSend { to: WaTo; at: string }
 export interface DispatchDraft {
   party: string;
+  /** sender's name at the top of the dispatch summary; empty means the mill's name */
+  sender?: string;
   /** the loading schedules going in this truck: any number, each from a sauda of the same party */
   schs: string[];
   /** driver of the truck (optional); the phone goes in the party's WhatsApp message */
