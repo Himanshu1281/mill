@@ -105,7 +105,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
   const partyField = (
     <label>
       <span className="lblrow">Select party *
-        {ctx.edit && partyLocked(base.id) ? null : <button type="button" className="linkbtn" title="Create a new party and pick it here" onClick={(e) => { e.preventDefault(); newPartyDialog((id) => set({ party: id })); }}><Icon n="plus" />New party</button>}</span>
+        {ctx.edit && partyLocked(base.id) ? null : <button type="button" className="ghost addbtn" title="Create a new party and pick it here" onClick={(e) => { e.preventDefault(); newPartyDialog((id) => set({ party: id })); }}><Icon n="plus" />Create New Party</button>}</span>
       <Combo noun="party" label="Select party" value={F.party} disabled={ctx.edit && partyLocked(base.id)} options={partyOpts()} onChange={(v) => set({ party: v })} />
       {ctx.edit && partyLocked(base.id) ? <span className="note">The party can't be changed: a loading schedule or dispatch already uses this sauda.</span>
         : ctx.edit && F.party !== base.party ? <span className="note">Party changes from {C(base.party).name} once approved.</span> : null}
