@@ -22,9 +22,9 @@ const ALL_BUT_USERS = '*-users';
 export const PAGES: Record<Role, string[] | '*' | typeof ALL_BUT_USERS> = {
   admin: '*',
   manager: ALL_BUT_USERS,
-  sales: ['dashboard', 'sauda', 'sauda-new', 'schedule', 'schedule-new', 'schedule-view', 'rates', 'products', 'category-master', 'service-master', 'parties', 'party-new', 'brokers'],
-  dispatch: ['dashboard', 'schedule', 'schedule-new', 'schedule-view', 'dispatch', 'dispatch-new', 'dispatch-view', 'services', 'service-new', 'service-edit', 'service-view', 'bills', 'bill-view'],
-  accounts: ['dashboard', 'dispatch', 'dispatch-view', 'services', 'service-new', 'service-edit', 'service-view', 'bills', 'bill-view', 'parties', 'party-new'],
+  sales: ['dashboard', 'charts', 'sauda', 'sauda-new', 'schedule', 'schedule-new', 'schedule-view', 'rates', 'products', 'category-master', 'service-master', 'parties', 'party-new', 'brokers'],
+  dispatch: ['dashboard', 'charts', 'schedule', 'schedule-new', 'schedule-view', 'dispatch', 'dispatch-new', 'dispatch-view', 'services', 'service-new', 'service-edit', 'service-view', 'bills', 'bill-view'],
+  accounts: ['dashboard', 'charts', 'dispatch', 'dispatch-view', 'services', 'service-new', 'service-edit', 'service-view', 'bills', 'bill-view', 'parties', 'party-new'],
 };
 export const canOpen = (role: Role | undefined, page: string) => {
   /* no role: an API from before roles, where everyone could open everything */

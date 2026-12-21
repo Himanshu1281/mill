@@ -678,3 +678,24 @@ label.chk{display:flex;flex-direction:row;align-items:center;gap:8px}
  body.print-doc .billdoc{min-width:0;max-width:none;border:1px solid #555}
 }
 .cologo.sm{height:28px;max-width:70px}
+
+/* ---------- Day charts: the mill's sheet layout (a line a party, a column a product and bag size) ---------- */
+.daychart .dc-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.daychart .dc-top h3{margin:0}
+table.dc{border-collapse:collapse;width:100%;font-size:13px}
+table.dc th,table.dc td{border:1px solid var(--line);padding:4px 6px;height:auto;white-space:nowrap}
+table.dc th{background:var(--soft);font-size:12px;font-weight:600;text-align:center;color:var(--ink)}
+table.dc th.dc-size{font-size:11px}
+table.dc td.dc-party{white-space:normal;min-width:160px;max-width:240px}
+table.dc tr.dc-tot td{background:var(--soft)}
+table.dc tr.dc-blank td{height:26px}
+table.dc tbody tr:hover{background:none}
+@page chart{size:A4 landscape;margin:8mm}
+@media print{
+ body.print-chart main>*:not(.daychart){display:none!important}
+ body.print-chart .daychart{page:chart;border:0;box-shadow:none;padding:0}
+ body.print-chart table.dc{font-size:10px}
+ body.print-chart table.dc th,body.print-chart table.dc td{border-color:#555;padding:2px 4px;color:#000}
+ body.print-chart table.dc th{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body.print-chart .daychart .note{display:none}
+}

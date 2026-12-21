@@ -51,7 +51,7 @@ export const goBack = (fallback: string) => goTo(backTarget(fallback));
 const LIST: Record<string, string> = {
   dashboard: 'dashboard', sauda: 'saudas', approvals: 'approvals', schedule: 'schedules', dispatch: 'dispatches',
   services: 'service summary', rates: 'rate card', products: 'products', 'category-master': 'categories', 'service-master': 'service master',
-  parties: 'parties', 'party-new': 'party creation', bills: 'billing', companies: 'company master', brokers: 'brokers', users: 'users',
+  parties: 'parties', 'party-new': 'party creation', bills: 'billing', companies: 'company master', charts: 'day charts', brokers: 'brokers', users: 'users',
 };
 /** "Back to schedules", "Back to L-0412" … */
 export const backLabel = (h: string) => {

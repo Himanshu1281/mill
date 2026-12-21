@@ -15,6 +15,7 @@ import Approvals from './pages/Approvals';
 import Products from './pages/Products';
 import Parties, { PartyNew } from './pages/Parties';
 import Companies from './pages/Companies';
+import DayCharts from './pages/DayCharts';
 import { BillView, Bills } from './pages/Billing';
 import Brokers from './pages/Brokers';
 import { ServiceBills, ServiceNew, ServiceView } from './pages/Services';
@@ -26,7 +27,7 @@ import { useMe } from './data/me';
 import { canOpen, ROLE_LABEL } from '../shared/roles';
 
 const NAV: [string, [string, string][]][] = [
-  ['Overview', [['dashboard', 'Booking dashboard']]],
+  ['Overview', [['dashboard', 'Booking dashboard'], ['charts', 'Day charts']]],
   ['Sales', [['sauda', 'Sauda booking'], ['schedule', 'Loading schedule'], ['dispatch', 'Dispatch summary'], ['bills', 'Billing'], ['services', 'Service summary'], ['rates', 'Rate card']]],
   ['Approvals', [['approvals', 'Approvals']]],
   ['Sales masters', [['products', 'Products & variants'], ['category-master', 'Category master'], ['service-master', 'Service master'], ['parties', 'Parties'], ['companies', 'Company master'], ['brokers', 'Brokers']]],
@@ -61,6 +62,7 @@ function Page({ k, arg }: { k: string; arg: string }) {
     case 'bills': return <Bills />;
     case 'bill-view': return <BillView id={arg} />;
     case 'companies': return <Companies />;
+    case 'charts': return <DayCharts />;
     case 'dispatch-view': return <DispatchView id={arg} />;
     case 'dispatch-new': return <DispatchNew arg={arg} />;
     case 'approvals': return <Approvals />;
