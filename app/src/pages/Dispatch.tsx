@@ -567,7 +567,7 @@ function BillSheet({ x }: { x: Dispatch }) {
           <tr><td><b>TRUCK</b></td><td colSpan={3}>{d.truck || '—'}{d.driver || d.driverPh ? ` · driver ${[d.driver, d.driverPh].filter(Boolean).join(', ')}` : ''}</td><td><b>SAUDA</b></td><td colSpan={2}>{c.sds.map((s) => s.id).join(', ') || '—'}</td></tr>
           <tr className="bh"><td>ITEM</td><td className="n">KG</td><td className="n">KATTA</td><td className="n">SAUDA</td><td className="n">KATTE @</td><td className="n">RATE</td><td className="n">TOTAL</td></tr>
           {rows.map((r, i) => (
-            <tr key={i}><td>{r.item.toUpperCase()}</td><td className="n">{f2(r.kg)}</td><td className="n">{f0(r.katta)}</td><td className="n">{r.sauda ? f0(r.sauda) : '—'}</td>
+            <tr key={i}><td>{r.item}</td><td className="n">{f2(r.kg)}</td><td className="n">{f0(r.katta)}</td><td className="n">{r.sauda ? f0(r.sauda) : '—'}</td>
               <td className="n">{f2(r.katte)}</td><td className="n">{f2(r.rate)}</td><td className="n">{f2(r.total)}</td></tr>
           ))}
           <tr className="bt"><td colSpan={5}></td><td><b>TOTAL</b></td><td className="n"><b>{f2(c.sub)}</b></td></tr>

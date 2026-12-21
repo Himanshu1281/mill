@@ -66,7 +66,7 @@ const variantDialog = (pid: string, x?: Variant) => {
   desc: x && inUse ? inUseNote : `For ${P(pid).name}. Bag weight, GST and katte rate flow into dispatch automatically.`, submit: x ? 'Update Variant' : 'Create Variant',
   fields: [
     { k: 'name', label: 'Variant name', req: true, value: x?.name, ph: `e.g. ${P(pid).name} 49 kg` },
-    { k: 'bill', label: 'Billing name', req: true, value: x ? (x.bill || x.name.toUpperCase()) : '', ph: `Printed on the bill, e.g. ${P(pid).name.toUpperCase()} 49 KG` },
+    { k: 'bill', label: 'Billing name', req: true, value: x ? (x.bill || x.name) : '', ph: `Printed on the bill, e.g. ${P(pid).name.toUpperCase()} 49 KG` },
     { k: 'qtl', label: x?.unit === 'ton' ? 'Weight per ton (qtl)' : 'Bag weight (qtl)', req: true, type: 'number', step: '0.01', value: x ? x.qtl : '0.49' },
     { k: 'colour', label: 'Bag colour', value: x?.colour, ph: 'e.g. Red' },
     { k: 'bardana', label: 'Bardana (kg)', type: 'number', step: '0.01', value: x ? String(r2(x.bardana * 100)) : '0.15' },
@@ -77,7 +77,7 @@ const variantDialog = (pid: string, x?: Variant) => {
     if (!(+v.qtl > 0)) return { err: 'Enter a bag weight above 0' };
     if (+v.katte < 0 || +v.bardana < 0) return { err: "Katte rate and bardana can't be negative" };
     if (S.variants.some((y) => y !== x && y.name.toLowerCase() === v.name.toLowerCase())) return { err: `A variant named ${v.name} already exists` };
-    const set = { name: v.name, bill: v.bill.trim().toUpperCase(), qtl: +v.qtl, colour: v.colour, bardana: +v.bardana / 100, tax: v.tax === '1', katte: +v.katte };
+    const set = { name: v.name, bill: v.bill.trim(), qtl: +v.qtl, colour: v.colour, bardana: +v.bardana / 100, tax: v.tax === '1', katte: +v.katte };
     if (x) return saveMaster('Variant edit', x, set, inUse);
     S.variants.push({ id: 'V' + Date.now(), p: pid, ...set, unit: 'bag' });
     commit();
@@ -120,7 +120,7 @@ export default function Products() {
                 <thead><tr><th>Variant</th><th>Billing name</th><th>Sold as</th><th className="n">Bag weight (qtl)</th><th>Bag colour</th><th className="n">Bardana (kg)</th><th>Tax</th><th className="n">Katte rate (₹)</th><th className="r">Actions</th></tr></thead>
                 <tbody>{vs.map((v) => (
                   <tr key={v.id}>
-                    <td>{v.name}{pendingMaster(v.id) ? <div>{waitingTag(v.id)}</div> : null}</td><td>{v.bill || v.name.toUpperCase()}</td><td>{v.unit === 'ton' ? 'Loose, by ton' : 'Bag'}</td><td className="n">{v.qtl}</td><td>{v.colour || <Dash />}</td>
+                    <td>{v.name}{pendingMaster(v.id) ? <div>{waitingTag(v.id)}</div> : null}</td><td>{v.bill || v.name}</td><td>{v.unit === 'ton' ? 'Loose, by ton' : 'Bag'}</td><td className="n">{v.qtl}</td><td>{v.colour || <Dash />}</td>
                     <td className="n">{f0(v.bardana * 100)}</td><td>{v.tax ? <Tag t="Taxable" c="a" /> : <Tag t="Exempt" c="o" />}</td><td className="n">{v.katte || '—'}</td>
                     <td className="r"><div className="row">
                       <button className="sm ghost" onClick={() => variantDialog(p.id, v)}><Icon n="pencil" />Edit</button>
@@ -145,7 +145,7 @@ export default function Products() {
           rows={() => S.products.filter((p) => p.cat !== 'Services').flatMap((p) => {
             const vs = S.variants.filter((v) => v.p === p.id);
             const base = [p.name, p.hsn, p.cat];
-            return vs.length ? vs.map((v) => [...base, v.name, v.bill || v.name.toUpperCase(), v.unit === 'ton' ? 'Loose, by ton' : 'Bag', v.qtl, v.colour, f0(v.bardana * 100), v.tax ? 'Taxable' : 'Exempt', v.katte || 0])
+            return vs.length ? vs.map((v) => [...base, v.name, v.bill || v.name, v.unit === 'ton' ? 'Loose, by ton' : 'Bag', v.qtl, v.colour, f0(v.bardana * 100), v.tax ? 'Taxable' : 'Exempt', v.katte || 0])
               : [[...base, '', '', '', '', '', '', '', '']];
           })}
           imp={(recs) => {
@@ -164,7 +164,7 @@ export default function Products() {
               const vn = r['variant'];
               if (!vn) continue;
               if (S.variants.some((x) => x.name.toLowerCase() === vn.toLowerCase())) { sk++; continue; }
-              S.variants.push({ id: 'V' + Date.now() + nv, p: p.id, name: vn, bill: (r['billing name'] || vn).toUpperCase(), qtl: +r['bag weight (qtl)'] || 0.49, colour: r['bag colour'] || '', bardana: (+r['bardana (kg)'] || 0) / 100,
+              S.variants.push({ id: 'V' + Date.now() + nv, p: p.id, name: vn, bill: (r['billing name'] || vn).trim(), qtl: +r['bag weight (qtl)'] || 0.49, colour: r['bag colour'] || '', bardana: (+r['bardana (kg)'] || 0) / 100,
                 tax: /^tax/i.test(r['tax'] || ''), katte: +r['katte rate (₹)'] || 0, unit: /loose/i.test(r['sold as'] || '') ? 'ton' : 'bag' });
               nv++;
             }
