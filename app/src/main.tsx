@@ -12,6 +12,21 @@ new MutationObserver(() => {
   }
 }).observe(document, { childList: true, subtree: true });
 
+/* Long names in tables (party, broker, item…) wrap onto more lines instead of stretching the table: a text cell
+   of more than ~22 characters with a space in it gets .nm. Numbers, dates, codes and action cells stay on one line. */
+let nmQueued = false;
+const markNames = () => {
+  nmQueued = false;
+  for (const td of document.querySelectorAll<HTMLTableCellElement>('td')) {
+    if (td.matches('.n,.r,.wrap') || td.querySelector('button,input,select,textarea')) continue;
+    const t = (td.textContent || '').trim();
+    const long = t.length > 22 && /\s/.test(t);
+    if (long !== td.classList.contains('nm')) td.classList.toggle('nm', long);
+  }
+};
+new MutationObserver(() => { if (!nmQueued) { nmQueued = true; requestAnimationFrame(markNames); } })
+  .observe(document, { childList: true, subtree: true, characterData: true });
+
 /* Number boxes in tables select their value on focus, so typing replaces it. */
 document.addEventListener('focusin', (e) => {
   const t = e.target as HTMLInputElement;

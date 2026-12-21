@@ -622,3 +622,9 @@ tr.edrow>td{background:#fff7e6}
 .lblrow .addbtn{min-height:26px;height:26px;margin:-4px 0;padding:0 10px;font-size:12px;font-weight:500;gap:5px;border-color:var(--line);color:#2563eb}
 .lblrow .addbtn svg{width:13px;height:13px}
 .lblrow .addbtn:hover{background:#eff6ff;border-color:#93c5fd;opacity:1}
+
+/* Long names wrap onto more lines (cells marked .nm in main.tsx), not one long line that stretches the table */
+@media(min-width:641px){td.nm{white-space:normal;min-width:180px;max-width:260px;overflow-wrap:break-word}td.nm .cellrow{white-space:normal}}
+/* the chosen option in a dropdown shows in full, on more lines if it is long */
+.combo-btn{height:auto;min-height:40px;padding-block:8px}
+.combo-btn span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;line-height:1.3}
