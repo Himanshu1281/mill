@@ -594,3 +594,9 @@ tr.edrow>td{background:#fff7e6}
 .pager.inner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .pager.inner .row{gap:8px}
 @media(max-width:640px){.pager.inner .row{width:100%;justify-content:space-between}}
+
+/* sign-in: show / hide the password */
+.pwbox{position:relative;display:block}
+.pwbox input{width:100%;padding-right:44px}
+.pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:0;height:34px;width:36px;padding:0;border:0;background:transparent;color:var(--mut);display:grid;place-items:center;border-radius:6px;cursor:pointer}
+.pweye:hover{background:var(--line);color:var(--ink)}

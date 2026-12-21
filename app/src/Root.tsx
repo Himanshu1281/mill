@@ -9,7 +9,7 @@ import { commit, empty, replaceState } from './data/store';
 import { ApiError, loadState, signedOut, startFromCache, startWith, unsaved } from './data/sync';
 import { setMe } from './data/me';
 import { loginEmail, LOGIN_DOMAIN } from '../shared/roles';
-import { closeAllDialogs, DialogHost, toast, ToastHost } from './ui/kit';
+import { closeAllDialogs, DialogHost, Icon, toast, ToastHost } from './ui/kit';
 
 type Phase = 'boot' | 'out' | 'loading' | 'empty' | 'ready' | { error: string };
 
@@ -85,6 +85,7 @@ const authError = (code: string) => ({
 function Login() {
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
+  const [showPw, setShowPw] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
@@ -102,7 +103,8 @@ function Login() {
       <h3>Sign in</h3>
       <form className="gate-form" onSubmit={submit}>
         <label>Login ID or email<input type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <label>Password<input type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+        <label>Password<span className="pwbox"><input type={showPw ? 'text' : 'password'} autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} />
+          <button type="button" className="pweye" aria-label={showPw ? 'Hide password' : 'Show password'} title={showPw ? 'Hide password' : 'Show password'} onClick={() => setShowPw(!showPw)}><Icon n={showPw ? 'eyeoff' : 'eye'} /></button></span></label>
         {err ? <p className="gate-err" role="alert">{err}</p> : null}
         <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <button type="button" className="ghost sm" onClick={reset}>Forgot password?</button>
