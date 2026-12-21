@@ -226,8 +226,9 @@ function checkChange(role: Role, c: Coll, id: string, next: Rec | null, cur: Rec
       if (changed(cur!, next).some((k) => k !== 'wa')) no(`can't change dispatch ${id}`);
       return;
     }
-    if (!cur) return;
+    if (!cur) { if (next!.state === 'Cancelled') no('only an admin cancels a dispatch'); return; }
     if (!next) { if (cur.state !== 'Draft') no(`dispatch ${id} can't be deleted, only a draft can`); return; }
+    if ((next.state === 'Cancelled') !== (cur.state === 'Cancelled')) no(`only an admin cancels dispatch ${id}`);
     if (!canCorrect(cur) && changed(cur, next).some((k) => k !== 'wa')) no(`the ${EDIT_HOURS}-hour correction window for ${id} has closed`);
   }
 }

@@ -22,7 +22,7 @@ export default function Dashboard() {
       <div className="kpis">
         <div className="hi"><b>{f0(balT)} t</b>Balance to lift on {open.length} open saudas</div>
         <div><b>{S.schedules.filter((l) => l.date === today() && l.status !== 'Dispatched').length}</b>Loadings today</div>
-        <div><b>{S.dispatches.length}</b>Dispatches</div>
+        <div><b>{S.dispatches.filter((d) => d.state !== 'Cancelled').length}</b>Dispatches</div>
         <div><b>{pend()}</b>Pending approvals</div>
       </div>
       <div className="card">

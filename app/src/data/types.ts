@@ -113,13 +113,15 @@ export interface Dispatch {
   /** when it was first saved (ms) */
   created?: number;
   /** Draft: saved but not final, changes nothing yet. Final: deducted from the sauda. */
-  state?: 'Draft' | 'Final';
+  state?: 'Draft' | 'Final' | 'Cancelled';
+  /** an admin's cancel: when, who, why; a cancelled dispatch gives its bags back to the sauda */
+  cancelled?: { at: string; by: string; why: string };
   /** when it was made final (ms), for the 6-hour edit window */
   finalAt?: number;
   wa?: WaSend[]; edits?: { at: string; t: string }[];
 }
 export interface Approval {
-  id: string; kind: 'New sauda' | 'Sauda edit' | 'Quantity variance' | 'Product edit' | 'Variant edit' | 'Sauda close'; sauda: string; ref?: string; from: string; at: string;
+  id: string; kind: 'New sauda' | 'Sauda edit' | 'Quantity variance' | 'Product edit' | 'Variant edit' | 'Sauda close' | 'Dispatch edit' | 'Dispatch cancel'; sauda: string; ref?: string; from: string; at: string;
   /** Sauda close: what the sauda becomes once approved, and the login that asked (they can't approve it themselves) */
   close?: 'Cancelled' | 'Closed'; fromLogin?: string;
   /** product or variant edit: what changes once approved */

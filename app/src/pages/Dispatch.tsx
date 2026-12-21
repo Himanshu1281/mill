@@ -3,8 +3,9 @@ import { commit, S, useStore } from '../data/store';
 import {
   overLift,
   B, bal, BASIS, C, calc, defaultDraft, EDIT_HOURS, editLeft, newDraft, P, partyOpts, pName, sampleDraft, saveDispatch, TYPE, qtyText, V,
-  billName, billRows, MILL, myName, senderOf, toggleSchedule, waSend, waText,
+  billName, billRows, MILL, myName, senderOf, toggleSchedule, waSend, waText, dispatchDiff, nextApprovalId, releaseSchedules,
 } from '../data/logic';
+import { isAdminLogin } from './Approvals';
 import type { Dispatch, DispatchDraft, DraftLine, WaTo } from '../data/types';
 import { clone, dt, f0, f2, f3, phoneOk, r2, today } from '../lib/format';
 import { can, go, goBack } from '../lib/router';
@@ -25,7 +26,25 @@ const createdText = (x: Dispatch) => {
   return `${dt(ymdOf(n))} ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
 };
 const ymdOf = (n: Date) => `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
-const stateTag = (x: Dispatch) => (x.state === 'Draft' ? <Tag t="Draft" c="a" /> : <Tag t="Final" c="o" />);
+const stateTag = (x: Dispatch) => (x.state === 'Draft' ? <Tag t="Draft" c="a" /> : x.state === 'Cancelled' ? <Tag t="Cancelled" c="w" /> : <Tag t="Final" c="o" />);
+/* Time left to correct a dispatch: the admin has no time limit (to put right a wrong party, say); a cancelled one is closed */
+const fixLeft = (x: Dispatch) => (x.state === 'Cancelled' ? 0 : x.state !== 'Draft' && isAdminLogin() ? Infinity : editLeft(x));
+const DISP_CANCEL = ['Wrong party', 'Wrong sauda or schedule', 'Truck did not go', 'Entered twice', 'Party refused the goods'];
+/** Admin: cancel a final dispatch. Its bags go back to the sauda, its schedules can be dispatched again; recorded on Approvals. */
+const cancelDispatch = (x: Dispatch) => confirmDialog({
+  title: `Cancel dispatch ${x.id}?`, text: `The ${f0(x.bags)} bags go back to sauda ${x.sauda} and its loading schedules can be dispatched again. The dispatch stays in the list, marked Cancelled.`,
+  ok: 'Yes, cancel dispatch', cancel: 'No', reasons: DISP_CANCEL,
+  onOk: (why) => {
+    x.state = 'Cancelled';
+    x.cancelled = { at: today(), by: myName(), why };
+    releaseSchedules(x.draft.schs);
+    (x.edits = x.edits || []).push({ at: today(), t: `Cancelled by ${myName()}: ${why}` });
+    S.approvals.push({ id: nextApprovalId(), kind: 'Dispatch cancel', sauda: x.sauda, ref: x.id, from: 'Dispatch', at: today(), status: 'Approved',
+      lines: [`${C(x.party).name} · ${x.truck} · ${f0(x.bags)} bags · ₹${f2(calc(x.draft).receive)}`, `Cancelled by ${myName()} (admin)`], reason: why });
+    commit();
+    toast(`Dispatch ${x.id} cancelled`, 'ok');
+  },
+});
 
 export function DispatchList() {
   useStore();
@@ -36,12 +55,12 @@ export function DispatchList() {
     node: (
       <tr><td><b>{x.id}</b></td><td>{dt(x.date)}</td><td>{createdText(x) || <span className="note">—</span>}</td><td>{x.draft.maker || <span className="note">—</span>}</td><td>{pName(x.party)}</td><td>{x.truck || <span className="note">—</span>}</td><td>{x.sauda}</td>
         <td className="n">{x.bags ? f0(x.bags) : <span className="note">—</span>}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(calc(x.draft).receive)}</td>
-        <td><span className="cellrow">{stateTag(x)}{calc(x.draft).lines.some(isEdited) ? <Tag t="edited lines" c="w" /> : null}{x.state !== 'Draft' && editLeft(x) > 0 ? <span className="note">editable {leftText(editLeft(x))}</span> : null}</span></td>
+        <td><span className="cellrow">{stateTag(x)}{calc(x.draft).lines.some(isEdited) ? <Tag t="edited lines" c="w" /> : null}{x.state === 'Final' && editLeft(x) > 0 && !isAdminLogin() ? <span className="note">editable {leftText(editLeft(x))}</span> : null}</span></td>
         <td>{x.wa?.length ? <span className="cellrow"><Tag t="Sent" c="o" /><span className="note">{waSentText(x)}</span></span> : x.state === 'Draft' ? <span className="note">—</span> : <Tag t="Not sent" c="a" />}</td>
         <td className="r"><div className="row nw">
           <button className="sm ghost" onClick={() => go('dispatch-view/' + x.id)}><Icon n="eye" />View</button>
           {x.state === 'Draft' ? (can('dispatch-new') ? <button className="sm" onClick={() => dispOpen(x.id)}><Icon n="pencil" />Continue</button> : null)
-            : <button className="sm ghost" onClick={() => waDialog(x)}><Icon n="send" />WhatsApp</button>}
+            : x.state === 'Cancelled' ? null : <button className="sm ghost" onClick={() => waDialog(x)}><Icon n="send" />WhatsApp</button>}
         </div></td></tr>
     ),
   }));
@@ -189,11 +208,11 @@ export function DispatchNew({ arg }: { arg: string }) {
   if (arg.startsWith('D-') && !x) return <><PageHead title="Dispatch not found" /><BackBtn fallback="dispatch" /></>;
   if (arg.startsWith('L-') && !S.schedules.some((l) => l.id === arg))
     return <><PageHead title="Loading schedule not found" lead={`No loading schedule ${arg}. It may have been deleted.`} /><BackBtn fallback="schedule" /></>;
-  if (x && x.state !== 'Draft' && editLeft(x) <= 0)
-    return <><PageHead title={`Dispatch ${x.id} can't be corrected`} lead={`Its ${EDIT_HOURS}-hour correction window has closed.`}><BackBtn fallback={'dispatch-view/' + x.id} /></PageHead></>;
+  if (x && x.state !== 'Draft' && fixLeft(x) <= 0)
+    return <><PageHead title={`Dispatch ${x.id} can't be corrected`} lead={x.state === 'Cancelled' ? 'It has been cancelled.' : `Its ${EDIT_HOURS}-hour correction window has closed.`}><BackBtn fallback={'dispatch-view/' + x.id} /></PageHead></>;
   const title = !x ? 'Create New Dispatch' : x.state === 'Draft' ? `Draft ${x.id}` : `Correct dispatch ${x.id}`;
   const lead = !x || x.state === 'Draft' ? 'Loading, freight and bill for one truck.'
-    : `Can be corrected for ${leftText(editLeft(x))}.`;
+    : fixLeft(x) === Infinity ? 'As admin you can correct it at any time, the party too. The change is recorded on Approvals.' : `Can be corrected for ${leftText(editLeft(x))}.`;
   return (
     <>
       <PageHead title={title} lead={lead}>
@@ -212,6 +231,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
   const setLine = (i: number, p: Partial<DispatchDraft['lines'][number]>) => set({ lines: d.lines.map((l, j) => (j === i ? { ...l, ...p } : l)) });
   const ex = editId ? S.dispatches.find((y) => y.id === editId) : undefined;
   const fixing = ex?.state === 'Final';
+  /* the admin may correct the party, schedules and sauda of a saved dispatch; others can't */
+  const locked = fixing && !isAdminLogin();
   const c = calc(d);
   /* the schedules in this truck, and the party's schedules that can still go in it */
   const picked = d.schs.map((id) => S.schedules.find((x) => x.id === id)).filter((l): l is NonNullable<typeof l> => !!l);
@@ -230,7 +251,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
   const logLine = (i: number, what: string, patch: Partial<DraftLine> = {}) =>
     set({ lines: d.lines.map((l, j) => (j === i ? { ...l, ...patch, eds: [...(l.eds || []), { at: nowText(), by: myName(), t: what }] } : l)) });
   const brokers = [...new Set(c.sds.map((s) => s.broker).filter(Boolean))];
-  const forParty = (p: string) => Object.assign(newDraft(''), { party: p, billTo: p, gst: C(p).gst });
+  const forParty = (p: string) => Object.assign(newDraft(''), { party: p, billTo: p, gst: C(p).gst, ...(fixing ? { maker: d.maker, sender: d.sender, date: d.date, truck: d.truck, driver: d.driver, driverPh: d.driverPh } : {}) });
 
   const save = (state: 'Draft' | 'Final') => {
     /* Created by is the person signed in when the dispatch is first saved; a draft or correction keeps it */
@@ -251,8 +272,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
       if (notIn) return toast(`${notIn.v.name} is not in sauda ${notIn.sx!.id}. Edit the sauda to add it (it goes for approval), then dispatch.`);
       const over = overLift(d, editId || undefined);
       if (over) return blockedDialog('More than the sauda has left', over);
-      if (fixing && ex && editLeft(ex) <= 0) return toast(`The ${EDIT_HOURS}-hour correction window for ${ex.id} has closed`);
-      if (!fixing) for (const l of picked) {
+      if (fixing && ex && fixLeft(ex) <= 0) return toast(`The ${EDIT_HOURS}-hour correction window for ${ex.id} has closed`);
+      for (const l of picked.filter((y) => !fixing || !ex?.draft.schs.includes(y.id))) {
         if (!l.sauda) return toast(`${l.id} has no sauda linked yet`);
         if (l && l.status === 'Dispatched') return toast(`${l.id} is already dispatched`);
         if (l && l.status !== 'Approved') return toast(`${l.id} is waiting for approval`);
@@ -261,9 +282,16 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
     clearSearches();
     const to = state === 'Final' && !fixing ? d.waTo || [] : [];
     const prevNote = ex?.draft.cdNote;
+    const before = fixing && ex ? clone(ex.draft) : null;
     const id = saveDispatch({ ...clone(d), waTo: [] }, state, editId);
     const rec = S.dispatches.find((y) => y.id === id)!;
-    if (fixing) (rec.edits = rec.edits || []).push({ at: today(), t: 'Corrected after saving' });
+    if (fixing && before) {
+      /* audit: what changed, who changed it; an admin's correction is also recorded on Approvals */
+      const ch = dispatchDiff(before, rec.draft);
+      (rec.edits = rec.edits || []).push({ at: today(), t: `Corrected by ${myName()}${ch.length ? ': ' + ch.join('; ') : ''}` });
+      if (isAdminLogin()) S.approvals.push({ id: nextApprovalId(), kind: 'Dispatch edit', sauda: rec.sauda, ref: id, from: 'Dispatch', at: today(), status: 'Approved',
+        lines: [...(ch.length ? ch : ['Lines, rates or freight corrected']), `Corrected by ${myName()} (admin)`] });
+    }
     if (d.cdNote && d.cdNote !== prevNote) (rec.edits = rec.edits || []).push({ at: today(), t: d.cdNote });
     if (to.length) waSend(rec, to);
     commit();
@@ -282,18 +310,18 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
     <>
       <div>
         <p className="note" style={{ margin: '0 0 12px' }}>{d.schs.length ? `From loading schedule${d.schs.length > 1 ? 's' : ''} ${d.schs.join(' + ')}` : 'Entered directly, without a loading schedule'}</p>
-        {fixing ? <div className="alert a">Correcting a saved dispatch: party, schedules and sauda are locked.</div> : null}
+        {locked ? <div className="alert a">Correcting a saved dispatch: party, schedules and sauda are locked.</div> : fixing ? <div className="alert a">Admin correction: the party, schedules and sauda can be changed too. Changing the party clears the items, so pick its schedules or sauda again.</div> : null}
         {!fixing ? picked.filter((l) => l.status === 'Dispatched').map((l) => <div key={l.id} className="alert a">Schedule {l.id} is already dispatched. This copy is for checking the formulas and can't be saved again.</div>) : null}
         {picked.filter((l) => l.status === 'Waiting for approval').map((l) => <div key={l.id} className="alert">Schedule {l.id} is waiting for approval. It can be dispatched once approved.</div>)}
         {picked.filter((l) => !l.sauda).map((l) => <div key={l.id} className="alert">Schedule {l.id} has no sauda linked. Link one (open the schedule) before dispatch.</div>)}
         <section className="card">
           <h3 className="ih"><Icon n="dispatch" />Dispatch details</h3>
           <div className="grid">
-            <label>Party *<Combo noun="party" label="Party" value={d.party} disabled={fixing} options={pOpts} onChange={(v) => setD(forParty(v))} /></label>
-            <label className="w2">Loading schedules (one or more)<Combo noun="schedule" label="Loading schedules" value="" multi={d.schs} disabled={fixing}
+            <label>Party *<Combo noun="party" label="Party" value={d.party} disabled={locked} options={pOpts} onChange={(v) => setD(forParty(v))} /></label>
+            <label className="w2">Loading schedules (one or more)<Combo noun="schedule" label="Loading schedules" value="" multi={d.schs} disabled={locked}
               placeholder="None, enter directly" options={schs.map((l) => ({ v: l.id, t: schText(l) }))}
               onChange={(v) => setD(toggleSchedule(d, v))} /></label>
-            <label>Sauda *<Combo noun="sauda" label="Sauda" value={c.sds.length > 1 ? '' : d.sauda} placeholder={c.sds.length > 1 ? c.sds.map((s) => s.id).join(', ') : 'Select sauda'} disabled={fixing || picked.some((l) => !!l.sauda)}
+            <label>Sauda *<Combo noun="sauda" label="Sauda" value={c.sds.length > 1 ? '' : d.sauda} placeholder={c.sds.length > 1 ? c.sds.map((s) => s.id).join(', ') : 'Select sauda'} disabled={locked || picked.some((l) => !!l.sauda)}
               options={S.saudas.filter((s) => s.party === d.party && (s.status === 'Open' || s.id === d.sauda)).map((s) => ({ v: s.id, t: s.id }))}
               onChange={(v) => set({ sauda: v, lines: d.lines.map((l) => (l.from ? l : { ...l, sd: v })) })} /></label>
             <label>Broker<input disabled value={brokers.map((b) => B(b).name).join(', ') || 'Direct, no broker'} /></label>
@@ -507,7 +535,7 @@ export function DispatchView({ id }: { id: string }) {
   const x = S.dispatches.find((y) => y.id === id);
   useEffect(() => { if (!x) go('dispatch'); }, [x]);
   if (!x) return null;
-  const d = x.draft, c = calc(d), left = editLeft(x), draft = x.state === 'Draft';
+  const d = x.draft, c = calc(d), left = fixLeft(x), draft = x.state === 'Draft', gone = x.state === 'Cancelled';
   return (
     <>
       <PageHead title={`${draft ? 'Draft' : 'Dispatch'} ${x.id}`} lead={`${C(x.party).name} · ${x.truck || 'no truck yet'} · ${dt(x.date)}`}>
@@ -524,12 +552,14 @@ export function DispatchView({ id }: { id: string }) {
           </>
         ) : (
           <>
-            {can('dispatch-new') ? <button className="ghost" disabled={left <= 0} title={left <= 0 ? `Corrections are allowed for ${EDIT_HOURS} hours after saving` : undefined}
-              onClick={() => dispOpen(x.id)}><Icon n="pencil" />{left > 0 ? `Correct (${leftText(left)} left)` : 'Correction window closed'}</button> : null}
-            <button className="ghost" onClick={() => waDialog(x)}><Icon n="send" />Send on WhatsApp</button>
+            {can('dispatch-new') && !gone ? <button className="ghost" disabled={left <= 0} title={left <= 0 ? `Corrections are allowed for ${EDIT_HOURS} hours after saving` : undefined}
+              onClick={() => dispOpen(x.id)}><Icon n="pencil" />{left === Infinity ? 'Correct' : left > 0 ? `Correct (${leftText(left)} left)` : 'Correction window closed'}</button> : null}
+            {gone ? null : <button className="ghost" onClick={() => waDialog(x)}><Icon n="send" />Send on WhatsApp</button>}
+            {isAdminLogin() && !gone ? <button className="danger" onClick={() => cancelDispatch(x)}><Icon n="x" />Cancel dispatch</button> : null}
           </>
         )}
       </PageHead>
+      {gone ? <div className="alert noprint" style={{ marginBottom: 18 }}>Cancelled on {dt(x.cancelled?.at)} by {x.cancelled?.by}: {x.cancelled?.why}. Its bags have gone back to the sauda.</div> : null}
       {draft ? <div className="alert a noprint" style={{ marginBottom: 18 }}>This is a draft: it has not been deducted from any sauda. Continue it and click Create Dispatch to make it final.</div> : null}
       <div className="card noprint"><h3 className="ih"><Icon n="dispatch" />Dispatch details</h3>
         <DL rows={[

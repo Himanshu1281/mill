@@ -36,7 +36,7 @@ export const toTons = (s: SaudaFields, q: number | string) =>
 /** the sauda a dispatch line is lifted from */
 export const lineSd = (d: DispatchDraft, l: DraftLine) => l.sd || d.sauda;
 /** final dispatches (drafts change nothing) */
-export const finals = () => S.dispatches.filter((d) => d.state !== 'Draft');
+export const finals = () => S.dispatches.filter((d) => d.state !== 'Draft' && d.state !== 'Cancelled');
 export const dispOf = (s: Sauda) => finals().filter((d) => d.draft.lines.some((l) => lineSd(d.draft, l) === s.id));
 /* The sauda goes down by weight: bags of another size count in that ratio (1,000 bags of 44 kg = 44,000 kg). */
 export const lifted = (s: Sauda) => {
@@ -178,7 +178,7 @@ export const lastMaker = () => { try { return myName() || localStorage.getItem('
 /** the last name typed in Booked by on this computer, so the next sauda starts with it */
 export const lastBooker = () => { try { return myName() || localStorage.getItem('mill.bookedBy') || ''; } catch { return myName(); } };
 /** a sauda's party can change only while no loading schedule or dispatch uses the sauda */
-export const partyLocked = (sid?: string) => !!sid && (S.schedules.some((l) => l.sauda === sid) || S.dispatches.some((d) => d.sauda.split(', ').includes(sid)));
+export const partyLocked = (sid?: string) => !!sid && (S.schedules.some((l) => l.sauda === sid) || S.dispatches.some((d) => d.state !== 'Cancelled' && d.sauda.split(', ').includes(sid)));
 export const diffSauda = (a: SaudaFields, b: SaudaFields) => {
   const L: string[] = [];
   if (a.party !== b.party) L.push(`Party: ${C(a.party).name} → ${C(b.party).name}`);
@@ -336,10 +336,39 @@ export const saveDispatch = (d0: DispatchDraft, state: 'Draft' | 'Final' = 'Fina
     finalAt: state === 'Final' ? was?.finalAt || Date.now() : undefined,
   };
   let nid = id || '';
+  const before = was && was.state === 'Final' ? was.draft.schs : [];
   if (was) Object.assign(was, rec);
   else { nid = 'D-' + S.seq.d++; S.dispatches.push({ id: nid, ...rec, created: Date.now(), wa: [], edits: [] }); }
   if (state === 'Final') for (const sid of d.schs) { const l = S.schedules.find((x) => x.id === sid); if (l) l.status = 'Dispatched'; }
+  /* a correction that took schedules off this truck gives them back */
+  releaseSchedules(before.filter((s) => !d.schs.includes(s)));
   return nid;
+};
+/** schedules no longer in any final dispatch go back to what their sauda link and approvals say */
+export const releaseSchedules = (ids: string[]) => {
+  for (const sid of ids) {
+    const l = S.schedules.find((x) => x.id === sid);
+    if (!l || l.status !== 'Dispatched' || finals().some((d) => d.draft.schs.includes(sid))) continue;
+    const st = (l.approvals || []).map((i) => S.approvals.find((x) => x.id === i)?.status);
+    l.status = !l.sauda ? 'Sauda not linked' : st.includes('Rejected') ? 'Rejected' : st.every((x) => x === 'Approved' || x === 'Withdrawn') ? 'Approved' : 'Waiting for approval';
+  }
+};
+/** what a correction changed, for the audit record */
+export const dispatchDiff = (a: DispatchDraft, b: DispatchDraft) => {
+  const L: string[] = [];
+  const ca = calc(a), cb = calc(b);
+  const ch = (k: string, x: string, y: string) => { if (x !== y) L.push(`${k}: ${x || '—'} → ${y || '—'}`); };
+  ch('Party', C(a.party).name, C(b.party).name);
+  ch('Bill to', C(a.billTo).name, C(b.billTo).name);
+  ch('Ship to', a.shipTo === 'SAME' ? 'Same as bill to' : C(a.shipTo).name, b.shipTo === 'SAME' ? 'Same as bill to' : C(b.shipTo).name);
+  ch('Sauda', ca.sds.map((s) => s.id).join(', '), cb.sds.map((s) => s.id).join(', '));
+  ch('Loading schedules', a.schs.join(', '), b.schs.join(', '));
+  ch('Truck', a.truck, b.truck);
+  ch('Dispatch date', dt(a.date), dt(b.date));
+  ch('Bags', f0(ca.bags), f0(cb.bags));
+  ch('Weight (qtl)', f2(ca.totWt), f2(cb.totWt));
+  ch('Amount to receive (₹)', f2(ca.receive), f2(cb.receive));
+  return L;
 };
 export const waSend = (x: Dispatch, to: WaTo[]) => {
   const n = new Date();
