@@ -278,7 +278,7 @@ export const calc = (d: DispatchDraft) => {
     const rpu = l.smp ? r3(base) : r3((base / bk) * (kg + plus) + katte);
     const g = v.tax ? +d.gst : 0;
     const rg = rpu * (1 + g / 100);
-    return { ...l, v, sx, si, base, basis, katte, rpu, rg: v.tax ? r3(rg) : null, rgRaw: v.tax ? rg : rpu, wt: (+l.act || 0) * v.qtl, fpb: 0, net: 0, amt: 0 };
+    return { ...l, v, sx, si, base, basis, katte, rpu, rg: v.tax ? r3(rg) : null, rgRaw: v.tax ? r3(rg) : rpu, wt: (+l.act || 0) * v.qtl, fpb: 0, net: 0, amt: 0 };
   });
   const totWt = lines.reduce((a, l) => a + l.wt, 0);
   /* Truck weight comes from the items' total weight unless it is changed (e.g. a minimum weight for the truck). */
