@@ -229,7 +229,11 @@ function checkChange(role: Role, c: Coll, id: string, next: Rec | null, cur: Rec
     if (!cur) { if (next!.state === 'Cancelled') no('only an admin cancels a dispatch'); return; }
     if (!next) { if (cur.state !== 'Draft') no(`dispatch ${id} can't be deleted, only a draft can`); return; }
     if ((next.state === 'Cancelled') !== (cur.state === 'Cancelled')) no(`only an admin cancels dispatch ${id}`);
-    if (!canCorrect(cur) && changed(cur, next).some((k) => k !== 'wa')) no(`the ${EDIT_HOURS}-hour correction window for ${id} has closed`);
+    /* the edit log may only grow */
+    const ce = (cur.edits as unknown[]) || [], ne = (next.edits as unknown[]) || [];
+    const appendOnly = ne.length >= ce.length && same(ne.slice(0, ce.length), ce);
+    const senderOnly = (k: string) => k === 'draft' && same({ ...(cur.draft as Rec), sender: undefined }, { ...(next.draft as Rec), sender: undefined });
+    if (!canCorrect(cur) && changed(cur, next).some((k) => k !== 'wa' && !(k === 'edits' && appendOnly) && !senderOnly(k))) no(`the ${EDIT_HOURS}-hour correction window for ${id} has closed`);
   }
 }
 /** the lists whose changes are checked record by record */

@@ -29,6 +29,19 @@ const ymdOf = (n: Date) => `${n.getFullYear()}-${String(n.getMonth() + 1).padSta
 const stateTag = (x: Dispatch) => (x.state === 'Draft' ? <Tag t="Draft" c="a" /> : x.state === 'Cancelled' ? <Tag t="Cancelled" c="w" /> : <Tag t="Final" c="o" />);
 /* Time left to correct a dispatch: the admin has no time limit (to put right a wrong party, say); a cancelled one is closed */
 const fixLeft = (x: Dispatch) => (x.state === 'Cancelled' ? 0 : x.state !== 'Draft' && isAdminLogin() ? Infinity : editLeft(x));
+/* Sender's name at the top of the dispatch summary: the mill's name when the dispatch is made, changed afterwards here */
+const senderDialog = (x: Dispatch) => formDialog({
+  title: `Sender's name · ${x.id}`, desc: 'Shown at the top of the dispatch summary and its WhatsApp message.', size: 'sm', submit: 'Save',
+  fields: [{ k: 'sender', label: "Sender's name", req: true, value: senderOf(x.draft), ph: MILL }],
+  save: (v) => {
+    const was = senderOf(x.draft), now = v.sender.trim();
+    if (now === was) return 'No change';
+    x.draft.sender = now === MILL ? '' : now;
+    (x.edits = x.edits || []).push({ at: today(), t: `Sender's name changed by ${myName()}: ${was} → ${now}` });
+    commit();
+    return `Sender's name of ${x.id} saved`;
+  },
+});
 const DISP_CANCEL = ['Wrong party', 'Wrong sauda or schedule', 'Truck did not go', 'Entered twice', 'Party refused the goods'];
 /** Admin: cancel a final dispatch. Its bags go back to the sauda, its schedules can be dispatched again; recorded on Approvals. */
 const cancelDispatch = (x: Dispatch) => confirmDialog({
@@ -330,7 +343,6 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             {field('Truck number *', 'truck', { ph: 'e.g. UP14 AB 1234' })}
             {field('Dispatch date *', 'date', { type: 'date' })}
             <label>Created by<input disabled value={d.maker || myName()} title="Filled from the login" /></label>
-            <label>Sender's name<input value={d.sender ?? MILL} placeholder={MILL} title="Shown at the top of the dispatch summary; filled with the mill's name, change it if needed" onChange={(e) => set({ sender: e.target.value })} /></label>
           </div>
           <div className="facts" style={{ marginTop: 12 }}>
             <div><span className="note">Items weight</span><b>{f2(tot(itm).wt)} qtl</b><span className="note">{f0(tot(itm).bags)} bags</span></div>
@@ -575,7 +587,8 @@ export function DispatchView({ id }: { id: string }) {
         ]} />
       </div>
       <div className="card billcard">
-        <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch Summary</h3><span className="note">As sent to the party on WhatsApp. Print Dispatch Summary prints only this sheet.</span><span className="note phone-only">Swipe sideways to see the whole summary.</span></div></div>
+        <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch Summary</h3><span className="note">As sent to the party on WhatsApp. Print Dispatch Summary prints only this sheet.</span><span className="note phone-only">Swipe sideways to see the whole summary.</span></div>
+          {x.state === 'Final' && can('dispatch-new') ? <button className="ghost sm" onClick={() => senderDialog(x)}><Icon n="pencil" />Edit sender's name</button> : null}</div>
         <div className="scroll"><BillSheet x={x} /></div>
       </div>
       <div className="card sumcard">
