@@ -90,7 +90,7 @@ function WaBody({ x, close }: { x: Dispatch; close: () => void }) {
     waSend(x, to);
     commit();
     close();
-    toast(`Bill sent to ${to.join(', ')}${pdf ? ' with the PDF' : ''} (simulated)`);
+    toast(`Dispatch summary sent to ${to.join(', ')}${pdf ? ' with the PDF' : ''} (simulated)`);
   };
   return (
     <>
@@ -106,8 +106,8 @@ function WaBody({ x, close }: { x: Dispatch; close: () => void }) {
         <h4 style={{ margin: '16px 0 6px' }}>Message</h4>
         <pre className="wamsg">{waText(x)}</pre>
         <div className="radio" style={{ marginTop: 10 }}>
-          <label><input type="checkbox" checked={pdf} onChange={(e) => setPdf(e.target.checked)} />Attach the bill as a PDF</label>
-          <button type="button" className="sm ghost" onClick={() => printBill(x.id)}><Icon n="download" />See the PDF</button>
+          <label><input type="checkbox" checked={pdf} onChange={(e) => setPdf(e.target.checked)} />Attach the dispatch summary as a PDF</label>
+          <button type="button" className="sm ghost" onClick={() => printBill(x.id)}><Icon n="print" />Print Dispatch Summary</button>
         </div>
       </div>
       <div className="dlg-foot"><button className="ghost" onClick={close}>Cancel</button><button onClick={send}><Icon n="send" />Send</button></div>
@@ -115,7 +115,7 @@ function WaBody({ x, close }: { x: Dispatch; close: () => void }) {
   );
 }
 
-/** Print (or save as PDF) only the bill in the client's format. */
+/** Print Dispatch Summary: prints (or saves as PDF) only the dispatch summary sheet, nothing else on the page. */
 export const printBill = (id: string) => {
   if (!location.hash.startsWith('#dispatch-view/' + id)) { go('dispatch-view/' + id); setTimeout(() => printBill(id), 400); return; }
   document.body.classList.add('print-bill');
@@ -510,8 +510,7 @@ export function DispatchView({ id }: { id: string }) {
     <>
       <PageHead title={`${draft ? 'Draft' : 'Dispatch'} ${x.id}`} lead={`${C(x.party).name} · ${x.truck || 'no truck yet'} · ${dt(x.date)}`}>
         <BackBtn fallback="dispatch" />
-        <button className="ghost" onClick={() => printBill(x.id)}><Icon n="print" />Bill PDF</button>
-        <button className="ghost" onClick={() => window.print()}><Icon n="print" />Print summary sheet</button>
+        <button className="ghost" onClick={() => printBill(x.id)}><Icon n="print" />Print Dispatch Summary</button>
         {draft ? (!can('dispatch-new') ? null :
           <>
             <button className="danger" onClick={() => confirmDialog({
@@ -543,11 +542,11 @@ export function DispatchView({ id }: { id: string }) {
         ]} />
       </div>
       <div className="card billcard">
-        <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Bill</h3><span className="note">As sent to the party on WhatsApp, and as the PDF.</span><span className="note phone-only">Swipe sideways to see the whole bill.</span></div></div>
+        <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch Summary</h3><span className="note">As sent to the party on WhatsApp. Print Dispatch Summary prints only this sheet.</span><span className="note phone-only">Swipe sideways to see the whole summary.</span></div></div>
         <div className="scroll"><BillSheet x={x} /></div>
       </div>
       <div className="card sumcard">
-        <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch summary sheet</h3><span className="note">Same layout as your Excel sheet.</span><span className="note phone-only">Swipe sideways to see the whole sheet.</span></div></div>
+        <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch sheet (Excel layout)</h3><span className="note">Same layout as your Excel sheet.</span><span className="note phone-only">Swipe sideways to see the whole sheet.</span></div></div>
         <div className="scroll"><Sheet x={x} /></div>
       </div>
     </>
