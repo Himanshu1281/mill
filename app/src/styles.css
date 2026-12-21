@@ -605,3 +605,6 @@ tr.edrow>td{background:#fff7e6}
 
 /* Create Sauda: where a filled-in rate came from */
 .ratefrom{display:block;font-size:12px;margin-top:4px;white-space:nowrap;text-align:right}
+
+/* Party creation page: the create-party steps in a card */
+.card.pagedlg .dlg-body{padding:0}.card.pagedlg .dlg-foot{padding:16px 0 0;border-top:0;background:none}

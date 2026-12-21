@@ -4,6 +4,7 @@ import type { Party } from '../data/types';
 import { f0, phoneOk, uniq } from '../lib/format';
 import { blockedDialog, confirmDialog, Dash, FormBody, Icon, openDialog, PageHead, Tag, toast, updateDialog, usageText, type FormOpts } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
+import { go } from '../lib/router';
 import { useState } from 'react';
 
 /* Katte rate override by bag size (kg → key in quintals) */
@@ -28,7 +29,7 @@ const GST_SAMPLE: Record<string, { name: string; addr: string; loc: string }> = 
 };
 
 /* Like the reference: first choose Registered or Unregistered, then fill the details. Only name and location are required. */
-function partyForm(c: Party | null, reg: boolean, back?: () => void): FormOpts {
+function partyForm(c: Party | null, reg: boolean, back?: () => void, onCreated?: (id: string) => void): FormOpts {
   const pan = c ? partyPan(c) : '';
   return {
     submit: c ? 'Update Party' : 'Create Party', back,
@@ -92,17 +93,19 @@ function partyForm(c: Party | null, reg: boolean, back?: () => void): FormOpts {
         contact: v.contact, contactPh: v.contactPh, accountant: v.accountant, accountantPh: v.accountantPh, owners: v.owners,
         payDays: n(v.payDays), cd: n(v.cd), cdDays: n(v.cdDays), places,
       };
-      if (c) Object.assign(c, rec); else S.parties.push({ id: 'C' + Date.now(), ...rec });
+      const nid = 'C' + Date.now();
+      if (c) Object.assign(c, rec); else S.parties.push({ id: nid, ...rec });
       commit();
+      if (!c) onCreated?.(nid);
       return `Party ${v.name} ${c ? 'updated' : 'created'}`;
     },
   };
 }
-function PartyCreate({ getId, close }: { getId: () => number; close: () => void }) {
+function PartyCreate({ getId, close, onCreated, page }: { getId?: () => number; close: () => void; onCreated?: (id: string) => void; page?: boolean }) {
   const [reg, setReg] = useState<boolean | null>(null);
   const choose = (r: boolean | null) => {
     setReg(r);
-    updateDialog(getId(), r == null
+    if (getId) updateDialog(getId(), r == null
       ? { title: 'Create New Party', desc: 'Choose whether the party is GST-registered', size: 'sm' }
       : { desc: r ? 'Registered party: enter the GSTIN. Party name and location are required.' : 'Unregistered party: only the party name and location are required.', size: 'md' });
   };
@@ -113,10 +116,29 @@ function PartyCreate({ getId, close }: { getId: () => number; close: () => void 
           <button key={k} className="ghost" onClick={() => choose(r)}><span className="ring"><Icon n={i} /></span><b>{k}</b><small>{s}</small></button>
         ))}
       </div></div>
-      <div className="dlg-foot"><button className="ghost" onClick={close}>Cancel</button></div>
+      {page ? null : <div className="dlg-foot"><button className="ghost" onClick={close}>Cancel</button></div>}
     </>
   );
-  return <FormBody key={String(reg)} o={partyForm(null, reg, () => choose(null))} close={close} />;
+  return <FormBody key={String(reg)} o={partyForm(null, reg, () => choose(null), onCreated)} close={close} />;
+}
+/** Create New Party from another screen (e.g. Create Sauda); onCreated gets the new party's id */
+export const newPartyDialog = (onCreated: (id: string) => void) => {
+  const h = openDialog({ title: 'Create New Party', desc: 'Choose whether the party is GST-registered', size: 'sm', body: (close) => <PartyCreate getId={() => h.id} close={close} onCreated={onCreated} /> });
+  return h;
+};
+/* Party creation: its own menu tab, the same steps as Create New Party, on a page */
+export function PartyNew() {
+  const [k, setK] = useState(0);
+  const [made, setMade] = useState('');
+  return (
+    <>
+      <PageHead title="Party creation" lead="Add a new party: choose Registered or Unregistered, then fill in the details. Only the name and location are required.">
+        <button className="ghost" onClick={() => go('parties')}><Icon n="parties" />All parties</button>
+      </PageHead>
+      {made ? <div className="alert o" style={{ marginBottom: 16 }}>Party <b>{C(made).name}</b> created. Add another below, or see it in <a href="#parties">Parties</a>.</div> : null}
+      <div className="card pagedlg"><PartyCreate key={k} page close={() => setK((n) => n + 1)} onCreated={(id) => { setMade(id); }} /></div>
+    </>
+  );
 }
 const partyDialog = (c: Party | null) => {
   if (c) return openDialog({ title: 'Edit Party', desc: 'Update party information', size: 'md', body: (close) => <FormBody o={partyForm(c, !!c.gstin)} close={close} /> });

@@ -10,6 +10,7 @@ import { Combo } from '../ui/Combo';
 import { Icon, openDialog, toast } from '../ui/kit';
 import { clearSearches } from '../ui/ListPage';
 import { PartyBox } from './shared';
+import { newPartyDialog } from './Parties';
 
 /* Where Create Sauda returns to. ret: a schedule waiting for the new sauda (it comes back with it preselected). */
 export const NEW_SAUDA: { draft: SaudaFields | null; back: string; ret: string; presel: string } = { draft: null, back: 'sauda', ret: '', presel: '' };
@@ -103,7 +104,10 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
 
   const partyField = (
     <label>Select party *
-      <Combo noun="party" label="Select party" value={F.party} disabled={ctx.edit && partyLocked(base.id)} options={partyOpts()} onChange={(v) => set({ party: v })} />
+      <div className="row" style={{ flexWrap: 'nowrap' }}>
+        <Combo noun="party" label="Select party" value={F.party} disabled={ctx.edit && partyLocked(base.id)} options={partyOpts()} onChange={(v) => set({ party: v })} style={{ flex: '1 1 auto', minWidth: 0 }} />
+        {ctx.edit && partyLocked(base.id) ? null : <button type="button" className="ghost" title="Create a new party and pick it here" onClick={() => newPartyDialog((id) => set({ party: id }))}><Icon n="plus" />New party</button>}
+      </div>
       {ctx.edit && partyLocked(base.id) ? <span className="note">The party can't be changed: a loading schedule or dispatch already uses this sauda.</span>
         : ctx.edit && F.party !== base.party ? <span className="note">Party changes from {C(base.party).name} once approved.</span> : null}
     </label>

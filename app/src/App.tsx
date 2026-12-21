@@ -13,7 +13,7 @@ import { ScheduleList, ScheduleNew, ScheduleView } from './pages/Schedule';
 import { DispatchList, DispatchNew, DispatchView } from './pages/Dispatch';
 import Approvals from './pages/Approvals';
 import Products from './pages/Products';
-import Parties from './pages/Parties';
+import Parties, { PartyNew } from './pages/Parties';
 import Brokers from './pages/Brokers';
 import { ServiceBills, ServiceNew } from './pages/Services';
 import ServiceMaster from './pages/ServiceMaster';
@@ -27,7 +27,7 @@ const NAV: [string, [string, string][]][] = [
   ['Overview', [['dashboard', 'Booking dashboard']]],
   ['Sales', [['sauda', 'Sauda booking'], ['schedule', 'Loading schedule'], ['dispatch', 'Dispatch summary'], ['services', 'Service summary'], ['rates', 'Rate card']]],
   ['Approvals', [['approvals', 'Approvals']]],
-  ['Sales masters', [['products', 'Products & variants'], ['category-master', 'Category master'], ['service-master', 'Service master'], ['parties', 'Parties'], ['brokers', 'Brokers']]],
+  ['Sales masters', [['products', 'Products & variants'], ['category-master', 'Category master'], ['service-master', 'Service master'], ['parties', 'Parties'], ['party-new', 'Party creation'], ['brokers', 'Brokers']]],
   ['Admin', [['users', 'Users']]],
 ];
 /** sub-pages light up their section in the menu */
@@ -60,6 +60,7 @@ function Page({ k, arg }: { k: string; arg: string }) {
     case 'approvals': return <Approvals />;
     case 'products': return <Products />;
     case 'parties': return <Parties />;
+    case 'party-new': return <PartyNew />;
     case 'brokers': return <Brokers />;
     case 'users': return <Users />;
     default: return <Dashboard />;
