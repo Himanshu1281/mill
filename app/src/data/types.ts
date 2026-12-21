@@ -84,6 +84,8 @@ export interface DispatchDraft {
   party: string;
   /** sender's name at the top of the dispatch summary; empty means the mill's name */
   sender?: string;
+  /** the party's purchase order number(s), comma separated, and the ASN number (optional); both go on the bill */
+  po?: string; asn?: string;
   /** the loading schedules going in this truck: any number, each from a sauda of the same party */
   schs: string[];
   /** driver of the truck (optional); the phone goes in the party's WhatsApp message */
@@ -144,8 +146,34 @@ export interface RateEntry {
   /** who set it and when (ms) */
   by: string; at: number;
 }
+/** A company the mill bills from (2–3 of them): its details, bank, number series, declarations, logo and signature fill the bill. */
+export interface Company {
+  id: string; name: string; addr: string; gstin: string; state: string; pan: string;
+  cin?: string; fssai?: string; email?: string; phone?: string; iso?: string;
+  bankHolder?: string; bankName?: string; bankAcc?: string; bankIfsc?: string;
+  /** number series: prefix and the starting number for the financial year it was set in (startFy); every other year starts at 1 */
+  taxPrefix: string; taxStart: number; supPrefix: string; supStart: number; startFy: string;
+  declTax?: string; declSupply?: string; terms?: string; court?: string;
+  /** PNG / JPG as a data URL, shown on the bill */
+  logo?: string; sign?: string;
+}
+export interface BillLine { name: string; hsn: string; qty: number; unit: string; qtl: number; rate: number; amt: number; g: number }
+/** A Tax Invoice (taxable items) or Bill of Supply (non-taxable items), made from a final dispatch. */
+export interface Bill {
+  id: string; kind: 'tax' | 'supply'; no: string; fy: string; n: number;
+  company: string; dispatch: string; date: string;
+  /** buyer (bill to) and consignee (ship to): party ids */
+  party: string; shipTo: string;
+  vehicle: string; bilty?: string; pay: string; dest: string; po?: string; asn?: string; eway?: string; irn?: string; ack?: string;
+  lines: BillLine[];
+  taxable: number; igst: number; cgst: number; sgst: number; tcs: number; round: number; total: number;
+  /** the company's details as billed, so a later change in the company master doesn't change this bill */
+  co: Omit<Company, 'logo' | 'sign'>;
+  showSign: boolean; at: string; by: string;
+}
 export interface State {
   cats: string[]; products: Product[]; variants: Variant[]; parties: Party[]; brokers: Broker[];
   saudas: Sauda[]; schedules: Schedule[]; dispatches: Dispatch[]; approvals: Approval[]; svcBills: ServiceBill[]; rates: RateEntry[];
+  companies: Company[]; bills: Bill[];
   seq: { s: number; l: number; d: number; a: number; sv: number };
 }

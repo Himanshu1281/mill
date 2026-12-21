@@ -6,6 +6,8 @@ import {
   billName, billRows, MILL, myName, senderOf, toggleSchedule, waSend, waText, dispatchDiff, nextApprovalId, releaseSchedules,
 } from '../data/logic';
 import { isAdminLogin } from './Approvals';
+import { billingDialog } from './Billing';
+import { billsOf, KIND } from '../data/billing';
 import type { Dispatch, DispatchDraft, DraftLine, WaTo } from '../data/types';
 import { clone, dt, f0, f2, f3, phoneOk, r2, today } from '../lib/format';
 import { can, go, goBack } from '../lib/router';
@@ -44,7 +46,9 @@ const senderDialog = (x: Dispatch) => formDialog({
 });
 const DISP_CANCEL = ['Wrong party', 'Wrong sauda or schedule', 'Truck did not go', 'Entered twice', 'Party refused the goods'];
 /** Admin: cancel a final dispatch. Its bags go back to the sauda, its schedules can be dispatched again; recorded on Approvals. */
-const cancelDispatch = (x: Dispatch) => confirmDialog({
+const cancelDispatch = (x: Dispatch) => billsOf(x.id).length
+  ? toast(`Dispatch ${x.id} is billed (${billsOf(x.id).map((b) => b.no).join(", ")}). Delete its bill first, then cancel.`, "err")
+  : confirmDialog({
   title: `Cancel dispatch ${x.id}?`, text: `${x.bags ? f0(x.bags) + ' bags' : f2(x.weight) + ' qtl'} go back to sauda ${x.sauda} and its loading schedules can be dispatched again. The dispatch stays in the list, marked Cancelled.`,
   ok: 'Yes, cancel dispatch', cancel: 'No', reason: 'Reason for cancelling', reasons: DISP_CANCEL,
   onOk: (why) => {
@@ -341,6 +345,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             <label>Bill to<Combo noun="party" label="Bill to" value={d.billTo} options={pOpts} onChange={(v) => set({ billTo: v })} /></label>
             <label>Ship to<Combo noun="party" label="Ship to" value={d.shipTo} pinned={[{ v: 'SAME', t: 'Same as bill to' }]} options={pOpts} onChange={(v) => set({ shipTo: v })} /></label>
             {field('Truck number *', 'truck', { ph: 'e.g. UP14 AB 1234' })}
+            <label>PO no(s).<input value={d.po ?? c.sds.map((s) => s.po).filter(Boolean).join(', ')} placeholder="From the sauda; more than one: separate with commas" onChange={(e) => set({ po: e.target.value })} /></label>
+            <label>ASN no.<input value={d.asn || ''} placeholder="Optional" onChange={(e) => set({ asn: e.target.value })} /></label>
             {field('Dispatch date *', 'date', { type: 'date' })}
             <label>Created by<input disabled value={d.maker || myName()} title="Filled from the login" /></label>
           </div>
@@ -566,6 +572,9 @@ export function DispatchView({ id }: { id: string }) {
           <>
             {can('dispatch-new') && !gone ? <button className="ghost" disabled={left <= 0} title={left <= 0 ? `Corrections are allowed for ${EDIT_HOURS} hours after saving` : undefined}
               onClick={() => dispOpen(x.id)}><Icon n="pencil" />{left === Infinity ? 'Correct' : left > 0 ? `Correct (${leftText(left)} left)` : 'Correction window closed'}</button> : null}
+            {!gone && can('bills') ? (billsOf(x.id).length
+              ? billsOf(x.id).map((b) => <button key={b.id} onClick={() => go('bill-view/' + b.id)}><Icon n="reports" />{KIND[b.kind]} {b.no}</button>)
+              : <button onClick={() => billingDialog(x)}><Icon n="reports" />Billing</button>) : null}
             {gone ? null : <button className="ghost" onClick={() => waDialog(x)}><Icon n="send" />Send on WhatsApp</button>}
             {isAdminLogin() && !gone ? <button className="danger" onClick={() => cancelDispatch(x)}><Icon n="x" />Cancel dispatch</button> : null}
           </>

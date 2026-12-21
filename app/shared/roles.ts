@@ -13,8 +13,8 @@ export const ROLE_NOTE: Record<Role, string> = {
   admin: 'Everything, and makes users',
   manager: 'Everything except users, approves saudas and edits',
   sales: 'Saudas, loading schedules and the sales masters',
-  dispatch: 'Loading schedules, dispatch and service bills',
-  accounts: 'Dispatch summary, service bills and parties',
+  dispatch: 'Loading schedules, dispatch, billing and service bills',
+  accounts: 'Dispatch summary, billing, service bills and parties',
 };
 
 /** the pages (route names) each role can open; '*' = all */
@@ -23,8 +23,8 @@ export const PAGES: Record<Role, string[] | '*' | typeof ALL_BUT_USERS> = {
   admin: '*',
   manager: ALL_BUT_USERS,
   sales: ['dashboard', 'sauda', 'sauda-new', 'schedule', 'schedule-new', 'schedule-view', 'rates', 'products', 'category-master', 'service-master', 'parties', 'party-new', 'brokers'],
-  dispatch: ['dashboard', 'schedule', 'schedule-new', 'schedule-view', 'dispatch', 'dispatch-new', 'dispatch-view', 'services', 'service-new', 'service-edit', 'service-view'],
-  accounts: ['dashboard', 'dispatch', 'dispatch-view', 'services', 'service-new', 'service-edit', 'service-view', 'parties', 'party-new'],
+  dispatch: ['dashboard', 'schedule', 'schedule-new', 'schedule-view', 'dispatch', 'dispatch-new', 'dispatch-view', 'services', 'service-new', 'service-edit', 'service-view', 'bills', 'bill-view'],
+  accounts: ['dashboard', 'dispatch', 'dispatch-view', 'services', 'service-new', 'service-edit', 'service-view', 'bills', 'bill-view', 'parties', 'party-new'],
 };
 export const canOpen = (role: Role | undefined, page: string) => {
   /* no role: an API from before roles, where everyone could open everything */
@@ -62,8 +62,8 @@ export const WRITES: Record<Role, '*' | readonly string[]> = {
   admin: '*',
   manager: '*',
   sales: ['saudas', 'schedules', 'approvals', 'products', 'variants', 'parties', 'brokers', 'cats', 'rates'],
-  dispatch: ['schedules', 'dispatches', 'svcBills', 'approvals'],
-  accounts: ['dispatches', 'svcBills', 'parties'],
+  dispatch: ['schedules', 'dispatches', 'svcBills', 'approvals', 'bills'],
+  accounts: ['dispatches', 'svcBills', 'parties', 'bills'],
 };
 export const canWrite = (role: Role, what: string) => { const w = WRITES[role]; return w === '*' || w.includes(what); };
 /** only these roles approve or reject (Approvals page), change a booked sauda, or correct a dispatch after its window */

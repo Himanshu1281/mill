@@ -14,6 +14,8 @@ import { DispatchList, DispatchNew, DispatchView } from './pages/Dispatch';
 import Approvals from './pages/Approvals';
 import Products from './pages/Products';
 import Parties, { PartyNew } from './pages/Parties';
+import Companies from './pages/Companies';
+import { BillView, Bills } from './pages/Billing';
 import Brokers from './pages/Brokers';
 import { ServiceBills, ServiceNew, ServiceView } from './pages/Services';
 import ServiceMaster from './pages/ServiceMaster';
@@ -25,13 +27,13 @@ import { canOpen, ROLE_LABEL } from '../shared/roles';
 
 const NAV: [string, [string, string][]][] = [
   ['Overview', [['dashboard', 'Booking dashboard']]],
-  ['Sales', [['sauda', 'Sauda booking'], ['schedule', 'Loading schedule'], ['dispatch', 'Dispatch summary'], ['services', 'Service summary'], ['rates', 'Rate card']]],
+  ['Sales', [['sauda', 'Sauda booking'], ['schedule', 'Loading schedule'], ['dispatch', 'Dispatch summary'], ['bills', 'Billing'], ['services', 'Service summary'], ['rates', 'Rate card']]],
   ['Approvals', [['approvals', 'Approvals']]],
-  ['Sales masters', [['products', 'Products & variants'], ['category-master', 'Category master'], ['service-master', 'Service master'], ['parties', 'Parties'], ['party-new', 'Party creation'], ['brokers', 'Brokers']]],
+  ['Sales masters', [['products', 'Products & variants'], ['category-master', 'Category master'], ['service-master', 'Service master'], ['parties', 'Parties'], ['party-new', 'Party creation'], ['companies', 'Company master'], ['brokers', 'Brokers']]],
   ['Admin', [['users', 'Users']]],
 ];
 /** sub-pages light up their section in the menu */
-const SECTION: Record<string, string> = { 'sauda-new': 'sauda', 'schedule-view': 'schedule', 'schedule-new': 'schedule', 'dispatch-view': 'dispatch', 'dispatch-new': 'dispatch', 'service-new': 'services', 'service-edit': 'services', 'service-view': 'services' };
+const SECTION: Record<string, string> = { 'sauda-new': 'sauda', 'schedule-view': 'schedule', 'schedule-new': 'schedule', 'dispatch-view': 'dispatch', 'dispatch-new': 'dispatch', 'service-new': 'services', 'service-edit': 'services', 'service-view': 'services', 'bill-view': 'bills' };
 
 /* A menu item turns red (overdue / waiting) or amber (due soon) when it needs attention, like the reference. */
 const navFlag = (k: string, al: ReturnType<typeof alerts>) => {
@@ -56,6 +58,9 @@ function Page({ k, arg }: { k: string; arg: string }) {
     case 'service-new': return <ServiceNew />;
     case 'service-edit': return <ServiceNew id={arg} />;
     case 'service-view': return <ServiceView id={arg} />;
+    case 'bills': return <Bills />;
+    case 'bill-view': return <BillView id={arg} />;
+    case 'companies': return <Companies />;
     case 'dispatch-view': return <DispatchView id={arg} />;
     case 'dispatch-new': return <DispatchNew arg={arg} />;
     case 'approvals': return <Approvals />;

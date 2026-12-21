@@ -98,5 +98,7 @@ export const seed = (): State => ({
   approvals: [{ id: 'A-07', kind: 'Sauda edit', sauda: 'S-1044', from: 'Sauda list', at: addDays(-1), status: 'Pending', changes: null, lines: ['Rate: Chakki Atta ₹2,980 → ₹2,950 per 88 kg'] }],
   svcBills: [],
   rates: [],
+  companies: [],
+  bills: [],
   seq: { s: 1047, l: 416, d: 101, a: 8, sv: 1 },
 });

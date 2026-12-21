@@ -43,5 +43,5 @@ export const replaceState = (next: State, keepUi = false) => {
 
 /** no data: before sign-in, and a new database */
 export function empty(): State {
-  return { cats: [], products: [], variants: [], parties: [], brokers: [], saudas: [], schedules: [], dispatches: [], approvals: [], svcBills: [], rates: [], seq: { s: 101, l: 1, d: 1, a: 1, sv: 1 } };
+  return { cats: [], products: [], variants: [], parties: [], brokers: [], saudas: [], schedules: [], dispatches: [], approvals: [], svcBills: [], rates: [], companies: [], bills: [], seq: { s: 101, l: 1, d: 1, a: 1, sv: 1 } };
 }
