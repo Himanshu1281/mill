@@ -548,8 +548,7 @@ export function DispatchView({ id }: { id: string }) {
         <div className="scroll"><BillSheet x={x} /></div>
       </div>
       <div className="card sumcard">
-        <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch summary sheet</h3><span className="note">Same layout as your Excel sheet.</span><span className="note phone-only">Swipe sideways to see the whole sheet.</span></div>
-          <button className="ghost sm" onClick={() => printBill(x.id, 'sheet')}><Icon n="print" />Print Dispatch Summary Sheet</button></div>
+        <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch summary sheet</h3><span className="note">Same layout as your Excel sheet.</span><span className="note phone-only">Swipe sideways to see the whole sheet.</span></div></div>
         <div className="scroll"><Sheet x={x} /></div>
       </div>
     </>
