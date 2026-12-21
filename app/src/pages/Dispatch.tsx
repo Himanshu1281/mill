@@ -34,9 +34,10 @@ const fixLeft = (x: Dispatch) => (x.state === 'Cancelled' ? 0 : x.state !== 'Dra
 /* Sender's name at the top of the dispatch summary: the mill's name when the dispatch is made, changed afterwards here */
 const senderDialog = (x: Dispatch) => formDialog({
   title: `Sender's name · ${x.id}`, desc: 'Shown at the top of the dispatch summary and its WhatsApp message.', size: 'sm', submit: 'Save',
-  fields: [{ k: 'sender', label: "Sender's name", req: true, value: senderOf(x.draft), ph: MILL }],
+  fields: [{ k: 'sender', label: "Sender's name (optional)", value: (x.draft.sender || '').trim(), ph: 'Blank: ' + MILL }],
   save: (v) => {
-    const was = senderOf(x.draft), now = v.sender.trim();
+    /* blank means the mill's own name */
+    const was = senderOf(x.draft), now = (v.sender || '').trim() || MILL;
     if (now === was) return 'No change';
     x.draft.sender = now === MILL ? '' : now;
     (x.edits = x.edits || []).push({ at: today(), t: `Sender's name changed by ${myName()}: ${was} → ${now}` });
