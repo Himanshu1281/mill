@@ -199,3 +199,25 @@ export function IOButtons(p: { name: string; what: string; head: string[]; rows:
     </>
   );
 }
+
+/* ---------- Pages for a list inside a card (the dashboard's alerts and saudas) ---------- */
+export function usePages<T>(list: T[], per = PER) {
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(list.length / per));
+  const cur = Math.min(page, pages);
+  const from = (cur - 1) * per;
+  return { slice: list.slice(from, from + per), page: cur, pages, from, total: list.length, setPage };
+}
+export function Pager({ p, what }: { p: ReturnType<typeof usePages<unknown>>; what: string }) {
+  if (p.total <= 0) return null;
+  return (
+    <div className="pager inner">
+      <span className="note">Showing {p.from + 1} to {p.from + p.slice.length} of {nOf(p.total, what)}</span>
+      <div className="row">
+        <button className="sm ghost" disabled={p.page === 1} onClick={() => p.setPage(p.page - 1)}><Icon n="left" />Previous</button>
+        <span className="note">Page {p.page} of {p.pages}</span>
+        <button className="sm ghost" disabled={p.page === p.pages} onClick={() => p.setPage(p.page + 1)}>Next<Icon n="right" /></button>
+      </div>
+    </div>
+  );
+}

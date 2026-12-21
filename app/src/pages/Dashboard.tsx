@@ -5,12 +5,15 @@ import { Icon, PageHead } from '../ui/kit';
 import { SaudaHead, SaudaRow } from './Sauda';
 import { saudaDialog } from './saudaForm';
 import { can } from '../lib/router';
+import { Pager, usePages } from '../ui/ListPage';
 
 export default function Dashboard() {
   useStore();
   const open = S.saudas.filter((s) => s.status === 'Open' && bal(s).u > 0);
   const balT = open.reduce((a, s) => a + Math.max(0, bal(s).t), 0);
   const al = alerts();
+  const alP = usePages(al, 5);
+  const sdP = usePages(S.saudas, 10);
   return (
     <>
       <PageHead title="Booking dashboard" lead="Balance to lift, today's loading and approvals.">
@@ -25,17 +28,19 @@ export default function Dashboard() {
       <div className="card">
         <h3>Alerts</h3>
         <div style={{ marginTop: 10 }}>
-          {al.length ? al.map(([c, t], i) => <div key={i} className={'alert ' + c}>{t}</div>) : <p className="note">No alerts right now.</p>}
+          {al.length ? alP.slice.map(([c, t], i) => <div key={alP.from + i} className={'alert ' + c}>{t}</div>) : <p className="note">No alerts right now.</p>}
         </div>
+        <Pager p={alP} what="alerts" />
       </div>
       <div className="card">
         <div className="hd"><div><h3>Saudas (in tons)</h3><span className="note">{S.saudas.length} total saudas</span></div></div>
         <div className="scroll">
           <table className="stack sticky1">
             <thead><SaudaHead short /></thead>
-            <tbody>{S.saudas.length ? S.saudas.map((s) => <SaudaRow key={s.id} s={s} short />) : <tr><td colSpan={14} className="note">No saudas yet.</td></tr>}</tbody>
+            <tbody>{S.saudas.length ? sdP.slice.map((s) => <SaudaRow key={s.id} s={s} short />) : <tr><td colSpan={14} className="note">No saudas yet.</td></tr>}</tbody>
           </table>
         </div>
+        <Pager p={sdP} what="saudas" />
         <p className="note">{SAUDA_NOTE}</p>
       </div>
     </>

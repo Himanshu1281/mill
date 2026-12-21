@@ -589,3 +589,8 @@ tr.edrow>td{background:#fff7e6}
 .toast.err .toast-x{color:#b91c1c}.toast.ok .toast-x{color:#15803d}
 .toast.err .toast-x:hover{background:#fee2e2}.toast.ok .toast-x:hover{background:#dcfce7}
 @media(max-width:640px){.toast{left:12px;right:12px;transform:none;width:auto;max-width:none}}
+
+/* pages inside a card (dashboard alerts and saudas) */
+.pager.inner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.pager.inner .row{gap:8px}
+@media(max-width:640px){.pager.inner .row{width:100%;justify-content:space-between}}
