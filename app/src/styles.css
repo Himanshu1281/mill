@@ -600,3 +600,6 @@ tr.edrow>td{background:#fff7e6}
 .pwbox input{width:100%;padding-right:44px}
 .pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:0;height:34px;width:36px;padding:0;border:0;background:transparent;color:var(--mut);display:grid;place-items:center;border-radius:6px;cursor:pointer}
 .pweye:hover{background:var(--line);color:var(--ink)}
+
+/* Create Sauda: where a filled-in rate came from */
+.ratefrom{display:block;font-size:12px;margin-top:4px;white-space:nowrap;text-align:right}

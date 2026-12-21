@@ -39,7 +39,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 const snapshot = (st: State): Saved => ({
-  recs: Object.fromEntries(COLLS.map((c) => [c, new Map((st[c] as { id: string }[]).map((x) => [x.id, JSON.stringify(x)]))])) as Saved['recs'],
+  recs: Object.fromEntries(COLLS.map((c) => [c, new Map(((st[c] || []) as { id: string }[]).map((x) => [x.id, JSON.stringify(x)]))])) as Saved['recs'],
   cats: JSON.stringify(st.cats), seq: JSON.stringify(st.seq),
 });
 

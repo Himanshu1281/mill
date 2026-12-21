@@ -22,7 +22,7 @@ const ALL_BUT_USERS = '*-users';
 export const PAGES: Record<Role, string[] | '*' | typeof ALL_BUT_USERS> = {
   admin: '*',
   manager: ALL_BUT_USERS,
-  sales: ['dashboard', 'sauda', 'sauda-new', 'schedule', 'schedule-new', 'schedule-view', 'products', 'category-master', 'service-master', 'parties', 'brokers'],
+  sales: ['dashboard', 'sauda', 'sauda-new', 'schedule', 'schedule-new', 'schedule-view', 'rates', 'products', 'category-master', 'service-master', 'parties', 'brokers'],
   dispatch: ['dashboard', 'schedule', 'schedule-new', 'schedule-view', 'dispatch', 'dispatch-new', 'dispatch-view', 'services', 'service-new', 'service-edit'],
   accounts: ['dashboard', 'dispatch', 'dispatch-view', 'services', 'service-new', 'service-edit', 'parties'],
 };
@@ -61,7 +61,7 @@ export interface UserPatch { email: string; name?: string; role?: Role; password
 export const WRITES: Record<Role, '*' | readonly string[]> = {
   admin: '*',
   manager: '*',
-  sales: ['saudas', 'schedules', 'approvals', 'products', 'variants', 'parties', 'brokers', 'cats'],
+  sales: ['saudas', 'schedules', 'approvals', 'products', 'variants', 'parties', 'brokers', 'cats', 'rates'],
   dispatch: ['schedules', 'dispatches', 'svcBills', 'approvals'],
   accounts: ['dispatches', 'svcBills', 'parties'],
 };

@@ -130,8 +130,14 @@ export interface ServiceBill {
   lines: { p: string; q: number | string; rate: number | string; name?: string; g?: number }[];
   wa?: WaSend[];
 }
+/** One day's rate of a base product at one location (Rate Card). The latest on or before a day is the rate in force. */
+export interface RateEntry {
+  id: string; date: string; loc: string; p: string; rate: number; basis: BasisKey;
+  /** who set it and when (ms) */
+  by: string; at: number;
+}
 export interface State {
   cats: string[]; products: Product[]; variants: Variant[]; parties: Party[]; brokers: Broker[];
-  saudas: Sauda[]; schedules: Schedule[]; dispatches: Dispatch[]; approvals: Approval[]; svcBills: ServiceBill[];
+  saudas: Sauda[]; schedules: Schedule[]; dispatches: Dispatch[]; approvals: Approval[]; svcBills: ServiceBill[]; rates: RateEntry[];
   seq: { s: number; l: number; d: number; a: number; sv: number };
 }

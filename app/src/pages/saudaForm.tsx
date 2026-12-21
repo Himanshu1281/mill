@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { commit, S } from '../data/store';
 import {
-  B, BASIS, bagKg, blankSauda, byName, C, partyOpts, diffSauda, nextApprovalId, pendingEdit, perTruckT, TYPE,
+  B, BASIS, bagKg, blankSauda, byName, C, partyOpts, diffSauda, lastRate, nextApprovalId, pendingEdit, perTruckT, TYPE,
 } from '../data/logic';
 import type { BasisKey, Sauda, SaudaFields, SaudaType } from '../data/types';
 import { clone, f0, today } from '../lib/format';
@@ -25,6 +25,34 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
     return n;
   });
   const setItem = (i: number, patch: Partial<SaudaFields['items'][number]>) => set({ items: F.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) });
+  /* Rates filled in from the Rate Card (or the last sauda), by product: refilled when the party, date, product or basis
+     changes, unless the user has typed their own rate. Not on an edit: a booked sauda keeps its rates. */
+  const [auto, setAuto] = useState<Record<string, { rate: string; from: string }>>({});
+  const isAuto = (it: SaudaFields['items'][number]) => it.rate === '' || (auto[it.p] && String(it.rate) === auto[it.p].rate);
+  const fillItems = (items: SaudaFields['items'], party = F.party, date = F.date || '', force?: number) => {
+    if (ctx.edit) return items;
+    const got: typeof auto = {};
+    const out = items.map((it, j) => {
+      if (j !== force && !isAuto(it)) return it;
+      const r = lastRate(it.p, party, date, it.basis);
+      if (!r) return j === force || (auto[it.p] && String(it.rate) === auto[it.p].rate) ? { ...it, rate: '' } : it;
+      got[it.p] = { rate: String(r.rate), from: r.from };
+      return { ...it, rate: r.rate };
+    });
+    setAuto((a) => ({ ...a, ...got }));
+    return out;
+  };
+  useEffect(() => {
+    if (ctx.edit) return;
+    const items = fillItems(F.items);
+    if (items.some((it, j) => it !== F.items[j])) set({ items });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [F.party, F.date]);
+  const setItemFill = (i: number, patch: Partial<SaudaFields['items'][number]>) => {
+    const was = F.items[i], keep = !isAuto(was);
+    const items = F.items.map((it, j) => (j === i ? { ...it, ...patch } : it));
+    set({ items: keep ? items : fillItems(items, F.party, F.date || '', i) });
+  };
   const PG = !!ctx.page;
   const q = +F.qty || 0;
   const est = F.type === 'ton' ? '' : F.type === 'truck' ? `≈ ${f0(q * perTruckT(F))} t` : `= ${f0((q * bagKg(F)) / 1000)} t (${bagKg(F)} kg a bag)`;
@@ -129,9 +157,10 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
         <tbody>
           {F.items.length ? F.items.map((it, i) => (
             <tr key={i}>
-              <td><Combo noun="product" label="Item" value={it.p} options={sellable.map((p) => ({ v: p.id, t: p.name }))} onChange={(v) => setItem(i, { p: v })} /></td>
-              <td className="n"><input className="num" type="number" min={0} inputMode="decimal" value={it.rate} placeholder="0.00" aria-label="Rate" onChange={(e) => setItem(i, { rate: e.target.value })} /></td>
-              <td><select value={it.basis} aria-label="Rate basis" onChange={(e) => setItem(i, { basis: e.target.value as BasisKey })}>
+              <td><Combo noun="product" label="Item" value={it.p} options={sellable.map((p) => ({ v: p.id, t: p.name }))} onChange={(v) => setItemFill(i, { p: v })} /></td>
+              <td className="n"><input className="num" type="number" min={0} inputMode="decimal" value={it.rate} placeholder="0.00" aria-label="Rate" onChange={(e) => setItem(i, { rate: e.target.value })} />
+                {auto[it.p] && String(it.rate) === auto[it.p].rate ? <span className="note ratefrom">{auto[it.p].from}</span> : null}</td>
+              <td><select value={it.basis} aria-label="Rate basis" onChange={(e) => setItemFill(i, { basis: e.target.value as BasisKey })}>
                 {Object.entries(BASIS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></td>
               <td><button className="sm ghost" onClick={() => set({ items: F.items.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
             </tr>
@@ -143,7 +172,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
   const addRow = free.length ? (
     <div className="addrow">
       <Combo noun="product" label="Product to add" value={addPick} options={free.map((p) => ({ v: p.id, t: p.name }))} onChange={setAddP} style={{ maxWidth: 260 }} />
-      <button className="sm ghost" onClick={() => set({ items: [...F.items, { p: addPick, rate: '', basis: F.items[0]?.basis || '50kg' }] })}><Icon n="plus" />Add item</button>
+      <button className="sm ghost" onClick={() => set({ items: fillItems([...F.items, { p: addPick, rate: '', basis: F.items[0]?.basis || '50kg' }]) })}><Icon n="plus" />Add item</button>
     </div>
   ) : null;
   const remark = (
@@ -166,7 +195,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
         {F.party ? <div className="card pcard"><h3 className="ih"><Icon n="parties" />Party details</h3><PartyBox id={F.party} title={false} /></div> : null}
         <div className="card"><h3 className="ih"><Icon n="reports" />Deal</h3><div className="grid g3">{deal}</div>{terms}</div>
         <div className="card">
-          <div className="hd"><div><h3 className="ih"><Icon n="products" />Items</h3><span className="note">Base product rates only, entered by hand. Variant rates are worked out at loading and billing.</span></div></div>
+          <div className="hd"><div><h3 className="ih"><Icon n="products" />Items</h3><span className="note">Base product rates. The latest Rate Card rate for the party’s location (else the last sauda’s) is filled in; change it if needed. Variant rates are worked out at loading and billing.</span></div></div>
           {table}{addRow}
         </div>
         <div className="card">{remark}</div>
@@ -193,7 +222,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
         <div className="pbox"><PartyBox id={F.party} /></div>
         {terms}
         <h3 className="sub">Item-wise details</h3>
-        <p className="note">Base product rates only, entered by hand. Variant rates are worked out at loading and billing.</p>
+        <p className="note">Base product rates. The latest Rate Card rate for the party’s location (else the last sauda’s) is filled in; change it if needed. Variant rates are worked out at loading and billing.</p>
         {table}{addRow}{remark}
         {ctx.edit ? <label style={{ marginTop: 12 }}>Reason for change<input value={reason} placeholder="e.g. party wants Maida in the same truck" onChange={(e) => setReason(e.target.value)} /></label> : null}
       </div>

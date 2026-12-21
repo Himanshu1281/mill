@@ -33,6 +33,9 @@ const resetHooks: (() => void)[] = [];
 export const onReset = (f: () => void) => resetHooks.push(f);
 /** keepUi: fresh data from the server in the background, so list searches stay */
 export const replaceState = (next: State, keepUi = false) => {
+  /* data saved before a list existed (e.g. rates) starts it empty */
+  const e = empty() as unknown as Record<string, unknown>, n = next as unknown as Record<string, unknown>;
+  for (const k of Object.keys(e)) if (n[k] == null) n[k] = e[k];
   S = next;
   if (!keepUi) resetHooks.forEach((f) => f());
   commit();
@@ -40,5 +43,5 @@ export const replaceState = (next: State, keepUi = false) => {
 
 /** no data: before sign-in, and a new database */
 export function empty(): State {
-  return { cats: [], products: [], variants: [], parties: [], brokers: [], saudas: [], schedules: [], dispatches: [], approvals: [], svcBills: [], seq: { s: 101, l: 1, d: 1, a: 1, sv: 1 } };
+  return { cats: [], products: [], variants: [], parties: [], brokers: [], saudas: [], schedules: [], dispatches: [], approvals: [], svcBills: [], rates: [], seq: { s: 101, l: 1, d: 1, a: 1, sv: 1 } };
 }

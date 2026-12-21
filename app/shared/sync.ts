@@ -5,7 +5,7 @@
  */
 
 /** the State lists stored as collections */
-export const COLLS = ['products', 'variants', 'parties', 'brokers', 'saudas', 'schedules', 'dispatches', 'approvals', 'svcBills'] as const;
+export const COLLS = ['products', 'variants', 'parties', 'brokers', 'saudas', 'schedules', 'dispatches', 'approvals', 'svcBills', 'rates'] as const;
 export type Coll = (typeof COLLS)[number];
 
 export interface Seq { s: number; l: number; d: number; a: number; sv: number }

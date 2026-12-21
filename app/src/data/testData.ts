@@ -1,5 +1,5 @@
 import { addDays, today } from '../lib/format';
-import { bal, newDraft, overLift, pendSched, saveDispatch, schQty, seedSample, waSend } from './logic';
+import { bal, newDraft, overLift, pendSched, saveDispatch, schQty, seedSample, waSend, ALL_LOC, rateId } from './logic';
 import { seed } from './seed';
 import { commit, empty, replaceState, S } from './store';
 import type { Sauda, Schedule } from './types';
@@ -108,6 +108,13 @@ export function loadTestData() {
     S.svcBills.push({ id: 'SV-' + String(S.seq.sv++).padStart(3, '0'), date: addDays(-ago), party, remark: ago > 5 ? '' : 'Own wheat, grinding only',
       lines: [{ p: 'P9', q, rate: 50, name: 'Grinding', g: 5 }] });
   }
+  /* Rate Card: a week of rates for all locations, and a dearer rate for Dehradun */
+  const base: [string, number][] = [['P1', 1540], ['P2', 1480], ['P3', 1600], ['P4', 1720], ['P10', 1780], ['P5', 1650], ['P6', 1680], ['P7', 1500], ['P8', 900]];
+  for (const ago of [7, 3, 0]) for (const [p, r] of base) {
+    const date = addDays(-ago), rate = r + (ago === 7 ? -20 : ago === 3 ? 0 : 15);
+    S.rates.push({ id: rateId(date, ALL_LOC, p), date, loc: ALL_LOC, p, rate, basis: '50kg', by: 'Sagar', at: Date.now() - ago * 864e5 });
+  }
+  for (const [p, r] of base.slice(0, 4)) S.rates.push({ id: rateId(addDays(-1), 'Dehradun', p), date: addDays(-1), loc: 'Dehradun', p, rate: r + 40, basis: '50kg', by: 'Sagar', at: Date.now() - 864e5 });
   commit();
   return { saudas: S.saudas.length, schedules: S.schedules.length, dispatches: S.dispatches.length, today: today() };
 }
