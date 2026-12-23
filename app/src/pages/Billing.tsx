@@ -158,6 +158,8 @@ function BillDoc({ b }: { b: Bill }) {
   const buyer = partyLine(b.party), cons = partyLine(b.shipTo);
   const tax = b.kind === 'tax', inter = b.igst > 0 || (!b.cgst && stateCode(co.gstin, co.state) !== buyer.code);
   const taxAmt = b.igst + b.cgst + b.sgst;
+  /* IRN, Ack no., Ack date and QR code: their place is kept from the start, and filled when the portal gives them */
+  const einv = tax && (!!b.irn || !!b.qr || needsIrn(b, buyer.gstin));
   const pt = (t: string, p: ReturnType<typeof partyLine>) => (
     <div className="bd-party"><span className="bd-lbl">{t}</span><b>{p.name}</b>{p.addr ? <div>{p.addr}</div> : null}{p.phone ? <div>Ph: {p.phone}</div> : null}
       {p.gstin ? <div>GSTIN/UIN : {p.gstin}</div> : null}{p.pan ? <div>PAN/IT No : {p.pan}</div> : null}
@@ -166,12 +168,13 @@ function BillDoc({ b }: { b: Bill }) {
   const cell = (k: string, v?: string) => <div className="bd-cell"><span className="bd-lbl">{k}</span><b>{v || ''}</b></div>;
   return (
     <div className="billdoc">
-      <div className="bd-top">
+      <div className={'bd-top' + (einv ? ' einv' : '')}>
         {img?.logo ? <img src={img.logo} alt="" className="bd-logo" /> : <span />}
         <h2>{KIND[b.kind]}</h2>
-        {b.qr ? <span className="bd-qr"><span>e-Invoice</span><Qr text={b.qr} size="38mm" label="e-Invoice QR code" /></span> : <span />}
+        {einv ? <span className="bd-qr"><span>e-Invoice</span>{b.qr ? <Qr text={b.qr} size="42mm" label="e-Invoice QR code" /> : <span className="bd-noqr">QR code comes with the IRN</span>}</span> : <span />}
+        {einv ? <div className="bd-irn">
+          <span>IRN</span><b>: {b.irn || ''}</b><span>Ack No.</span><b>: {b.ack || ''}</b><span>Ack Date</span><b>: {b.ackAt ? dotDate(b.ackAt.slice(0, 10)) : ''}</b></div> : null}
       </div>
-      {b.irn ? <div className="bd-irn"><span>IRN</span><b>{b.irn}</b><span>Ack No.</span><b>{b.ack || '—'}</b><span>Ack Date</span><b>{stamp(b.ackAt)}</b></div> : null}
       <div className="bd-grid">
         <div className="bd-left">
           <div className="bd-co"><b>{co.name}</b><div className="pre">{co.addr}</div>

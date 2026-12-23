@@ -748,7 +748,10 @@ label.chk{font-weight:500}
 /* e-invoice block and QR on the Tax Invoice; the e-way bill page */
 .bd-qr{display:flex;flex-direction:column;align-items:center;justify-self:end;font-size:12px;gap:2px}
 .bd-qr svg{display:block}
-.bd-irn{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;padding:8px 10px;border-bottom:1px solid #555}
+.bd-top.einv{grid-template-rows:auto 1fr}
+.bd-top.einv .bd-qr{grid-area:1/3/3/4}
+.bd-noqr{display:flex;align-items:center;justify-content:center;text-align:center;width:42mm;height:42mm;padding:10px;border:1px dashed #999;color:#666}
+.bd-irn{grid-area:2/1/3/3;align-self:end;display:grid;grid-template-columns:auto 1fr;gap:2px 14px;padding-right:20px}
 .bd-irn b{word-break:break-all}
 .ewaypage{margin-top:20px}
 .ewaydoc h4{margin:0;padding:6px 10px;background:#eee;border-top:1px solid #555;border-bottom:1px solid #555;font-size:13px}
@@ -765,6 +768,7 @@ label.chk{font-weight:500}
 @media (max-width:640px){.permtab td,.permtab th{padding:7px 4px}.permtab th.c,.permtab td.c{width:44px}.permtab .permall{font-size:11px}}
 @media print{
  body.print-doc .ewaypage{display:none}
+ .bd-noqr{visibility:hidden}
  body.print-eway .billpage{display:none}
  body.print-eway .ewaypage{display:block;margin:0}
 }
