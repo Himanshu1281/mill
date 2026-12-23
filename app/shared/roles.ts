@@ -5,33 +5,80 @@
  * can't get a reset email, the admin sets a new password instead.
  */
 
-export const ROLES = ['admin', 'manager', 'sales', 'dispatch', 'accounts'] as const;
+export const ROLES = ['admin', 'manager', 'sales1', 'sales2', 'dispatch', 'accounts'] as const;
 export type Role = (typeof ROLES)[number];
 
-export const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', manager: 'Manager', sales: 'Sales', dispatch: 'Dispatch', accounts: 'Accounts' };
-export const ROLE_NOTE: Record<Role, string> = {
-  admin: 'Everything, and makes users',
-  manager: 'Everything except users, approves saudas and edits',
-  sales: 'Saudas, loading schedules and the sales masters',
-  dispatch: 'Loading schedules, dispatch, billing and service bills',
-  accounts: 'Dispatch summary, billing, service bills and parties',
-};
-
-/** the pages (route names) each role can open; '*' = all */
-const ALL_BUT_USERS = '*-users';
-export const PAGES: Record<Role, string[] | '*' | typeof ALL_BUT_USERS> = {
-  admin: '*',
-  manager: ALL_BUT_USERS,
-  sales: ['dashboard', 'charts', 'sauda', 'sauda-new', 'schedule', 'schedule-new', 'schedule-view', 'rates', 'products', 'category-master', 'service-master', 'parties', 'party-new', 'brokers'],
-  dispatch: ['dashboard', 'charts', 'schedule', 'schedule-new', 'schedule-view', 'dispatch', 'dispatch-new', 'dispatch-view', 'services', 'service-new', 'service-edit', 'service-view', 'bills', 'bill-view'],
-  accounts: ['dashboard', 'charts', 'dispatch', 'dispatch-view', 'services', 'service-new', 'service-edit', 'service-view', 'bills', 'bill-view', 'parties', 'party-new'],
-};
-export const canOpen = (role: Role | undefined, page: string) => {
-  /* no role: an API from before roles, where everyone could open everything */
-  const p = PAGES[role || 'admin'];
-  return p === '*' || (p === ALL_BUT_USERS ? page !== 'users' : p.includes(page));
-};
+export const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', manager: 'Manager', sales1: 'Sales 1', sales2: 'Sales 2', dispatch: 'Dispatch', accounts: 'Accounts' };
 export const isRole = (x: unknown): x is Role => typeof x === 'string' && (ROLES as readonly string[]).includes(x);
+/** The role saved on a member. None: made before roles, an admin. 'sales': from before it was split, now Sales 1. Anything unknown gets the least. */
+export const toRole = (x: unknown): Role => (x === undefined || x === null || x === '' ? 'admin' : isRole(x) ? x : x === 'sales' ? 'sales1' : 'sales2');
+
+/* ---------- permissions: what each role may do in each part of the software ----------
+   The admin ticks these on the Users page (Edit on a role). They are kept in Firestore, meta/roles; a role not saved
+   there uses DEFAULT_PERMS. The admin always has everything, and only the admin opens Users. */
+export type Act = 'create' | 'edit' | 'view';
+export const ACTS: Act[] = ['create', 'edit', 'view'];
+export const MODULES = [
+  { k: 'dashboard', label: 'Booking dashboard', acts: ['view'] },
+  { k: 'charts', label: 'Day charts', acts: ['view'] },
+  { k: 'rates', label: 'Rate card', acts: ['edit', 'view'], note: "Edit sets today's rates" },
+  { k: 'sauda', label: 'Sauda booking', acts: ['create', 'edit', 'view'], note: 'New saudas and edits still go for approval' },
+  { k: 'schedule', label: 'Loading schedule', acts: ['create', 'edit', 'view'] },
+  { k: 'dispatch', label: 'Dispatch summary', acts: ['create', 'edit', 'view'] },
+  { k: 'services', label: 'Service summary', acts: ['create', 'edit', 'view'] },
+  { k: 'bills', label: 'Billing', acts: ['create', 'edit', 'view'], note: 'Edit: IRN and e-way bill numbers' },
+  { k: 'approvals', label: 'Approvals', acts: ['edit', 'view'], note: 'Edit: approve or reject' },
+  { k: 'products', label: 'Products, variants & categories', acts: ['create', 'edit', 'view'] },
+  { k: 'service-master', label: 'Service master', acts: ['create', 'edit', 'view'] },
+  { k: 'parties', label: 'Parties', acts: ['create', 'edit', 'view'] },
+  { k: 'companies', label: 'Company master', acts: ['create', 'edit', 'view'] },
+  { k: 'brokers', label: 'Brokers', acts: ['create', 'edit', 'view'] },
+] as const satisfies readonly { k: string; label: string; acts: readonly Act[]; note?: string }[];
+export type Module = (typeof MODULES)[number]['k'];
+export type Perms = Record<Module, Act[]>;
+/** Edit also covers deleting. A module left out of a role's list: no access. */
+const ALL: Act[] = ['create', 'edit', 'view'], SEE: Act[] = ['view'];
+/** a full, valid permission set from whatever was given: only real modules and actions, and create or edit always brings view */
+export const cleanPerms = (x: unknown): Perms => Object.fromEntries(MODULES.map((m) => {
+  const got = (x as Record<string, unknown> | null)?.[m.k];
+  const on = ACTS.filter((a) => (m.acts as readonly Act[]).includes(a) && Array.isArray(got) && got.includes(a));
+  return [m.k, on.length && !on.includes('view') ? [...on, 'view'] : on];
+})) as Perms;
+const SALES = { dashboard: SEE, charts: SEE, rates: ALL, sauda: ALL, schedule: ALL, products: ALL, 'service-master': ALL, parties: ALL, brokers: ALL };
+export const DEFAULT_PERMS: Record<Role, Perms> = {
+  admin: cleanPerms(Object.fromEntries(MODULES.map((m) => [m.k, ALL]))),
+  manager: cleanPerms(Object.fromEntries(MODULES.map((m) => [m.k, ALL]))),
+  sales1: cleanPerms(SALES),
+  sales2: cleanPerms(SALES),
+  dispatch: cleanPerms({ dashboard: SEE, charts: SEE, schedule: ALL, dispatch: ALL, services: ALL, bills: ALL }),
+  accounts: cleanPerms({ dashboard: SEE, charts: SEE, dispatch: SEE, services: ALL, bills: ALL, parties: ALL }),
+};
+export type AllPerms = Record<Role, Perms>;
+/** the saved permissions over the defaults; the admin's can't be changed */
+export const allPerms = (saved: unknown): AllPerms => Object.fromEntries(ROLES.map((r) => {
+  const s = (saved as Record<string, unknown> | null | undefined)?.[r];
+  return [r, r !== 'admin' && s ? cleanPerms(s) : DEFAULT_PERMS[r]];
+})) as AllPerms;
+
+/** who is asking: their role and its permissions as they are now */
+export type Who = { role: Role; perms?: Perms } | null | undefined;
+/** may this person do this? No one known yet: an API from before roles, where everyone could do everything. */
+export const mayDo = (who: Who, m: Module, a: Act) => !who || who.role === 'admin' || (who.perms || DEFAULT_PERMS[who.role])[m].includes(a);
+/** approves or rejects, closes a sauda someone else asked to close, or corrects a dispatch after its window */
+export const decides = (who: Who) => mayDo(who, 'approvals', 'edit');
+
+/** what each page (route name) needs: any one of the actions */
+const PAGE: Record<string, [Module, ...Act[]]> = {
+  'sauda-new': ['sauda', 'create'], 'schedule-new': ['schedule', 'create'], 'schedule-view': ['schedule', 'view'],
+  'dispatch-new': ['dispatch', 'create', 'edit'], 'dispatch-view': ['dispatch', 'view'],
+  'service-new': ['services', 'create'], 'service-edit': ['services', 'edit'], 'service-view': ['services', 'view'],
+  'bill-view': ['bills', 'view'], 'party-new': ['parties', 'create'], 'category-master': ['products', 'view'],
+};
+export const canOpen = (who: Who, page: string) => {
+  if (page === 'users') return !who || who.role === 'admin';
+  const [m, ...acts] = PAGE[page] || [MODULES.some((x) => x.k === page) ? (page as Module) : 'dashboard', 'view' as Act];
+  return acts.some((a) => mayDo(who, m, a));
+};
 
 /** short login IDs are kept in Firebase as id@LOGIN_DOMAIN */
 export const LOGIN_DOMAIN = 'login.millsales';
@@ -49,22 +96,10 @@ export const PW_MIN = 6;
 export interface Member {
   email: string; login: string; name: string; role: Role;
   disabled?: boolean; at?: string; by?: string;
+  /** GET /api/me and /api/state only: what the role may do now, and whether the e-invoice service is linked */
+  perms?: Perms; einv?: boolean;
 }
 /** POST /api/users: make a user */
 export interface NewUser { login: string; name: string; role: Role; password: string }
 /** POST /api/users/update: change a user; only the fields given change */
 export interface UserPatch { email: string; name?: string; role?: Role; password?: string; disabled?: boolean }
-
-/** What each role may save through POST /api/sync: a list of shared/sync.ts COLLS, or 'cats' (categories).
-    Admin and manager save anything. It follows the pages each role can open (PAGES), plus what those pages change on the side:
-    a schedule can add a quantity approval, a dispatch marks its schedules Dispatched. */
-export const WRITES: Record<Role, '*' | readonly string[]> = {
-  admin: '*',
-  manager: '*',
-  sales: ['saudas', 'schedules', 'approvals', 'products', 'variants', 'parties', 'brokers', 'cats', 'rates'],
-  dispatch: ['schedules', 'dispatches', 'svcBills', 'approvals', 'bills'],
-  accounts: ['dispatches', 'svcBills', 'parties', 'bills'],
-};
-export const canWrite = (role: Role, what: string) => { const w = WRITES[role]; return w === '*' || w.includes(what); };
-/** only these roles approve or reject (Approvals page), change a booked sauda, or correct a dispatch after its window */
-export const decides = (role: Role) => role === 'admin' || role === 'manager';

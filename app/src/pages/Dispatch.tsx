@@ -3,16 +3,14 @@ import { commit, S, useStore } from '../data/store';
 import {
   overLift,
   B, bal, BASIS, C, calc, defaultDraft, EDIT_HOURS, editLeft, newDraft, P, partyOpts, pName, sampleDraft, saveDispatch, TYPE, qtyText, V,
-  billName, billRows, MILL, myName, senderOf, toggleSchedule, waSend, waText, dispatchDiff, nextApprovalId, releaseSchedules,
+  billRows, MILL, myName, senderOf, toggleSchedule, waSend, waText, dispatchDiff, nextApprovalId, releaseSchedules,
 } from '../data/logic';
 import { isAdminLogin } from './Approvals';
-import { getMe } from '../data/me';
-import { canWrite } from '../../shared/roles';
 import { billingDialog } from './Billing';
 import { billsOf, KIND } from '../data/billing';
 import type { Dispatch, DispatchDraft, DraftLine, WaTo } from '../data/types';
 import { clone, dt, f0, f2, f3, phoneOk, r2, today } from '../lib/format';
-import { can, go, goBack } from '../lib/router';
+import { can, go, goBack, may } from '../lib/router';
 import { BackBtn } from '../ui/Back';
 import { RecIds, SaudaIds } from './Sauda';
 import { Combo } from '../ui/Combo';
@@ -94,7 +92,7 @@ export function DispatchList() {
             return [x.id, x.state || 'Final', dt(x.date), C(x.party).name, C(x.draft.billTo).name, x.truck, x.sauda, x.sch || '', x.bags, x.weight, r2(c.toPay), r2(c.frAdd), r2(c.bill), c.cd, x.grand, c.receive, x.draft.driver || '', x.draft.driverPh || '',
               waSentText(x), createdText(x), x.draft.maker || '', x.draft.checker || ''];
           })} />
-        {can('dispatch-new') ? <button onClick={() => dispOpen()}><Icon n="plus" />Create New Dispatch</button> : null}
+        {may('dispatch', 'create') ? <button onClick={() => dispOpen()}><Icon n="plus" />Create New Dispatch</button> : null}
       </PageHead>
       <ListPage k="dispatch" ph="Search dispatches by number, party, truck or sauda…" title="Dispatches" what="dispatches" ncol={13} empty="No dispatches yet." items={items}
         note={`Drafts change nothing until made final. A final dispatch can be corrected for ${EDIT_HOURS} hours after it is saved.`}
@@ -573,11 +571,11 @@ export function DispatchView({ id }: { id: string }) {
           </>
         ) : (
           <>
-            {can('dispatch-new') && !gone ? <button className="ghost" disabled={left <= 0} title={left <= 0 ? `Corrections are allowed for ${EDIT_HOURS} hours after saving` : undefined}
+            {may('dispatch', 'edit') && !gone ? <button className="ghost" disabled={left <= 0} title={left <= 0 ? `Corrections are allowed for ${EDIT_HOURS} hours after saving` : undefined}
               onClick={() => billsOf(x.id).length ? toast(`Dispatch ${x.id} is billed (${billsOf(x.id).map((b) => b.no).join(', ')}). Delete its bill first, then correct.`, 'err') : dispOpen(x.id)}><Icon n="pencil" />{left === Infinity ? 'Correct' : left > 0 ? `Correct (${leftText(left)} left)` : 'Correction window closed'}</button> : null}
             {!gone && can('bills') ? (billsOf(x.id).length
               ? billsOf(x.id).map((b) => <button key={b.id} onClick={() => go('bill-view/' + b.id)}><Icon n="reports" />{KIND[b.kind]} {b.no}</button>)
-              : <button onClick={() => billingDialog(x)}><Icon n="reports" />Billing</button>) : null}
+              : may('bills', 'create') ? <button onClick={() => billingDialog(x)}><Icon n="reports" />Billing</button> : null) : null}
             {gone ? null : <button className="ghost" onClick={() => waDialog(x)}><Icon n="send" />Send on WhatsApp</button>}
             {isAdminLogin() && !gone ? <button className="danger" onClick={() => cancelDispatch(x)}><Icon n="x" />Cancel dispatch</button> : null}
           </>
@@ -600,7 +598,7 @@ export function DispatchView({ id }: { id: string }) {
       </div>
       <div className="card billcard">
         <div className="hd noprint"><div><h3 className="ih" style={{ margin: 0 }}><Icon n="reports" />Dispatch Summary</h3><span className="note">As sent to the party on WhatsApp. Print Dispatch Summary prints only this sheet.</span><span className="note phone-only">Swipe sideways to see the whole summary.</span></div>
-          {x.state !== 'Cancelled' && (can('dispatch-new') || canWrite(getMe()?.role || 'admin', 'dispatches')) ? <button className="ghost sm" onClick={() => senderDialog(x)}><Icon n="pencil" />Edit sender's name</button> : null}</div>
+          {x.state !== 'Cancelled' && (can('dispatch-new') || may('bills', 'create') || may('bills', 'edit')) ? <button className="ghost sm" onClick={() => senderDialog(x)}><Icon n="pencil" />Edit sender's name</button> : null}</div>
         <div className="scroll"><BillSheet x={x} /></div>
       </div>
       <div className="card sumcard">
@@ -660,7 +658,7 @@ function Sheet({ x }: { x: Dispatch }) {
         <thead><tr><th>Particulars</th><th>Bag weight</th><th>Katte</th><th>Sauda rate</th><th>Rate / unit</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead>
         <tbody>
           {c.lines.filter((l) => !l.smp).map((l, i) => (
-            <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{billName(l.v)}{c.sds.length > 1 ? ` (${l.sx?.id || d.sauda})` : ''}<EdTag l={l} /></td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.base)}</td><td className="n">{f3(l.rpu)}</td>
+            <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{l.v.name}{c.sds.length > 1 ? ` (${l.sx?.id || d.sauda})` : ''}<EdTag l={l} /></td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.base)}</td><td className="n">{f3(l.rpu)}</td>
               <td className="n">{l.rg != null ? f3(l.rg) : ''}</td><td className="n">{f3(l.fpb)}</td><td className="n">{f3(l.net)}</td><td className="n">{f2(l.amt)}</td></tr>
           ))}
           {c.svc.map((s, i) => <tr key={'s' + i}><td>{P(s.p).name} (service)</td><td colSpan={7}></td><td className="n">{f2(s.amt)}</td></tr>)}
@@ -672,7 +670,7 @@ function Sheet({ x }: { x: Dispatch }) {
           <thead><tr><th>Sample items</th><th>Bag weight</th><th>Quantity</th><th>Rate</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead>
           <tbody>
             {smpS.map((l, i) => (
-              <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{billName(l.v)}<EdTag l={l} /></td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f3(l.rpu)}</td>
+              <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{l.v.name}<EdTag l={l} /></td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f3(l.rpu)}</td>
                 <td className="n">{l.rg != null ? f3(l.rg) : ''}</td><td className="n">{f3(l.fpb)}</td><td className="n">{f3(l.net)}</td><td className="n">{f2(l.amt)}</td></tr>
             ))}
             <tr><td><b>Total weight</b></td><td className="n"><b>{f2(tot(smpS).wt)}</b></td><td className="n">{f0(tot(smpS).bags)}</td><td colSpan={4}></td><td className="n"><b>{f2(tot(smpS).amt)}</b></td></tr>

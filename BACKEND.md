@@ -84,3 +84,20 @@ If two people save the same new number (say both book `S-1048`) at the same mome
 - Against the Firebase emulators (no real data touched): uncomment the three emulator lines, run `firebase emulators:start --only auth,firestore --project demo-mill`, then `npx netlify-cli dev`. Add a user in the emulator UI at http://localhost:4000. The emulators need **Java 21+**.
 
 `npm run typecheck` (in `app/`) checks both the app and the API.
+
+## E-invoice and e-way bill (IRN, QR code)
+
+Tax Invoices are registered on the government portal through a GST Suvidha Provider: `POST /api/einvoice`, using ClearTax's
+government-format API (`/einv/v1/govt/api/Invoice/`). Two environment variables on the Netlify site turn it on:
+
+- `EINVOICE_URL`: the provider's address (its sandbox first, then live)
+- `EINVOICE_TOKEN`: the provider's auth token. A secret: never with a `VITE_` prefix
+
+Until both are set, the IRN, QR text and e-way bill number are typed on the bill (IRN / e-way details).
+The rules and the invoice format are in `app/shared/einvoice.ts`.
+
+## Permissions
+
+What each role can create, edit and view is set by the admin on the Users page and kept in Firestore, `meta/roles`.
+The defaults and the module list are in `app/shared/roles.ts`; the API checks every save against them.
+Users with the old role `sales` count as Sales 1.

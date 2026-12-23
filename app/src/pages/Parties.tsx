@@ -4,7 +4,7 @@ import type { Party } from '../data/types';
 import { f0, phoneOk, uniq } from '../lib/format';
 import { blockedDialog, confirmDialog, Dash, FormBody, Icon, openDialog, PageHead, Tag, toast, updateDialog, usageText, type FormOpts } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
-import { go } from '../lib/router';
+import { go, may } from '../lib/router';
 import { useState } from 'react';
 
 /* Katte rate override by bag size (kg → key in quintals) */
@@ -171,12 +171,12 @@ export default function Parties() {
         <td>{c.payDays ? c.payDays + ' days' : <Dash />}{c.cd ? <div className="note">CD {c.cd}% in {c.cdDays || '—'} days</div> : null}</td><td className="n">{c.gst}</td>
         <td>{Object.keys(c.katte).length ? Object.entries(c.katte).map(([w, r]) => `${f0(+w * 100)} kg: ₹${r}`).join(', ') : <span className="note">Product default</span>}</td>
         <td className="r"><div className="row">
-          <button className="sm ghost" onClick={() => partyDialog(C(c.id))}><Icon n="pencil" />Edit</button>
-          <button className="sm danger" onClick={() => usage(c.id) ? blockedDialog("Can't delete this party",
+          {may('parties', 'edit') ? <button className="sm ghost" onClick={() => partyDialog(C(c.id))}><Icon n="pencil" />Edit</button> : null}
+          {may('parties', 'edit') ? <button className="sm danger" onClick={() => usage(c.id) ? blockedDialog("Can't delete this party",
             `${c.name} is on ${usage(c.id)}, so it can't be deleted: those records keep their party. You can still edit it.`) : confirmDialog({
             title: 'Delete Party', text: `Are you sure you want to delete party "${c.name}"? This action cannot be undone.`,
             onOk: () => { S.parties = S.parties.filter((x) => x.id !== c.id); commit(); toast(`Party ${c.name} deleted`); },
-          })}><Icon n="trash" />Delete</button>
+          })}><Icon n="trash" />Delete</button> : null}
         </div></td>
       </tr>
     ),
@@ -188,7 +188,7 @@ export default function Parties() {
           rows={() => S.parties.map((c) => [c.name, c.nick || '', c.gstin || '', partyPan(c), partyState(c), c.loc, c.addr, c.phone || '', c.phone2 || '', c.phone3 || '', c.contact || '', c.contactPh || '',
             c.accountant || '', c.accountantPh || '', c.owners || '', c.payDays ?? '', c.cd ?? '', c.cdDays ?? '', c.gstin ? 'Registered' : 'Unregistered', c.gst,
             ...KATTE.map(([, q]) => c.katte?.[q] ?? ''), (c.places || []).map((p) => [p.addr, p.loc, p.state].filter(Boolean).join(', ')).join('; ')])}
-          imp={(recs) => {
+          imp={!may('parties', 'create') ? undefined : (recs) => {
             let n = 0, sk = 0, bad = 0;
             for (const r of recs) {
               const name = r['party name'] || r['party'];
@@ -207,7 +207,7 @@ export default function Parties() {
             }
             return `Imported ${n} part${n === 1 ? 'y' : 'ies'}${sk ? `; ${sk} skipped (already there or no name)` : ''}${bad ? `; ${bad} with a wrong GSTIN left out` : ''}`;
           }} />
-        <button onClick={() => partyDialog(null)}><Icon n="plus" />Create New Party</button>
+        {may('parties', 'create') ? <button onClick={() => partyDialog(null)}><Icon n="plus" />Create New Party</button> : null}
       </PageHead>
       <ListPage k="parties" ph="Search parties by name, nickname, phone, GSTIN, PAN or location…" title="Parties" what="parties" ncol={9} empty="No parties yet." items={items}
         note="GST % is applied only to taxable items. Party katte rate wins over the product default; not kept at broker level."

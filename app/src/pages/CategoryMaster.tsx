@@ -1,5 +1,5 @@
 import { commit, S, useStore } from '../data/store';
-import { go } from '../lib/router';
+import { go, may } from '../lib/router';
 import { blockedDialog, confirmDialog, formDialog, Icon, PageHead, toast } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
@@ -51,8 +51,8 @@ export default function CategoryMaster() {
           <td>{ps.length ? ps.map((p) => p.name).join(', ') : <span className="note">None yet</span>}</td>
           <td className="n">{ps.length}</td>
           <td className="r"><div className="row">
-            <button className="sm ghost" onClick={() => catForm(c)}><Icon n="pencil" />Edit</button>
-            <button className="sm danger" aria-label={`Delete ${c}`} onClick={() => delCat(c)}><Icon n="trash" />Delete</button>
+            {may('products', 'edit') ? <button className="sm ghost" onClick={() => catForm(c)}><Icon n="pencil" />Edit</button> : null}
+            {may('products', 'edit') ? <button className="sm danger" aria-label={`Delete ${c}`} onClick={() => delCat(c)}><Icon n="trash" />Delete</button> : null}
           </div></td>
         </tr>
       ),
@@ -63,7 +63,7 @@ export default function CategoryMaster() {
       <PageHead title="Category master" lead="Product categories, e.g. Atta, Maida.">
         <IOButtons name="categories" what="categories" head={['Category', 'Products']}
           rows={() => prodCats().map((c) => [c, catCount(c)])}
-          imp={(recs) => {
+          imp={!may('products', 'create') ? undefined : (recs) => {
             let n = 0, sk = 0;
             for (const r of recs) {
               const name = (r['category'] || '').trim();
@@ -74,7 +74,7 @@ export default function CategoryMaster() {
             return `Imported ${n} categor${n === 1 ? 'y' : 'ies'}${sk ? `; ${sk} skipped (already there or no name)` : ''}`;
           }} />
         <button className="ghost" onClick={() => go('products')}><Icon n="products" />Products</button>
-        <button onClick={() => catForm(null)}><Icon n="plus" />Create New Category</button>
+        {may('products', 'create') ? <button onClick={() => catForm(null)}><Icon n="plus" />Create New Category</button> : null}
       </PageHead>
       <ListPage k="catmaster" ph="Search categories or products…" title="Categories" what="categories" ncol={4} empty="No categories yet." items={items}
         head={<tr><th>Category</th><th>Products in it</th><th className="n">Count</th><th className="r">Actions</th></tr>} />

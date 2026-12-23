@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { getMe } from '../data/me';
-import { canOpen } from '../../shared/roles';
+import { canOpen, mayDo, type Act, type Module } from '../../shared/roles';
 import { S } from '../data/store';
 
 /* Hash routes (#sauda, #schedule-view/L-0412 …) so the built site works on any static host. */
@@ -37,10 +37,10 @@ note();
 addEventListener('hashchange', note);
 /** where Back goes from here: the last page before this one that can be opened, else the fallback */
 export const backTarget = (fallback: string) => {
-  const cur = here(), role = getMe()?.role;
+  const cur = here(), me = getMe();
   for (let i = trail.length - 2; i >= 0; i--) {
     const h = trail[i];
-    if (h !== cur && !FORM.test(h) && canOpen(role, h.split('/')[0])) return h;
+    if (h !== cur && !FORM.test(h) && canOpen(me, h.split('/')[0])) return h;
   }
   return fallback;
 };
@@ -62,4 +62,6 @@ export const backLabel = (h: string) => {
 };
 
 /** can the signed-in person open this page (by its route key)? */
-export const can = (page: string) => canOpen(getMe()?.role, page);
+export const can = (page: string) => canOpen(getMe(), page);
+/** may the signed-in person create, edit or view in this part of the software? (Users page → what each role can do) */
+export const may = (m: Module, a: Act) => mayDo(getMe(), m, a);

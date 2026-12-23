@@ -745,3 +745,25 @@ label.chk{font-weight:500}
  table.dc .st2{left:32px}
  table.dc td.dc-party{min-width:96px;max-width:120px;font-size:12px}
 }
+/* e-invoice block and QR on the Tax Invoice; the e-way bill page */
+.bd-qr{display:flex;flex-direction:column;align-items:center;justify-self:end;font-size:12px;gap:2px}
+.bd-qr svg{display:block}
+.bd-irn{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;padding:8px 10px;border-bottom:1px solid #555}
+.bd-irn b{word-break:break-all}
+.ewaypage{margin-top:20px}
+.ewaydoc h4{margin:0;padding:6px 10px;background:#eee;border-top:1px solid #555;border-bottom:1px solid #555;font-size:13px}
+.billdoc.ewaydoc th{width:230px;text-align:left;border-bottom:1px solid #ccc}
+.billdoc.ewaydoc td{border-bottom:1px solid #ccc;word-break:break-word}
+/* permissions table */
+.permtab td,.permtab th{padding:8px 10px}
+.permtab th.c,.permtab td.c{text-align:center;width:84px}
+.permtab input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;margin:0}
+.permtab .permall{display:inline-flex;flex-direction:column;align-items:center;gap:6px;font-weight:600}
+.tot .tcsrow span:last-child{display:flex;gap:6px}
+.tot .tcsrow select{width:64px}.tot .tcsrow input.num{width:110px}
+@media (max-width:640px){.permtab td,.permtab th{padding:7px 4px}.permtab th.c,.permtab td.c{width:54px}}
+@media print{
+ body.print-doc .ewaypage{display:none}
+ body.print-eway .billpage{display:none}
+ body.print-eway .ewaypage{display:block;margin:0}
+}

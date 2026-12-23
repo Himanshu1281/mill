@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import logo from './assets/zryth.webp';
-import { useRoute } from './lib/router';
+import { can, useRoute } from './lib/router';
 import { useStore } from './data/store';
 import { alerts, pend } from './data/logic';
 import { closeAllDialogs, DialogHost, Icon, ToastHost } from './ui/kit';
@@ -84,11 +84,13 @@ function SaveBadge() {
 
 /* a page the signed-in role may not open */
 function NoAccess({ role }: { role: string }) {
+  /* the first page this login can open */
+  const first = NAV.flatMap(([, ls]) => ls).find(([key]) => can(key));
   return (
     <div className="card">
       <h3 className="ih"><Icon n="lock" />No access</h3>
       <p className="note">Your role ({role}) can't open this page. Ask the admin if you need it.</p>
-      <button onClick={() => { location.hash = '#dashboard'; }}>Go to the dashboard</button>
+      {first ? <button onClick={() => { location.hash = '#' + first[0]; }}>Go to {first[1]}</button> : null}
     </div>
   );
 }
@@ -119,7 +121,7 @@ export default function App() {
           <button className="plain sm side-x" aria-label="Close menu" onClick={() => setMenu(false)}><Icon n="x" /></button>
         </div>
         <nav className="navscroll" aria-label="Main">
-          {NAV.map(([g, all]) => [g, all.filter(([key]) => canOpen(role, key))] as const).filter(([, ls]) => ls.length).map(([g, ls]) => (
+          {NAV.map(([g, all]) => [g, all.filter(([key]) => canOpen(me, key))] as const).filter(([, ls]) => ls.length).map(([g, ls]) => (
             <div className="sec" key={g}>
               <h3 className="grp">{g}</h3>
               <ul>
@@ -152,7 +154,7 @@ export default function App() {
           </div>
         </header>
         <main>
-          {canOpen(role, k || 'dashboard') ? <Page k={k} arg={arg} /> : <NoAccess role={role ? ROLE_LABEL[role] : '—'} />}
+          {canOpen(me, k || 'dashboard') ? <Page k={k} arg={arg} /> : <NoAccess role={role ? ROLE_LABEL[role] : '—'} />}
           <p className="byline">Mill sales · built by <img src={logo} alt="Zryth" /></p>
         </main>
       </div>

@@ -3,7 +3,7 @@ import { commit, S, useStore } from '../data/store';
 import { ALL_LOC, BASIS, cardRate, convRate, myName, prevCard, rateId, rateLocs } from '../data/logic';
 import type { BasisKey, Product, RateEntry } from '../data/types';
 import { dt, f2, today } from '../lib/format';
-import { can } from '../lib/router';
+import { may } from '../lib/router';
 import { Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
 import { downloadCsv } from '../ui/ListPage';
 
@@ -46,7 +46,7 @@ export default function RateCard() {
   const [q, setQ] = useState('');
   const [ed, setEd] = useState<Record<string, EditRow> | null>(null);
   const isToday = date === today();
-  const mayEdit = can('rates');
+  const mayEdit = may('rates', 'edit');
   const locs = rateLocs();
   const ql = q.trim().toLowerCase();
   const prods = S.products.filter((p) => p.cat !== 'Services' && (!ql || `${p.name} ${p.hsn || ''} ${p.cat || ''}`.toLowerCase().includes(ql)));

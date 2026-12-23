@@ -5,14 +5,14 @@ import type { ServiceBill, WaTo } from '../data/types';
 import { clone, dt, f2, r2, today } from '../lib/format';
 import { Combo } from '../ui/Combo';
 import { confirmDialog, DL, Icon, openDialog, PageHead, toast } from '../ui/kit';
-import { can, go, goBack } from '../lib/router';
+import { can, go, goBack, may } from '../lib/router';
 import { BackBtn } from '../ui/Back';
 import { svcList } from './ServiceMaster';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
 /* Services (e.g. Grinding) are billed apart from the dispatch: their own bill, quantity × rate or a fixed amount, GST per service. */
 const services = svcList;
-export const svcCalc = (b: Pick<ServiceBill, 'lines'>) => {
+export const svcCalc = (b: Pick<ServiceBill, 'lines' | 'tcs' | 'tcsType'>) => {
   const lines = b.lines.map((l) => {
     const p = P(l.p), unit = p.svcUnit || '';
     const amt = r2(unit ? (+l.q || 0) * (+l.rate || 0) : +l.rate || 0);
@@ -20,10 +20,13 @@ export const svcCalc = (b: Pick<ServiceBill, 'lines'>) => {
     return { ...l, name: l.name || p.name, unit, amt, g, gst: r2((amt * g) / 100) };
   });
   const sub = r2(lines.reduce((a, l) => a + l.amt, 0)), gst = r2(lines.reduce((a, l) => a + l.gst, 0));
-  const pre = sub + gst, total = Math.round(pre);
-  return { lines, sub, gst, round: r2(total - pre), total };
+  /* TCS is an extra on the bill, not a taxable line: added after GST */
+  const tcs = b.tcsType === '%' ? r2(((sub + gst) * (+(b.tcs || 0))) / 100) : r2(+(b.tcs || 0));
+  const pre = sub + gst + tcs, total = Math.round(pre);
+  return { lines, sub, gst, tcs, round: r2(total - pre), total };
 };
 /** bill to and ship to names: empty bill to is the party; ship to SAME (or empty) is the bill-to party */
+const tcsLabel = (b: ServiceBill) => (b.tcsType === '%' ? `TCS (${+(b.tcs || 0)}%)` : 'TCS');
 const billToOf = (b: ServiceBill) => b.billTo || b.party;
 const shipToText = (b: ServiceBill) => (!b.shipTo || b.shipTo === 'SAME' ? 'Same as bill to' : C(b.shipTo).name);
 const svcText = (b: ServiceBill) => {
@@ -31,7 +34,7 @@ const svcText = (b: ServiceBill) => {
   return [`*${MILL}*`, `*Service bill ${b.id}* · ${dt(b.date).replace(/-/g, '.')}`, `Party: ${C(b.party).name}`,
     ...(billToOf(b) !== b.party ? [`Bill to: ${C(billToOf(b)).name}`] : []), ...(b.shipTo && b.shipTo !== 'SAME' ? [`Ship to: ${C(b.shipTo).name}`] : []), '',
     ...c.lines.map((l) => `${l.name}: ${l.unit ? `${l.q} ${l.unit} × ₹${f2(l.rate)} = ` : ''}₹${f2(l.amt)}${l.g ? ` + GST ${l.g}% ₹${f2(l.gst)}` : ''}`),
-    '', `Amount: ₹${f2(c.sub)}`, `GST: ₹${f2(c.gst)}`, `Round off: ${f2(c.round)}`, `*Total: ₹${f2(c.total)}*`, ...(b.remark ? ['', b.remark] : [])].join('\n');
+    '', `Amount: ₹${f2(c.sub)}`, `GST: ₹${f2(c.gst)}`, ...(c.tcs ? [`${tcsLabel(b)}: ₹${f2(c.tcs)}`] : []), `Round off: ${f2(c.round)}`, `*Total: ₹${f2(c.total)}*`, ...(b.remark ? ['', b.remark] : [])].join('\n');
 };
 
 function SvcForm({ base, close }: { base: ServiceBill | null; close: () => void }) {
@@ -45,6 +48,8 @@ function SvcForm({ base, close }: { base: ServiceBill | null; close: () => void 
     if (!b.lines.length) return toast('Add at least one service');
     if (c.lines.some((l) => (l.unit && !+l.q) || !+l.rate)) return toast('Enter the quantity and rate (or amount) for every service');
     if (b.lines.some((l) => +l.q < 0 || +l.rate < 0)) return toast("Quantities and rates can't be negative");
+    if (!(+(b.tcs || 0) >= 0)) return toast("TCS can't be negative");
+    if (b.tcsType === '%' && +(b.tcs || 0) > 100) return toast('TCS should be 100% or less');
     const kept = { ...b, billTo: b.billTo || b.party, shipTo: b.shipTo || 'SAME', lines: c.lines.map((l) => ({ p: l.p, q: l.q, rate: l.rate, name: l.name, g: l.g })) };
     if (base) Object.assign(base, kept);
     else S.svcBills.push({ ...kept, id: 'SV-' + String(S.seq.sv++).padStart(3, '0') });
@@ -91,6 +96,10 @@ function SvcForm({ base, close }: { base: ServiceBill | null; close: () => void 
           <h3>Totals</h3>
           <div><span>Amount</span><span>{f2(c.sub)}</span></div>
           <div><span>GST</span><span>+ {f2(c.gst)}</span></div>
+          <div className="tcsrow"><span>TCS (optional)</span><span>
+            <select aria-label="TCS as" value={b.tcsType || 'amt'} onChange={(e) => set({ tcsType: e.target.value as 'amt' | '%' })}><option value="amt">₹</option><option value="%">%</option></select>
+            <input className="num" type="number" min={0} step="0.001" inputMode="decimal" aria-label="TCS" placeholder="0" value={b.tcs ?? ''} onChange={(e) => set({ tcs: e.target.value })} /></span></div>
+          {b.tcsType === '%' && c.tcs ? <div><span>{tcsLabel(b)} of amount + GST</span><span>+ {f2(c.tcs)}</span></div> : null}
           <div><span>Round off</span><span>{f2(c.round)}</span></div>
           <div className="big"><span>Total</span><span>{f2(c.total)}</span></div>
         </div>
@@ -143,8 +152,8 @@ export function ServiceBills() {
           <td className="r"><div className="row">
             <button className="sm ghost" onClick={() => go('service-view/' + b.id)}><Icon n="eye" />View</button>
             <button className="sm ghost" onClick={() => svcWa(b)}><Icon n="send" />WhatsApp</button>
-            <button className="sm ghost" onClick={() => svcDialog(b)}><Icon n="pencil" />Edit</button>
-            <button className="sm danger" aria-label="Delete" onClick={() => confirmDialog({ title: 'Delete service bill', text: `Delete ${b.id}? This cannot be undone.`, onOk: () => { S.svcBills = S.svcBills.filter((x) => x !== b); commit(); toast(`${b.id} deleted`); } })}><Icon n="trash" /></button>
+            {may('services', 'edit') ? <button className="sm ghost" onClick={() => svcDialog(b)}><Icon n="pencil" />Edit</button> : null}
+            {may('services', 'edit') ? <button className="sm danger" aria-label="Delete" onClick={() => confirmDialog({ title: 'Delete service bill', text: `Delete ${b.id}? This cannot be undone.`, onOk: () => { S.svcBills = S.svcBills.filter((x) => x !== b); commit(); toast(`${b.id} deleted`); } })}><Icon n="trash" /></button> : null}
           </div></td>
         </tr>
       ),
@@ -153,9 +162,9 @@ export function ServiceBills() {
   return (
     <>
       <PageHead title="Service summary" lead="Service bills (e.g. Grinding), separate from dispatch.">
-        <IOButtons name="service-bills" what="service bills" head={['Bill', 'Date', 'Party', 'Bill to', 'Ship to', 'Services', 'Amount', 'GST', 'Total']}
-          rows={() => S.svcBills.map((b) => { const c = svcCalc(b); return [b.id, dt(b.date), C(b.party).name, C(billToOf(b)).name, shipToText(b), c.lines.map((l) => `${l.name} ${l.unit ? l.q + ' ' + l.unit : ''}`).join('; '), c.sub, c.gst, c.total]; })} />
-        <button onClick={() => svcDialog(null)}><Icon n="plus" />Create Service Bill</button>
+        <IOButtons name="service-bills" what="service bills" head={['Bill', 'Date', 'Party', 'Bill to', 'Ship to', 'Services', 'Amount', 'GST', 'TCS', 'Total']}
+          rows={() => S.svcBills.map((b) => { const c = svcCalc(b); return [b.id, dt(b.date), C(b.party).name, C(billToOf(b)).name, shipToText(b), c.lines.map((l) => `${l.name} ${l.unit ? l.q + ' ' + l.unit : ''}`).join('; '), c.sub, c.gst, c.tcs, c.total]; })} />
+        {may('services', 'create') ? <button onClick={() => svcDialog(null)}><Icon n="plus" />Create Service Bill</button> : null}
       </PageHead>
       <ListPage k="svc" ph="Search by bill number, party or service…" title="Service summary" what="service bills" ncol={11} empty="No service bills yet." items={items}
         head={<tr><th>Bill</th><th>Date</th><th>Party</th><th>Bill to</th><th>Ship to</th><th>Services</th><th className="n">Amount (₹)</th><th className="n">GST (₹)</th><th className="n">Total (₹)</th><th>WhatsApp</th><th className="r">Actions</th></tr>}
@@ -197,6 +206,7 @@ export function ServiceView({ id }: { id: string }) {
         <h3>Totals</h3>
         <div><span>Amount</span><span>{f2(c.sub)}</span></div>
         <div><span>GST</span><span>+ {f2(c.gst)}</span></div>
+        {c.tcs ? <div><span>{tcsLabel(b)}</span><span>+ {f2(c.tcs)}</span></div> : null}
         <div><span>Round off</span><span>{f2(c.round)}</span></div>
         <div className="big"><span>Total</span><span>{f2(c.total)}</span></div>
       </div></div>

@@ -2,6 +2,7 @@ import { commit, S, useStore } from '../data/store';
 import { B, byName } from '../data/logic';
 import type { Broker } from '../data/types';
 import { phoneOk } from '../lib/format';
+import { may } from '../lib/router';
 import { blockedDialog, confirmDialog, Dash, formDialog, Icon, PageHead, toast, usageText } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
@@ -58,12 +59,12 @@ export default function Brokers() {
       <tr><td><b>{b.name}</b>{b.addr ? <div className="note">{b.addr}</div> : null}</td><td>{phones(b) || <Dash />}</td><td>{b.pan || <Dash />}</td>
         <td>{b.comm || <Dash />}</td><td>{b.series ? `${b.series}-${b.next || 101}` : <span className="note">S- series</span>}</td><td className="n">{nS(b.id)}</td>
         <td className="r"><div className="row">
-          <button className="sm ghost" onClick={() => brokerDialog(B(b.id))}><Icon n="pencil" />Edit</button>
-          <button className="sm danger" onClick={() => usage(b.id) ? blockedDialog("Can't delete this broker",
+          {may('brokers', 'edit') ? <button className="sm ghost" onClick={() => brokerDialog(B(b.id))}><Icon n="pencil" />Edit</button> : null}
+          {may('brokers', 'edit') ? <button className="sm danger" onClick={() => usage(b.id) ? blockedDialog("Can't delete this broker",
             `${b.name} is on ${usage(b.id)}, so it can't be deleted: those records keep their broker. You can still edit it.`) : confirmDialog({
             title: 'Delete Broker', text: `Are you sure you want to delete broker "${b.name}"? This action cannot be undone.`,
             onOk: () => { S.brokers = S.brokers.filter((y) => y.id !== b.id); commit(); toast(`Broker ${b.name} deleted`); },
-          })}><Icon n="trash" />Delete</button>
+          })}><Icon n="trash" />Delete</button> : null}
         </div></td></tr>
     ),
   }));
@@ -72,7 +73,7 @@ export default function Brokers() {
       <PageHead title="Brokers" lead="Brokers, commission and sauda series.">
         <IOButtons name="brokers" what="brokers" head={['Broker name', 'Phone', 'Phone 2', 'Phone 3', 'Address', 'Aadhaar', 'PAN', 'Commission', 'Series', 'Saudas']}
           rows={() => S.brokers.map((b) => [b.name, b.phone, b.phone2 || '', b.phone3 || '', b.addr || '', b.aadhaar || '', b.pan || '', b.comm, b.series || '', nS(b.id)])}
-          imp={(recs) => {
+          imp={!may('brokers', 'create') ? undefined : (recs) => {
             let n = 0, sk = 0;
             for (const r of recs) {
               const name = r['broker name'] || r['broker'];
@@ -83,7 +84,7 @@ export default function Brokers() {
             }
             return `Imported ${n} broker${n === 1 ? '' : 's'}${sk ? `; ${sk} skipped (already there or no name)` : ''}`;
           }} />
-        <button onClick={() => brokerDialog(null)}><Icon n="plus" />Create New Broker</button>
+        {may('brokers', 'create') ? <button onClick={() => brokerDialog(null)}><Icon n="plus" />Create New Broker</button> : null}
       </PageHead>
       <ListPage k="brokers" ph="Search brokers by name, phone or PAN…" title="Brokers" what="brokers" ncol={7} empty="No brokers yet." items={items}
         note="Aadhaar, PAN and the extra phone numbers are optional."

@@ -53,7 +53,8 @@ export async function loadState(keepUi = false, background = false) {
   /* a refresh asks only for what changed since the last read (a minute back, so saves still in flight aren't missed) */
   const since = background && saved && lastAt ? new Date(Date.parse(lastAt) - 60_000).toISOString() : '';
   const r = await api<StateResult<Member>>('state' + (since ? '?since=' + encodeURIComponent(since) : ''));
-  if (r.me) setMe(r.me);
+  /* a new object each time would redraw everything every minute */
+  if (r.me && same(r.me) !== same(getMe())) setMe(r.me);
   if (background && (edits !== at || busy || diff())) return { empty: r.empty };
   lastAt = r.at;
   if (r.partial) { merge(r); writeCache(); return { empty: r.empty }; }
@@ -147,6 +148,12 @@ function diff() {
   return n ? { body, next } : null;
 }
 export const unsaved = () => busy || !!diff();
+
+/** saves what is waiting now, for a step that needs it on the server first; false if it could not be saved */
+export async function saveNow() {
+  for (let i = 0; i < 40 && (busy || diff()); i++) { if (busy) await new Promise((r) => setTimeout(r, 250)); else { clearTimeout(timer); await flush(); if (status === 'error') return false; } }
+  return !busy && !diff();
+}
 
 let busy = false, again = false, timer: ReturnType<typeof setTimeout> | undefined, retry: ReturnType<typeof setTimeout> | undefined;
 const later = (ms = 250) => { clearTimeout(timer); timer = setTimeout(flush, ms); };

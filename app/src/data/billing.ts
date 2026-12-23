@@ -1,7 +1,8 @@
 import { S } from './store';
-import { C, calc, fromGst, myName, partyPan, partyState, P, STATES } from './logic';
+import { billName, C, calc, fromGst, myName, partyPan, partyState, P, STATES } from './logic';
+import { pinIn } from '../../shared/einvoice';
 import type { Bill, BillLine, Company, Dispatch } from './types';
-import { r2, today } from '../lib/format';
+import { f0, f2, r2, r3, today } from '../lib/format';
 
 /* ---------- Billing: a final dispatch becomes a Tax Invoice (taxable items) and / or a Bill of Supply (the rest) ---------- */
 
@@ -33,33 +34,40 @@ export const nextNo = (co: Company, kind: Bill['kind'], date: string) => {
 };
 
 /** the lines of a dispatch at the billed rate: after the freight to pay, before GST (freight and CD are not shown on the bill) */
-export const billLines = (x: Dispatch) => {
+export type LooseUnit = 'Ton' | 'Qtl';
+export const billLines = (x: Dispatch, loose: LooseUnit = 'Ton') => {
   const d = x.draft, c = calc(d);
   const out: { tax: BillLine[]; supply: BillLine[] } = { tax: [], supply: [] };
   for (const l of c.lines) {
     const qty = +l.act || 0;
     if (!qty) continue;
     const g = l.v.tax ? +d.gst || 0 : 0;
-    const rate = r2((l.rgRaw - l.fpb) / (1 + g / 100));
-    const ton = l.v.unit === 'ton';
+    /* loose items are loaded in tons; the bill shows them in tonnes or quintals */
+    const ton = l.v.unit === 'ton', per = ton && loose === 'Qtl' ? l.v.qtl : 1;
+    const n = r3(qty * per), rate = r2((l.rgRaw - l.fpb) / (1 + g / 100) / per);
     out[l.v.tax ? 'tax' : 'supply'].push({
-      name: (l.v.bill || l.v.name) + (l.smp ? ' (sample)' : ''), hsn: P(l.v.p).hsn || '', qty, unit: ton ? 't' : 'Kt.',
-      qtl: r2(qty * l.v.qtl), rate, amt: r2(qty * rate), g,
+      name: billName(l.v) + (l.smp ? ' (sample)' : ''), hsn: P(l.v.p).hsn || '', qty: n, unit: ton ? loose : 'Kt.',
+      qtl: ton ? r3(qty * l.v.qtl) : r2(qty * l.v.qtl), rate, amt: r2(n * rate), g, ...(ton ? { loose: true } : {}),
     });
   }
   return out;
 };
 /** totals of one bill: GST is IGST between states, CGST + SGST within the state; TCS from the dispatch; round off to the rupee */
-export const billTotals = (lines: BillLine[], inter: boolean, tcs: number) => {
+export const billTotals = (lines: BillLine[], inter: boolean, tcs: number, other = 0) => {
   const taxable = r2(lines.reduce((a, l) => a + l.amt, 0));
   /* CGST and SGST are each worked out at half the rate, so they are always equal (as Tally prints them) */
   const half = r2(lines.reduce((a, l) => a + (l.amt * l.g) / 200, 0));
   const tax = inter ? r2(lines.reduce((a, l) => a + (l.amt * l.g) / 100, 0)) : r2(half * 2);
   const igst = inter ? tax : 0, cgst = inter ? 0 : half, sgst = inter ? 0 : half;
-  const pre = taxable + igst + cgst + sgst + tcs;
+  const pre = taxable + igst + cgst + sgst + tcs + other;
   const total = Math.round(pre);
-  return { taxable, igst, cgst, sgst, tcs, round: r2(total - pre), total };
+  return { taxable, igst, cgst, sgst, tcs, other, round: r2(total - pre), total };
 };
+/** the alternative quantity under a bill line: kg for loose items, quintals for bags */
+export const altQty = (l: BillLine) => (l.loose || l.unit === 't' ? `${f0(l.qtl * 100)} Kg` : `${f2(l.qtl)} Qtl.`);
+/** total quantity, unit by unit: "800 Kt. + 19.72 Ton" */
+export const qtyTotal = (lines: BillLine[]) => [...new Set(lines.map((l) => l.unit))]
+  .map((u) => `${f0(r3(lines.filter((l) => l.unit === u).reduce((a, l) => a + l.qty, 0)))} ${u}`).join(' + ');
 /** HSN-wise summary: taxable value and tax per HSN and rate */
 export const hsnRows = (b: Bill) => {
   const m = new Map<string, { hsn: string; g: number; taxable: number; tax: number; half: number }>();
@@ -72,23 +80,25 @@ export const hsnRows = (b: Bill) => {
   return [...m.values()];
 };
 
-export interface BillOpts { company: string; date: string; bilty: string; pay: string; dest: string; eway: string; showSign: boolean }
+export interface BillOpts { company: string; date: string; bilty: string; pay: string; dest: string; eway: string; showSign: boolean; loose: LooseUnit; pinFrom: string; pinTo: string; pinShip: string; km: string }
 /** what billing this dispatch would make (numbers not taken yet) */
 export const planBills = (x: Dispatch, o: BillOpts) => {
   const co = S.companies.find((c) => c.id === o.company);
   if (!co) return [];
-  const d = x.draft, ls = billLines(x);
+  const d = x.draft, ls = billLines(x, o.loose);
   const billTo = d.billTo || d.party, shipTo = !d.shipTo || d.shipTo === 'SAME' ? billTo : d.shipTo;
   const inter = stateCode(co.gstin, co.state) !== partyCode(billTo);
   const kinds = (['tax', 'supply'] as const).filter((k) => ls[k].length);
-  /* TCS goes on the first bill */
-  return kinds.map((kind, i) => {
-    const t = billTotals(ls[kind], inter, i === 0 ? +d.tcs || 0 : 0);
+  /* The Tax Invoice carries only taxable items: TCS and other charges go on the Bill of Supply.
+     With taxable items only there is no Bill of Supply, so they go on the Tax Invoice (else they'd be lost). */
+  const extrasOn = kinds.includes('supply') ? 'supply' : 'tax';
+  return kinds.map((kind) => {
+    const t = kind === extrasOn ? billTotals(ls[kind], inter, +d.tcs || 0, +d.other || 0) : billTotals(ls[kind], inter, 0);
     const { logo: _l, sign: _s, ...coText } = co;
     void _l; void _s;
     const b: Omit<Bill, 'id' | 'no' | 'fy' | 'n'> = {
       kind, company: co.id, dispatch: x.id, date: o.date, party: billTo, shipTo,
-      vehicle: x.truck, bilty: o.bilty.trim(), pay: o.pay, dest: o.dest.trim(), po: d.po || calc(d).sds.map((s) => s.po).filter(Boolean).join(', '), asn: d.asn || '', eway: kind === 'tax' ? o.eway.trim() : '',
+      vehicle: x.truck, bilty: o.bilty.trim(), pay: o.pay, dest: o.dest.trim(), po: d.po || calc(d).sds.map((s) => s.po).filter(Boolean).join(', '), asn: d.asn || '', eway: kind === 'tax' ? o.eway.trim() : '', pinFrom: o.pinFrom, pinTo: o.pinTo, pinShip: o.pinShip, km: +o.km || 0,
       lines: ls[kind], ...t, co: coText, showSign: o.showSign, at: today(), by: myName(),
     };
     return b;
@@ -104,6 +114,8 @@ export const makeBills = (x: Dispatch, o: BillOpts) => {
     return bill;
   });
 };
+/** a party's PIN code: the one used on its last bill, else the one in its address */
+export const partyPin = (id: string) => S.bills.slice().reverse().map((b) => (b.party === id ? b.pinTo : b.shipTo === id ? b.pinShip : '')).find(Boolean) || pinIn(C(id).addr);
 export const billsOf = (dispatchId: string) => S.bills.filter((b) => b.dispatch === dispatchId);
 export const partyLine = (id: string) => {
   const p = C(id);

@@ -4,7 +4,7 @@ import { nextApprovalId, P, pendingMaster, usedP, usedV } from '../data/logic';
 import type { Product, Variant } from '../data/types';
 import { f0, r2, today } from '../lib/format';
 import { blockedDialog, closeAllDialogs, confirmDialog, Dash, formDialog, Icon, PageHead, Tag, toast } from '../ui/kit';
-import { go } from '../lib/router';
+import { go, may } from '../lib/router';
 import { prodCats } from './CategoryMaster';
 import { adminSure, isAdminLogin, selfApprove } from './Approvals';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
@@ -114,13 +114,13 @@ export default function Products() {
               <Icon n="chev" /><span><h3>{p.name} {waitingTag(p.id)}</h3><span className="note">HSN {p.hsn || '—'} · {p.cat} · {vs.length} variant{vs.length === 1 ? '' : 's'}</span></span>
             </button>
             <div className="row">
-              {p.cat !== 'Services' ? <button className="sm ghost" onClick={() => variantDialog(p.id)}><Icon n="plus" />New variant</button> : null}
-              <button className="sm ghost" onClick={() => productDialog(p)}><Icon n="pencil" />Edit</button>
-              <button className="sm danger" onClick={() => usedP(p.id) ? blockedDialog("Can't delete this product",
+              {p.cat !== 'Services' && may('products', 'create') ? <button className="sm ghost" onClick={() => variantDialog(p.id)}><Icon n="plus" />New variant</button> : null}
+              {may('products', 'edit') ? <button className="sm ghost" onClick={() => productDialog(p)}><Icon n="pencil" />Edit</button> : null}
+              {may('products', 'edit') ? <button className="sm danger" onClick={() => usedP(p.id) ? blockedDialog("Can't delete this product",
                 `${p.name} is used on saudas, loading schedules or dispatches, so it can't be deleted. You can still edit it.`) : confirmDialog({
                 title: 'Delete Product', text: `Are you sure you want to delete product "${p.name}" and its variants? This action cannot be undone.`,
                 onOk: () => { S.products = S.products.filter((x) => x.id !== p.id); S.variants = S.variants.filter((v) => v.p !== p.id); commit(); toast(`Product ${p.name} deleted`); },
-              })}><Icon n="trash" />Delete</button>
+              })}><Icon n="trash" />Delete</button> : null}
             </div>
           </div>
           {!open.has(p.id) ? null : vs.length ? (
@@ -132,11 +132,11 @@ export default function Products() {
                     <td>{v.name}{pendingMaster(v.id) ? <div>{waitingTag(v.id)}</div> : null}</td><td>{v.bill || v.name}</td><td>{v.unit === 'ton' ? 'Loose, by ton' : 'Bag'}</td><td className="n">{v.qtl}</td><td>{v.colour || <Dash />}</td>
                     <td className="n">{f0(v.bardana * 100)}</td><td>{v.tax ? <Tag t="Taxable" c="a" /> : <Tag t="Exempt" c="o" />}</td><td className="n">{v.katte || '—'}</td>
                     <td className="r"><div className="row">
-                      <button className="sm ghost" onClick={() => variantDialog(p.id, v)}><Icon n="pencil" />Edit</button>
-                      <button className="sm danger" onClick={() => usedV(v.id) ? blockedDialog("Can't delete this variant", `${v.name} is on loading schedules or dispatches, so it can't be deleted. You can still edit it.`) : confirmDialog({
+                      {may('products', 'edit') ? <button className="sm ghost" onClick={() => variantDialog(p.id, v)}><Icon n="pencil" />Edit</button> : null}
+                      {may('products', 'edit') ? <button className="sm danger" onClick={() => usedV(v.id) ? blockedDialog("Can't delete this variant", `${v.name} is on loading schedules or dispatches, so it can't be deleted. You can still edit it.`) : confirmDialog({
                       title: 'Delete Variant', text: `Are you sure you want to delete variant "${v.name}"? This action cannot be undone.`,
                       onOk: () => { S.variants = S.variants.filter((x) => x.id !== v.id); commit(); toast(`Variant ${v.name} deleted`); },
-                    })}><Icon n="trash" />Delete</button>
+                    })}><Icon n="trash" />Delete</button> : null}
                     </div></td>
                   </tr>
                 ))}</tbody>
@@ -157,7 +157,7 @@ export default function Products() {
             return vs.length ? vs.map((v) => [...base, v.name, v.bill || v.name, v.unit === 'ton' ? 'Loose, by ton' : 'Bag', v.qtl, v.colour, f0(v.bardana * 100), v.tax ? 'Taxable' : 'Exempt', v.katte || 0])
               : [[...base, '', '', '', '', '', '', '', '']];
           })}
-          imp={(recs) => {
+          imp={!may('products', 'create') ? undefined : (recs) => {
             let np = 0, nv = 0, sk = 0;
             for (const r of recs) {
               const name = r['product'];
@@ -181,7 +181,7 @@ export default function Products() {
           }} />
         <button className="ghost" onClick={() => go('category-master')}><Icon n="category-master" />Category master</button>
         <button className="ghost" onClick={() => setOpen(allOpen ? new Set() : new Set(allIds))}><Icon n="chev" />{allOpen ? 'Collapse all' : 'Expand all'}</button>
-        <button onClick={() => productDialog(null)}><Icon n="plus" />Create New Product</button>
+        {may('products', 'create') ? <button onClick={() => productDialog(null)}><Icon n="plus" />Create New Product</button> : null}
       </PageHead>
       <ListPage k="products" ph="Search products and variants by name, HSN or category…" what="products" cards empty="No products yet." items={items}
         filters={[{ k: 'cat', label: 'Category', combo: 'category', all: 'All categories', opts: S.cats.filter((c) => c !== 'Services').map((c) => [c, c]) }]} />

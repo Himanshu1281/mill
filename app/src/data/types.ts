@@ -138,6 +138,8 @@ export interface ServiceBill {
   billTo?: string; shipTo?: string;
   /** name and GST % are kept as billed, so later edits in Service master don't change old bills */
   lines: { p: string; q: number | string; rate: number | string; name?: string; g?: number }[];
+  /** TCS added to the bill (optional): an amount in ₹, or a % of the amount with GST */
+  tcs?: number | string; tcsType?: 'amt' | '%';
   wa?: WaSend[];
 }
 /** One day's rate of a base product at one location (Rate Card). The latest on or before a day is the rate in force. */
@@ -154,19 +156,32 @@ export interface Company {
   /** number series: prefix and the starting number for the financial year it was set in (startFy); every other year starts at 1 */
   taxPrefix: string; taxStart: number; supPrefix: string; supStart: number; startFy: string;
   declTax?: string; declSupply?: string; terms?: string; court?: string;
+  /** PIN code of the address, for e-way bills; turnover over ₹5 crore: every tax invoice to a registered party needs an IRN (unset = yes) */
+  pin?: string; einv?: boolean;
   /** PNG / JPG as a data URL, shown on the bill */
   logo?: string; sign?: string;
 }
-export interface BillLine { name: string; hsn: string; qty: number; unit: string; qtl: number; rate: number; amt: number; g: number }
+export interface BillLine { name: string; hsn: string; qty: number; unit: string; qtl: number; rate: number; amt: number; g: number;
+  /** sold loose (by weight): the alternative unit is kg */
+  loose?: boolean }
 /** A Tax Invoice (taxable items) or Bill of Supply (non-taxable items), made from a final dispatch. */
 export interface Bill {
   id: string; kind: 'tax' | 'supply'; no: string; fy: string; n: number;
   company: string; dispatch: string; date: string;
   /** buyer (bill to) and consignee (ship to): party ids */
   party: string; shipTo: string;
-  vehicle: string; bilty?: string; pay: string; dest: string; po?: string; asn?: string; eway?: string; irn?: string; ack?: string;
+  vehicle: string; bilty?: string; pay: string; dest: string; po?: string; asn?: string;
+  /** e-way bill: number, when it was made and until when it is valid (as the portal gives them) */
+  eway?: string; ewayAt?: string; ewayTill?: string;
+  /** e-invoice: IRN, acknowledgement no. and date, and the signed QR code's text */
+  irn?: string; ack?: string; ackAt?: string; qr?: string;
+  /** for the e-way bill: PIN codes of the mill, the buyer and the ship-to party, and the distance (km; 0 = the portal works it out) */
+  pinFrom?: string; pinTo?: string; pinShip?: string; km?: number;
   lines: BillLine[];
-  taxable: number; igst: number; cgst: number; sgst: number; tcs: number; round: number; total: number;
+  taxable: number; igst: number; cgst: number; sgst: number; tcs: number;
+  /** other charges typed on the dispatch */
+  other?: number;
+  round: number; total: number;
   /** the company's details as billed, so a later change in the company master doesn't change this bill */
   co: Omit<Company, 'logo' | 'sign'>;
   showSign: boolean; at: string; by: string;

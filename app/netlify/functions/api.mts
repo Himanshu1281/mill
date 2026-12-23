@@ -12,6 +12,9 @@
  *   POST /api/users           make a user: login, name, role, password (admin only)
  *   POST /api/users/update    change a user's name, role, password, or turn the login off (admin only)
  *   POST /api/users/remove    delete a user (admin only)
+ *   GET  /api/roles           what each role may do (admin only)
+ *   POST /api/roles           change what one role may do: role, perms (admin only)
+ *   POST /api/einvoice        get the IRN, QR code and e-way bill of a Tax Invoice from the government portal (shared/einvoice.ts)
  * A member document holds { name, role, login, disabled }. One with no role (made before roles) counts as admin.
  */
 import type { Config } from '@netlify/functions';
@@ -19,7 +22,8 @@ import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import { COLLS, EDIT_HOURS, type Coll, type Seq, type StateResult, type SyncBody } from '../../shared/sync';
-import { canWrite, decides, EMAIL_RE, isRole, ROLE_LABEL, LOGIN_RE, loginEmail, loginOf, PW_MIN, type Member, type NewUser, type Role, type UserPatch } from '../../shared/roles';
+import { einvPayload, einvReply, type EinvAsk, type EinvDone } from '../../shared/einvoice';
+import { allPerms, cleanPerms, decides, EMAIL_RE, isRole, mayDo, ROLE_LABEL, LOGIN_RE, loginEmail, loginOf, PW_MIN, toRole, type AllPerms, type Member, type Module, type NewUser, type UserPatch } from '../../shared/roles';
 
 /** where the number series start on a new database: S-101, L-01, D-1, A-01, SV-001 */
 const ZERO: Seq = { s: 101, l: 1, d: 1, a: 1, sv: 1 };
@@ -98,7 +102,7 @@ class Forbidden extends Error {}
 
 /* ---------- users ---------- */
 const memberOf = (id: string, m: FirebaseFirestore.DocumentData): Member => ({
-  email: id, login: m.login || loginOf(id), name: m.name || loginOf(id).split('@')[0], role: isRole(m.role) ? m.role : 'admin',
+  email: id, login: m.login || loginOf(id), name: m.name || loginOf(id).split('@')[0], role: toRole(m.role),
   ...(m.disabled ? { disabled: true } : {}), ...(m.at ? { at: m.at } : {}), ...(m.by ? { by: m.by } : {}),
 });
 const authCode = (e: unknown) => (e as { code?: string })?.code || '';
@@ -174,6 +178,15 @@ async function removeUser(fs: Firestore, b: { email?: string }, who: { email: st
   try { await getAuth().deleteUser((await getAuth().getUserByEmail(email)).uid); } catch (e) { if (authCode(e) !== 'auth/user-not-found') throw e; }
   return { ok: true };
 }
+/** change what one role may do; the admin's own permissions are fixed */
+async function saveRole(fs: Firestore, b: { role?: unknown; perms?: unknown }, who: { email: string }): Promise<AllPerms> {
+  if (!isRole(b?.role) || b.role === 'admin') throw new BadRequest('Choose a role other than Admin');
+  if (!b.perms || typeof b.perms !== 'object') throw new BadRequest('No permissions given');
+  const ref = fs.doc('meta/roles');
+  await ref.set({ [b.role]: cleanPerms(b.perms), _by: who.email, _at: new Date().toISOString() }, { merge: true });
+  return allPerms((await ref.get()).data());
+}
+
 const badId = (id: unknown) => typeof id !== 'string' || !id || id.length > 200 || id.includes('/') || id === '.' || id === '..';
 
 /* ---------- what a role may change (the app keeps to this; the server enforces it so a hand-made request can't skip it) ---------- */
@@ -190,12 +203,61 @@ const changed = (a: Rec, b: Rec) => [...new Set([...Object.keys(a), ...Object.ke
 const GRACE = 5 * 60_000;
 const canCorrect = (d: Rec) => d.state === 'Draft' || (typeof d.finalAt === 'number' && Date.now() < d.finalAt + EDIT_HOURS * 36e5 + GRACE);
 
-/** Checks one change by a role that doesn't decide (sales, dispatch, accounts). next null: a delete. cur: the record as saved now. */
-function checkChange(role: Role, c: Coll, id: string, next: Rec | null, cur: Rec | undefined, body: SyncBody, email: string) {
-  const no = (m: string): never => { throw new Forbidden(`${ROLE_LABEL[role]} login: ${m}`); };
-  /* Cancel or force close of a sauda: only the admin does it at once. A manager's goes through an approved
-     'Sauda close' request in the same save, raised by someone else; sales only raise the request. */
-  if (role === 'manager') {
+/** Checks one change by anyone but the admin, against their role's permissions. next null: a delete. cur: the record as saved now. */
+function checkChange(me: Member, c: Coll, id: string, next: Rec | null, cur: Rec | undefined, body: SyncBody) {
+  const email = me.email;
+  const no = (m: string): never => { throw new Forbidden(`${ROLE_LABEL[me.role]} login: ${m}`); };
+  const may = (m: Module, a: 'create' | 'edit' | 'view') => mayDo(me, m, a);
+  const works = (m: Module) => may(m, 'create') || may(m, 'edit');
+  const ch = cur && next ? changed(cur, next) : [];
+  const only = (...ks: string[]) => ch.every((k) => ks.includes(k));
+  if (cur && next && !ch.length) return; // saved again unchanged
+  if (!cur && !next) return; // already gone
+  const dec = decides(me);
+  /* approving a request changes the record it is about, in the same save */
+  const approving = dec && !!body.put?.approvals?.length;
+  /** the plain rule: create for a new record, edit to change or delete one */
+  const plain = (m: Module, what: string) => {
+    if (!cur) { if (!may(m, 'create')) no(`can't add ${what}`); } else if (!may(m, 'edit')) no(`can't ${next ? 'change' : 'delete'} ${what}`);
+  };
+  switch (c) {
+    case 'products': {
+      /* services are products in the Services category, with their own master */
+      if (approving && next && cur) return;
+      for (const r of [cur, next]) if (r) plain(r.cat === 'Services' ? 'service-master' : 'products', r.cat === 'Services' ? 'services' : 'products');
+      return;
+    }
+    case 'variants': if (approving && next && cur) return; return plain('products', 'variants');
+    case 'parties': return plain('parties', 'parties');
+    case 'brokers': if (cur && next && only('next') && may('sauda', 'create')) return; return plain('brokers', 'brokers');
+    case 'companies': return plain('companies', 'companies');
+    case 'rates': if (!may('rates', 'edit')) no("can't set rates"); return;
+    case 'svcBills': if (cur && next && only('wa') && may('services', 'view')) return; return plain('services', 'service bills');
+    case 'bills': if (cur && !next) no('only an admin deletes a bill'); return plain('bills', 'bills');
+    case 'schedules':
+      /* a dispatch marks its schedules Dispatched, and gives them back when corrected */
+      if (cur && next && only('status') && (works('dispatch') || approving)) return;
+      return plain('schedule', 'loading schedules');
+    case 'saudas':
+      if (!cur) { if (!may('sauda', 'create')) no("can't book saudas"); } else if (!next || !(only('wa') && may('sauda', 'view'))) { if (!approving && !may('sauda', 'edit')) no("can't change saudas"); }
+      break;
+    case 'approvals':
+      if (!dec && !(['sauda', 'schedule', 'dispatch', 'products'] as Module[]).some(works)) no("can't change approvals");
+      break;
+    case 'dispatches': {
+      if (!cur) { if (!may('dispatch', 'create')) no("can't make dispatches"); break; }
+      if (cur.state === 'Draft') { if (!works('dispatch')) no(`can't change dispatch ${id}`); break; }
+      if (!next) { if (!may('dispatch', 'edit')) no(`dispatch ${id} can't be deleted`); break; }
+      if (only('wa') && may('dispatch', 'view')) break;
+      /* the sender's name can also be changed by those who bill */
+      if (only('wa', 'edits', 'draft') && senderOnly(cur, next) && (works('dispatch') || works('bills'))) break;
+      if (!approving && !may('dispatch', 'edit')) no(`can't change dispatch ${id}`);
+      break;
+    }
+  }
+  /* Cancel or force close of a sauda: only the admin does it at once. An approver's goes through an approved
+     'Sauda close' request in the same save, raised by someone else; others only raise the request. */
+  if (dec) {
     if (c === 'saudas' && cur && next && next.status !== cur.status) {
       const ok = (body.put?.approvals || []).some((a) => { const r = a as unknown as Rec;
         return r.kind === 'Sauda close' && r.sauda === id && r.status === 'Approved' && r.close === next.status && r.fromLogin !== email; });
@@ -210,44 +272,36 @@ function checkChange(role: Role, c: Coll, id: string, next: Rec | null, cur: Rec
   if (c === 'saudas') {
     if (!next) no(`sauda ${id} can't be deleted`);
     if (!cur) { if (next!.approved !== false || next!.status !== 'Open') no('a new sauda must go for approval'); return; }
-    const bad = changed(cur, next!).filter((k) => !['status', 'history', 'wa'].includes(k));
+    const bad = ch.filter((k) => !['status', 'history', 'wa'].includes(k));
     if (bad.length) no(`changing sauda ${id} needs approval (${bad.join(', ')})`);
     if (next!.status !== cur.status) no(`cancelling or closing sauda ${id} needs approval`);
   } else if (c === 'approvals') {
     if (!next) no(`approval ${id} can't be deleted`);
-    if (!cur) { if (next!.status !== 'Pending') no('only an admin or manager approves or rejects'); if (next!.kind === 'Sauda close' && next!.fromLogin !== email) no('a close request must be in your own name'); return; }
-    const bad = changed(cur, next!).filter((k) => k !== 'status' && k !== 'reason');
+    if (!cur) { if (next!.status !== 'Pending') no('only an approver approves or rejects'); if (next!.kind === 'Sauda close' && next!.fromLogin !== email) no('a close request must be in your own name'); return; }
+    const bad = ch.filter((k) => k !== 'status' && k !== 'reason');
     if (bad.length || (next!.status !== cur.status && !(cur.status === 'Pending' && next!.status === 'Withdrawn')))
-      no('only an admin or manager approves or rejects');
+      no('only an approver approves or rejects');
   } else if (c === 'dispatches') {
-    if (role === 'accounts') {
-      if (!cur) no("can't make dispatches");
-      if (!next) { if (cur!.state !== 'Draft') no(`dispatch ${id} can't be deleted`); return; }
-      if (changed(cur!, next).some((k) => k !== 'wa')) no(`can't change dispatch ${id}`);
-      return;
-    }
     if (!cur) { if (next!.state === 'Cancelled') no('only an admin cancels a dispatch'); return; }
     if (!next) { if (cur.state !== 'Draft') no(`dispatch ${id} can't be deleted, only a draft can`); return; }
     if ((next.state === 'Cancelled') !== (cur.state === 'Cancelled')) no(`only an admin cancels dispatch ${id}`);
     /* the edit log may only grow */
     const ce = (cur.edits as unknown[]) || [], ne = (next.edits as unknown[]) || [];
     const appendOnly = ne.length >= ce.length && same(ne.slice(0, ce.length), ce);
-    const senderOnly = (k: string) => k === 'draft' && same({ ...(cur.draft as Rec), sender: undefined }, { ...(next.draft as Rec), sender: undefined });
-    if (!canCorrect(cur) && changed(cur, next).some((k) => k !== 'wa' && !(k === 'edits' && appendOnly) && !senderOnly(k))) no(`the ${EDIT_HOURS}-hour correction window for ${id} has closed`);
+    if (!canCorrect(cur) && ch.some((k) => k !== 'wa' && !(k === 'edits' && appendOnly) && !(k === 'draft' && senderOnly(cur, next)))) no(`the ${EDIT_HOURS}-hour correction window for ${id} has closed`);
   }
 }
-/** the lists whose changes are checked record by record */
-const CHECKED: Coll[] = ['saudas', 'approvals', 'dispatches'];
+/** the dispatch's details are the same but for the sender's name */
+const senderOnly = (a: Rec, b: Rec) => same({ ...(a.draft as Rec), sender: undefined }, { ...(b.draft as Rec), sender: undefined });
 
-async function sync(fs: Firestore, body: SyncBody, who: { email: string }, role: Role) {
+async function sync(fs: Firestore, body: SyncBody, who: { email: string }, me: Member) {
   const stamp = { _by: who.email, _at: new Date().toISOString() };
   const writes: { ref: DocumentReference; data?: Record<string, unknown> }[] = [];
   const created: DocumentReference[] = [];
-  /* each change a non-deciding role makes to a checked list, checked against the saved record */
+  /* each change by anyone but the admin is checked against the saved record */
   const checks: { c: Coll; id: string; next: Rec | null; ref: DocumentReference }[] = [];
   for (const c of COLLS) {
-    if ((body.put?.[c]?.length || body.del?.[c]?.length) && !canWrite(role, c)) throw new Forbidden(`${ROLE_LABEL[role]} login can't change ${c === 'svcBills' ? 'service bills' : c}`);
-    if ((!decides(role) || (role === 'manager' && (c === 'saudas' || c === 'approvals'))) && CHECKED.includes(c)) {
+    if (me.role !== 'admin') {
       for (const rec of body.put?.[c] || []) if (!badId(rec?.id)) checks.push({ c, id: rec.id, next: rec as unknown as Rec, ref: fs.collection(c).doc(rec.id) });
       for (const id of body.del?.[c] || []) if (!badId(id)) checks.push({ c, id, next: null, ref: fs.collection(c).doc(id) });
     }
@@ -266,11 +320,12 @@ async function sync(fs: Firestore, body: SyncBody, who: { email: string }, role:
   /* new records whose number already exists: someone else saved the same number first */
   const runChecks = (snaps: FirebaseFirestore.DocumentSnapshot[]) => checks.forEach((k, i) => {
     const d = snaps[i]?.data();
-    checkChange(role, k.c, k.id, k.next, d && !d._deleted ? d : undefined, body, who.email);
+    checkChange(me, k.c, k.id, k.next, d && !d._deleted ? d : undefined, body);
   });
   const taken = (snaps: FirebaseFirestore.DocumentSnapshot[]) => snaps.filter((s) => s.exists && !s.data()?._deleted).map((s) => `${s.ref.parent.id}/${s.id}`);
+  const mayCats = (['products', 'service-master'] as Module[]).some((m) => mayDo(me, m, 'create') || mayDo(me, m, 'edit'));
   const metaPatch = (cur: FirebaseFirestore.DocumentData | undefined) => {
-    if (body.cats && !canWrite(role, 'cats') && !same(body.cats, cur?.cats ?? [])) throw new Forbidden(`${ROLE_LABEL[role]} login can't change categories`);
+    if (body.cats && !mayCats && !same(body.cats, cur?.cats ?? [])) throw new Forbidden(`${ROLE_LABEL[me.role]} login can't change categories`);
     const seq: Seq = { ...ZERO, ...cur?.seq };
     if (body.seq) for (const k of Object.keys(ZERO) as (keyof Seq)[]) seq[k] = Math.max(seq[k], Number(body.seq[k]) || 0);
     return { seq, cats: body.cats ?? cur?.cats ?? [], ...stamp };
@@ -290,7 +345,7 @@ async function sync(fs: Firestore, body: SyncBody, who: { email: string }, role:
   }
   /* a big save: check, then write in batches (not atomic, but each record is whole) */
   if (checks.length) runChecks(await fs.getAll(...checks.map((k) => k.ref)));
-  if (!canWrite(role, 'cats') && body.cats) metaPatch((await metaRef.get()).data());
+  if (!mayCats && body.cats) metaPatch((await metaRef.get()).data());
   const clash = created.length ? taken(await fs.getAll(...created)) : [];
   if (clash.length) return { conflict: clash };
   for (let i = 0; i < writes.length; i += TXN_MAX) {
@@ -305,23 +360,64 @@ async function sync(fs: Firestore, body: SyncBody, who: { email: string }, role:
   });
 }
 
+/* ---------- e-invoice: IRN, signed QR code and e-way bill ----------
+   Through a GST Suvidha Provider (ClearTax's government-format API). EINVOICE_URL is its address and EINVOICE_TOKEN its key,
+   set in Netlify's environment variables; until both are there the numbers are typed on the bill by hand. */
+const einvOn = () => !!(process.env.EINVOICE_URL && process.env.EINVOICE_TOKEN);
+async function einvoice(fs: Firestore, b: EinvAsk, who: { email: string }): Promise<EinvDone> {
+  if (!einvOn()) throw new BadRequest('The e-invoice service is not linked yet. Type the numbers on the bill');
+  if (badId(b?.bill)) throw new BadRequest('No such bill');
+  const ref = fs.doc('bills/' + b.bill), snap = await ref.get(), bill = snap.data();
+  if (!bill || bill._deleted) throw new BadRequest('No such bill');
+  if (bill.irn) return { irn: bill.irn, ack: bill.ack, ackAt: bill.ackAt, qr: bill.qr, eway: bill.eway, ewayAt: bill.ewayAt, ewayTill: bill.ewayTill };
+  const [buyer, ship] = await fs.getAll(fs.doc('parties/' + bill.party), fs.doc('parties/' + (bill.shipTo || bill.party)));
+  const p = einvPayload(bill, buyer.data() || {}, ship.data() || {}, b);
+  if (typeof p === 'string') throw new BadRequest(p);
+  let r: Response, out: unknown;
+  try {
+    r = await fetch(process.env.EINVOICE_URL!.replace(/\/+$/, '') + '/einv/v1/govt/api/Invoice/', {
+      method: 'POST', signal: AbortSignal.timeout(20_000), body: JSON.stringify(p),
+      headers: { 'content-type': 'application/json', 'x-cleartax-auth-token': process.env.EINVOICE_TOKEN!, 'x-cleartax-product': 'EInvoice', gstin: p.SellerDtls.Gstin },
+    });
+    out = await r.json();
+  } catch (e) {
+    console.error('e-invoice', (e as Error).message);
+    throw new BadRequest('The e-invoice service did not answer. Try again in a while');
+  }
+  const done = einvReply(out);
+  if (typeof done === 'string') throw new BadRequest(done);
+  await ref.set({ ...done, pinFrom: b.pinFrom || '', pinTo: b.pinTo || '', pinShip: b.pinShip || '', km: +(b.km || 0), _by: who.email, _at: new Date().toISOString() }, { merge: true });
+  return done;
+}
+
 async function handle(req: Request) {
   const fs = init();
   const path = new URL(req.url).pathname.replace(/^\/api\/?/, '').replace(/\/$/, '');
   const who = await user(req);
   if (!who) return json({ error: 'Please sign in' }, 401);
-  const ms = who.email ? await fs.doc('members/' + who.email.toLowerCase()).get() : null;
+  const [ms, rs] = who.email ? await fs.getAll(fs.doc('members/' + who.email.toLowerCase()), fs.doc('meta/roles')) : [null, null];
   if (!ms?.exists)
     return json({ error: `${who.email ? loginOf(who.email) : 'This login'} is not on the list of approved users. Ask the admin to add it.` }, 403);
-  const me = memberOf(ms.id, ms.data()!);
+  const perms = allPerms(rs?.data());
+  const me: Member = { ...memberOf(ms.id, ms.data()!), einv: einvOn() };
+  me.perms = perms[me.role];
   if (me.disabled) return json({ error: 'This login has been turned off. Ask the admin.' }, 403);
-  const role: Role = me.role;
   const meWho = { email: ms.id };
 
   try {
     if (req.method === 'GET' && path === 'me') return json(me);
+    if (path === 'roles') {
+      if (me.role !== 'admin') return json({ error: 'Only an admin can change permissions' }, 403);
+      if (req.method === 'GET') return json(perms);
+      if (req.method === 'POST') return json(await saveRole(fs, (await req.json()) as { role?: unknown; perms?: unknown }, meWho));
+      return json({ error: 'Not found' }, 404);
+    }
+    if (req.method === 'POST' && path === 'einvoice') {
+      if (!mayDo(me, 'bills', 'create') && !mayDo(me, 'bills', 'edit')) return json({ error: `${ROLE_LABEL[me.role]} login: can't make bills` }, 403);
+      return json(await einvoice(fs, (await req.json()) as EinvAsk, meWho));
+    }
     if (path === 'users' || path.startsWith('users/')) {
-      if (role !== 'admin') return json({ error: 'Only an admin can manage users' }, 403);
+      if (me.role !== 'admin') return json({ error: 'Only an admin can manage users' }, 403);
       if (req.method === 'GET' && path === 'users') return json(await listUsers(fs));
       if (req.method === 'POST' && path === 'users') return json(await addUser(fs, (await req.json()) as NewUser, meWho));
       if (req.method === 'POST' && path === 'users/update') return json(await updateUser(fs, (await req.json()) as UserPatch, meWho));
@@ -335,7 +431,7 @@ async function handle(req: Request) {
     }
     if (req.method === 'POST' && path === 'sync') {
       const body = (await req.json()) as SyncBody;
-      const r = await sync(fs, body, who, role);
+      const r = await sync(fs, body, who, me);
       return 'conflict' in r ? json({ ok: false, conflict: r.conflict }, 409) : json({ ok: true, seq: r.seq });
     }
     return json({ error: 'Not found' }, 404);

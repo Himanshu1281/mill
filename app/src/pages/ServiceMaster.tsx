@@ -1,7 +1,7 @@
 import { commit, S, useStore } from '../data/store';
 import type { Product } from '../data/types';
 import { f2 } from '../lib/format';
-import { can, go } from '../lib/router';
+import { can, go, may } from '../lib/router';
 import { blockedDialog, confirmDialog, formDialog, Icon, PageHead, toast } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
@@ -51,12 +51,12 @@ export default function ServiceMaster() {
           <td className="n">{p.svcTax !== undefined && p.svcTax !== '' ? `${p.svcTax}%` : <span className="note">—</span>}</td>
           <td className="n">{n || <span className="note">0</span>}</td>
           <td className="r"><div className="row">
-            <button className="sm ghost" onClick={() => svcForm(p)}><Icon n="pencil" />Edit</button>
-            <button className="sm danger" aria-label="Delete" onClick={() => n ? blockedDialog("Can't delete this service",
+            {may('service-master', 'edit') ? <button className="sm ghost" onClick={() => svcForm(p)}><Icon n="pencil" />Edit</button> : null}
+            {may('service-master', 'edit') ? <button className="sm danger" aria-label="Delete" onClick={() => n ? blockedDialog("Can't delete this service",
               `${p.name} is on ${n} service bill${n === 1 ? '' : 's'}, so it can't be deleted. You can still edit it.`) : confirmDialog({
               title: 'Delete Service', text: `Delete the service "${p.name}"? This cannot be undone.`,
               onOk: () => { S.products = S.products.filter((x) => x !== p); commit(); toast(`${p.name} deleted`); },
-            })}><Icon n="trash" />Delete</button>
+            })}><Icon n="trash" />Delete</button> : null}
           </div></td>
         </tr>
       ),
@@ -67,7 +67,7 @@ export default function ServiceMaster() {
       <PageHead title="Service master" lead="Services, their rate and GST.">
         <IOButtons name="services" what="services" head={['Service', 'HSN / SAC', 'Billed per', 'Usual rate (₹)', 'GST (%)']}
           rows={() => svcList().map((p) => [p.name, p.hsn, p.svcUnit || 'fixed', p.svcRate ?? '', p.svcTax ?? ''])}
-          imp={(recs) => {
+          imp={!may('service-master', 'create') ? undefined : (recs) => {
             let n = 0, sk = 0;
             for (const r of recs) {
               const name = (r['service'] || '').trim();
@@ -81,7 +81,7 @@ export default function ServiceMaster() {
             return `Imported ${n} service${n === 1 ? '' : 's'}${sk ? `; ${sk} skipped (already there or no name)` : ''}`;
           }} />
         {can('services') ? <button className="ghost" onClick={() => go('services')}><Icon n="services" />Service summary</button> : null}
-        <button onClick={() => svcForm(null)}><Icon n="plus" />Create New Service</button>
+        {may('service-master', 'create') ? <button onClick={() => svcForm(null)}><Icon n="plus" />Create New Service</button> : null}
       </PageHead>
       <ListPage k="svcmaster" ph="Search services…" title="Services" what="services" ncol={7} empty="No services yet. Create one, e.g. Grinding." items={items}
         head={<tr><th>Service</th><th>HSN / SAC</th><th>Billed per</th><th className="n">Usual rate (₹)</th><th className="n">GST</th><th className="n">Service bills</th><th className="r">Actions</th></tr>} />

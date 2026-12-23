@@ -5,7 +5,7 @@ import {
 } from '../data/logic';
 import type { BasisKey, Sauda, SaudaFields, SaudaType } from '../data/types';
 import { clone, f0, today } from '../lib/format';
-import { go } from '../lib/router';
+import { go, may } from '../lib/router';
 import { Combo } from '../ui/Combo';
 import { Icon, openDialog, toast } from '../ui/kit';
 import { clearSearches } from '../ui/ListPage';
@@ -115,7 +115,7 @@ export function SaudaForm({ base, ctx }: { base: SaudaFields & { id?: string }; 
   const partyField = (
     <label>
       <span className="lblrow">Select party *
-        {ctx.edit && partyLocked(base.id) ? null : <button type="button" className="ghost addbtn" title="Create a new party and pick it here" onClick={(e) => { e.preventDefault(); newPartyDialog((id) => set({ party: id })); }}><Icon n="plus" />Create New Party</button>}</span>
+        {(ctx.edit && partyLocked(base.id)) || !may('parties', 'create') ? null : <button type="button" className="ghost addbtn" title="Create a new party and pick it here" onClick={(e) => { e.preventDefault(); newPartyDialog((id) => set({ party: id })); }}><Icon n="plus" />Create New Party</button>}</span>
       <Combo noun="party" label="Select party" value={F.party} disabled={ctx.edit && partyLocked(base.id)} options={partyOpts()} onChange={(v) => set({ party: v })} />
       {ctx.edit && partyLocked(base.id) ? <span className="note">The party can't be changed: a loading schedule or dispatch already uses this sauda.</span>
         : ctx.edit && F.party !== base.party ? <span className="note">Party changes from {C(base.party).name} once approved.</span> : null}

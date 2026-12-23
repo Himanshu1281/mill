@@ -6,7 +6,7 @@ import {
 } from '../data/logic';
 import type { Sauda, SaudaType, WaTo } from '../data/types';
 import { dt, f0, f2, r2, today } from '../lib/format';
-import { backLabel, can, go } from '../lib/router';
+import { backLabel, can, go, may } from '../lib/router';
 import { blockedDialog, confirmDialog, DL, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 import { approx, balTons, bookedText, History, PartyBox, saudaFacts, saudaStatus, schStatus } from './shared';
@@ -47,11 +47,11 @@ export function SaudaRow({ s, short }: { s: Sauda; short?: boolean }) {
       {short ? null : (
         <td className="r"><div className="row sacts">
           <button className="sm ghost" title="View details" onClick={() => saudaView(s)}><Icon n="eye" />View</button>
-          {open ? <button className="sm ghost" onClick={() => {
+          {open && may('sauda', 'edit') ? <button className="sm ghost" onClick={() => {
             if (pendingEdit(s.id)) return toast(`An edit of ${s.id} is already waiting for approval`);
             saudaDialog(s);
           }}><Icon n="pencil" />Edit</button> : <span />}
-          {open ? <button className="sm danger" title={none ? 'Cancel sauda' : 'Force close'} onClick={() => endSauda(s)}><EndLabel s={s} /></button> : <span />}
+          {open && may('sauda', 'edit') ? <button className="sm danger" title={none ? 'Cancel sauda' : 'Force close'} onClick={() => endSauda(s)}><EndLabel s={s} /></button> : <span />}
         </div></td>
       )}
     </tr>
@@ -146,8 +146,8 @@ export function saudaView(s0: Sauda) {
           <div className="dlg-foot">
             <button className="ghost" onClick={close}>Close</button>
             <button className="ghost" onClick={() => saudaWaDialog(s)}><Icon n="send" />Send on WhatsApp</button>
-            {s.status === 'Open' ? <button className="danger" onClick={() => { close(); endSauda(s); }}><EndLabel s={s} /></button> : null}
-            {s.status === 'Open' && !pendingEdit(s.id) && can('sauda') ? <button onClick={() => { close(); saudaDialog(s); }}><Icon n="pencil" />Edit</button> : null}
+            {s.status === 'Open' && may('sauda', 'edit') ? <button className="danger" onClick={() => { close(); endSauda(s); }}><EndLabel s={s} /></button> : null}
+            {s.status === 'Open' && !pendingEdit(s.id) && may('sauda', 'edit') ? <button onClick={() => { close(); saudaDialog(s); }}><Icon n="pencil" />Edit</button> : null}
           </div>
         </>
       );
@@ -226,7 +226,7 @@ export function SaudaList() {
           rows={() => S.saudas.map((s) => [s.id, dt(s.date), s.by || '', C(s.party).name, s.po || '', B(s.broker).name || 'Direct', TYPE[s.type], s.qty, unitOf(s), r2(toTons(s, s.qty)), r2(lifted(s).t),
             r2(Math.max(0, bal(s).t)), s.terms, dt(s.loadBy), bal(s).u <= 0 && s.status === 'Open' ? 'Completed' : s.status,
             s.items.map((i) => `${P(i.p).name} ₹${i.rate} ${BASIS[i.basis][0]}`).join('; ')])} />
-        <button onClick={() => saudaDialog(null)}><Icon n="plus" />Create New Sauda</button>
+        {may('sauda', 'create') ? <button onClick={() => saudaDialog(null)}><Icon n="plus" />Create New Sauda</button> : null}
       </PageHead>
       <ListPage k="sauda" ph="Sauda number, party, broker or item…" title="Saudas (in tons)" what="saudas" ncol={15} empty="No saudas yet." note={SAUDA_NOTE}
         head={<SaudaHead />} items={items}

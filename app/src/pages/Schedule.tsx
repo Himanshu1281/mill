@@ -5,7 +5,7 @@ import {
 } from '../data/logic';
 import type { Schedule } from '../data/types';
 import { addDays, dt, f0, f2, r2, today } from '../lib/format';
-import { can, go, goBack } from '../lib/router';
+import { can, go, goBack, may } from '../lib/router';
 import { BackBtn } from '../ui/Back';
 import { RecIds, SaudaIds } from './Sauda';
 import { Combo } from '../ui/Combo';
@@ -22,11 +22,11 @@ function SchActions({ l, view = true, after }: { l: Schedule; view?: boolean; af
   return (
     <div className="row">
       {view ? <button className="sm ghost" onClick={() => go('schedule-view/' + l.id)}><Icon n="eye" />View</button> : null}
-      {can('dispatch-new') ? <button className="sm" disabled={!!nd} title={nd || undefined} onClick={() => dispOpen(l.id)}><Icon n="dispatch" />Dispatch</button> : null}
-      <button className="sm danger" disabled={!!ndel} title={ndel || undefined} onClick={() => confirmDialog({
+      {may('dispatch', 'create') ? <button className="sm" disabled={!!nd} title={nd || undefined} onClick={() => dispOpen(l.id)}><Icon n="dispatch" />Dispatch</button> : null}
+      {may('schedule', 'edit') ? <button className="sm danger" disabled={!!ndel} title={ndel || undefined} onClick={() => confirmDialog({
         title: 'Delete Schedule', text: `Are you sure you want to delete loading schedule ${l.id}? This action cannot be undone.`,
         onOk: () => { S.schedules = S.schedules.filter((x) => x.id !== l.id); commit(); toast(`Schedule ${l.id} deleted`); after?.(); },
-      })}><Icon n="trash" />Delete</button>
+      })}><Icon n="trash" />Delete</button> : null}
     </div>
   );
 }
@@ -49,7 +49,7 @@ export function ScheduleList() {
           head={['Schedule', 'Loading date', 'Party', 'Sauda', 'Broker', 'Items', 'Bags', 'Weight (qtl)', 'Status', 'Instruction']}
           rows={() => S.schedules.map((l) => [l.id, dt(l.date), C(l.party).name, l.sauda || 'Not linked', B(l.broker).name || 'Direct',
             l.items.map((i) => `${V(i.v).name}: ${i.q} ${V(i.v).unit === 'ton' ? 't' : 'bags'}`).join('; '), schBags(l), r2(schWt(l)), l.status, l.instr || ''])} />
-        <button onClick={schedDialog}><Icon n="plus" />Create New Schedule</button>
+        {may('schedule', 'create') ? <button onClick={schedDialog}><Icon n="plus" />Create New Schedule</button> : null}
       </PageHead>
       <ListPage k="schedule" ph="Search schedules by number, party, sauda, item or status…" title="Loading schedules" what="schedules" ncol={7}
         empty="No loading schedules yet." items={items}
@@ -173,7 +173,7 @@ function SchedForm({ close }: { close: () => void }) {
                 <div className="row">
                   {pendingEdit(s.id) ? <Tag t="Edit waiting for approval" c="a" /> : null}
                   {/* The sauda edit opens in its own dialog on top; this schedule stays open underneath. */}
-                  {can('sauda') ? <button className="sm ghost" disabled={!!pendingEdit(s.id)} onClick={() => saudaDialog(s, { from: 'Loading schedule' })}><Icon n="pencil" />Edit sauda</button> : null}
+                  {may('sauda', 'edit') ? <button className="sm ghost" disabled={!!pendingEdit(s.id)} onClick={() => saudaDialog(s, { from: 'Loading schedule' })}><Icon n="pencil" />Edit sauda</button> : null}
                 </div>
               </div>
               <div className="facts">
@@ -313,10 +313,10 @@ export function ScheduleView({ id }: { id: string }) {
           <div className="hd">
             <h3 className="ih" style={{ margin: 0 }}><Icon n="sauda" />Sauda {s.id}</h3>
             <div className="row">
-              {s.status === 'Open' && can('sauda') ? <button className="sm ghost" disabled={!!pendingEdit(s.id)} title={pendingEdit(s.id) ? `An edit of ${s.id} is already waiting for approval` : undefined}
+              {s.status === 'Open' && may('sauda', 'edit') ? <button className="sm ghost" disabled={!!pendingEdit(s.id)} title={pendingEdit(s.id) ? `An edit of ${s.id} is already waiting for approval` : undefined}
                 onClick={() => saudaDialog(s, { from: 'Loading schedule ' + l.id })}><Icon n="pencil" />Edit sauda</button> : null}
               <button className="sm ghost" onClick={() => histDialog(s)}><Icon n="history" />Change history</button>
-              <button className="sm danger" disabled={l.status === 'Dispatched'} title={l.status === 'Dispatched' ? 'A dispatched schedule stays with its sauda' : undefined} onClick={unlink}><Icon n="x" />Unlink sauda</button>
+              {may('schedule', 'edit') ? <button className="sm danger" disabled={l.status === 'Dispatched'} title={l.status === 'Dispatched' ? 'A dispatched schedule stays with its sauda' : undefined} onClick={unlink}><Icon n="x" />Unlink sauda</button> : null}
             </div>
           </div>
           <DL rows={saudaFacts(s)} />
@@ -327,15 +327,15 @@ export function ScheduleView({ id }: { id: string }) {
       ) : (
         <div className="card"><h3 className="ih"><Icon n="sauda" />Link a sauda</h3>
           <div className="alert a" style={{ marginBottom: 16 }}>This schedule has no sauda yet. Link one of {C(l.party).name}'s open saudas to approve it for dispatch.</div>
-          {open.length ? (
+          {!may('schedule', 'edit') ? null : open.length ? (
             <>
               <div className="row linkrow">
                 <label style={{ minWidth: 280, flex: '1 1 280px' }}>Open sauda *
                   <Combo noun="sauda" label="Open sauda" value={pick} placeholder="Select sauda" onChange={setPick}
                     options={open.map((x) => ({ v: x.id, t: `${x.id} · ${TYPE[x.type]} · balance ${approx(x).trim()}${f0(Math.max(0, bal(x).t))} t · lift by ${dt(x.loadBy)}` }))} /></label>
                 <button onClick={() => link()}><Icon n="plus" />Link sauda</button>
-                <span className="note">or</span>
-                <button className="ghost" onClick={newSauda}><Icon n="plus" />Create New Sauda</button>
+                {can('sauda-new') ? <><span className="note">or</span>
+                <button className="ghost" onClick={newSauda}><Icon n="plus" />Create New Sauda</button></> : null}
               </div>
               <p className="note" style={{ margin: '10px 0 0' }}>Create New Sauda opens the sauda page for {C(l.party).name}; after saving you come back here with it ready to link.</p>
             </>

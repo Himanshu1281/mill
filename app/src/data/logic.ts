@@ -384,10 +384,11 @@ export const MILL = 'SHEEL CHAND FLOUR MILL RUDRAPUR';
 export const senderOf = (d: { sender?: string | null }) => (d.sender === null ? '' : (d.sender || '').trim() || MILL);
 const dotDate = (s: string) => dt(s).replace(/-/g, '.');
 /** The bill as the client sends it (WhatsApp text and PDF): item, kg, katta, sauda, katte, rate, total; then CD, GST, freight, round off. */
-/** The name on the bill: the variant's billing name exactly as typed, else its name. */
+/** The name on a Tax Invoice or Bill of Supply: the variant's billing name exactly as typed, else its name.
+    The dispatch summary, its sheet and the WhatsApp message show the variant's own name. */
 export const billName = (v: Variant) => v.bill || v.name;
 export const billRows = (c: Calc) => c.lines.filter((l) => +l.act).map((l) => ({
-  item: billName(l.v) + (l.smp ? ' (sample)' : ''), kg: l.v.qtl, katta: +l.act, sauda: l.smp ? 0 : l.base, katte: l.katte, rate: l.rpu, total: r2((+l.act || 0) * l.rpu), unit: l.v.unit,
+  item: l.v.name + (l.smp ? ' (sample)' : ''), kg: l.v.qtl, katta: +l.act, sauda: l.smp ? 0 : l.base, katte: l.katte, rate: l.rpu, total: r2((+l.act || 0) * l.rpu), unit: l.v.unit,
 }));
 export const waText = (x: Dispatch) => {
   const d = x.draft, c = calc(d), p = C(d.billTo || d.party);

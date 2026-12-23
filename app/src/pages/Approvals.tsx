@@ -1,6 +1,7 @@
 import { commit, S, useStore } from '../data/store';
 import { myName, partyLocked, SD } from '../data/logic';
 import { getMe } from '../data/me';
+import { may } from '../lib/router';
 import { dt, today } from '../lib/format';
 import { confirmDialog, Icon, PageHead, Tag, toast } from '../ui/kit';
 
@@ -81,7 +82,7 @@ export default function Approvals() {
                   <td className="wrap">{a.lines.map((x, i) => <div key={i}>{x}</div>)}{a.reason ? <div className="note">Reason: {a.reason}</div> : null}</td>
                   <td>{dt(a.at)}</td>
                   <td><Tag t={a.status} c={a.status === 'Pending' ? 'a' : a.status === 'Approved' ? 'o' : 'w'} /></td>
-                  <td>{a.status === 'Pending' && a.kind === 'Sauda close' && a.fromLogin && a.fromLogin === getMe()?.email ? <span className="note">Another approver decides (you asked)</span> : a.status === 'Pending' ? (
+                  <td>{a.status === 'Pending' && a.kind === 'Sauda close' && a.fromLogin && a.fromLogin === getMe()?.email ? <span className="note">Another approver decides (you asked)</span> : a.status === 'Pending' && may('approvals', 'edit') ? (
                     <div className="row" style={{ flexWrap: 'nowrap' }}>
                       <button className="sm" onClick={() => act(a.id, true)}><Icon n="check" />Approve</button>
                       <button className="sm danger" onClick={() => act(a.id, false)}><Icon n="x" />Reject</button>

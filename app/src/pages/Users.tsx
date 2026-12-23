@@ -5,25 +5,70 @@ import { clearAllData, loadTestData } from '../data/testData';
 import { dt } from '../lib/format';
 import { confirmDialog, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
 import { ListPage, type Item } from '../ui/ListPage';
-import { EMAIL_RE, LOGIN_RE, PW_MIN, ROLE_LABEL, ROLE_NOTE, ROLES, type Member, type NewUser, type Role, type UserPatch } from '../../shared/roles';
+import { EMAIL_RE, LOGIN_RE, ACTS, MODULES, PW_MIN, ROLE_LABEL, ROLES, type Act, type AllPerms, type Member, type Module, type Perms, type NewUser, type Role, type UserPatch } from '../../shared/roles';
 
 /* Users (admin only): make logins with a role and a starting password, change the role or password,
    turn a login off, or delete it. Everything goes through the API, which checks that the caller is an admin. */
 
 let users: Member[] = [];
+let perms: AllPerms | null = null;
 let loaded = false;
 const subs = new Set<() => void>();
 const ping = () => subs.forEach((f) => f());
 async function reload() {
-  users = await api<Member[]>('users');
+  [users, perms] = await Promise.all([api<Member[]>('users'), api<AllPerms>('roles')]);
   loaded = true;
   ping();
 }
 
+/** a role in a line: the parts it works in, and those it only sees */
+const sums = (p: Perms) => {
+  const w = MODULES.filter((m) => p[m.k].some((a) => a !== 'view')).map((m) => m.label), v = MODULES.filter((m) => p[m.k].length === 1 && p[m.k][0] === 'view').map((m) => m.label);
+  return [w.length ? `Works in ${w.join(', ')}` : '', v.length ? `Only sees ${v.join(', ')}` : ''].filter(Boolean).join('. ') || 'Nothing ticked yet';
+};
+const ACT_LABEL: Record<Act, string> = { create: 'Create', edit: 'Edit', view: 'View' };
+/* What a role may do: a tick table, a line a module, like Tally's. Create or Edit always brings View. */
+function RoleForm({ role, close }: { role: Role; close: () => void }) {
+  const [p, setP] = useState<Perms>(() => perms![role]);
+  const [busy, setBusy] = useState(false);
+  const has = (m: Module, a: Act) => p[m].includes(a);
+  const acts = (m: Module) => MODULES.find((x) => x.k === m)!.acts as readonly Act[];
+  const put = (ms: readonly Module[], a: Act, on: boolean) => setP((x) => {
+    const n = { ...x };
+    for (const m of ms) if (acts(m).includes(a)) n[m] = on ? ACTS.filter((y) => y === a || y === 'view' || n[m].includes(y)) : a === 'view' ? [] : n[m].filter((y) => y !== a);
+    return n;
+  });
+  const keys = MODULES.map((m) => m.k);
+  const allOn = (a: Act) => keys.filter((m) => acts(m).includes(a)).every((m) => has(m, a));
+  const save = async () => {
+    setBusy(true);
+    try {
+      perms = await api<AllPerms>('roles', { method: 'POST', body: JSON.stringify({ role, perms: p }) });
+      ping(); close(); toast(`${ROLE_LABEL[role]} permissions saved. Those signed in get them within a minute.`, 'ok');
+    } catch (x) { toast((x as Error).message, 'err'); setBusy(false); }
+  };
+  return (
+    <>
+      <div className="dlg-body"><div className="scroll">
+        <table className="permtab">
+          <thead><tr><th>Module</th>{ACTS.map((a) => <th key={a} className="c"><label className="permall">{ACT_LABEL[a]}<input type="checkbox" aria-label={`${ACT_LABEL[a]} in every module`} checked={allOn(a)} onChange={(e) => put(keys, a, e.target.checked)} /></label></th>)}</tr></thead>
+          <tbody>{MODULES.map((m) => (
+            <tr key={m.k}><td>{m.label}{'note' in m ? <div className="note">{m.note}</div> : null}</td>
+              {ACTS.map((a) => <td key={a} className="c">{(m.acts as readonly Act[]).includes(a) ? <input type="checkbox" aria-label={`${m.label}: ${ACT_LABEL[a]}`} checked={has(m.k, a)} onChange={(e) => put([m.k], a, e.target.checked)} /> : <span className="note">—</span>}</td>)}</tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <p className="note" style={{ marginBottom: 0 }}>Edit also covers deleting. Users can be opened only by the Admin.</p></div>
+      <div className="dlg-foot"><button className="ghost" onClick={close}>Cancel</button><button disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save permissions'}</button></div>
+    </>
+  );
+}
+const roleDialog = (r: Role) => openDialog({ title: `${ROLE_LABEL[r]}: permissions`, desc: 'Tick what this role can do in each part.', size: 'md', body: (close) => <RoleForm role={r} close={close} /> });
+
 function UserForm({ u, close }: { u: Member | null; close: () => void }) {
   const [name, setName] = useState(u?.name || '');
   const [login, setLogin] = useState('');
-  const [role, setRole] = useState<Role>(u?.role || 'sales');
+  const [role, setRole] = useState<Role>(u?.role || 'sales1');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [show, setShow] = useState(false);
@@ -65,7 +110,7 @@ function UserForm({ u, close }: { u: Member | null; close: () => void }) {
             <span className="note">They type this to sign in. Small letters and numbers, or an email.</span></label>}
         <label className="span2">Role *
           <select value={role} onChange={(e) => setRole(e.target.value as Role)}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
-          <span className="note">{ROLE_NOTE[role]}</span></label>
+          <span className="note">{role === 'admin' ? 'Everything, and makes users' : perms ? sums(perms[role]) : ''}</span></label>
         <label>{u ? 'New password' : 'Password *'}<input type={show ? 'text' : 'password'} autoComplete="new-password" value={pw} placeholder={u ? 'Leave blank to keep' : `At least ${PW_MIN} characters`} onChange={(e) => setPw(e.target.value)} /></label>
         <label>{u ? 'New password again' : 'Password again *'}<input type={show ? 'text' : 'password'} autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
         <label className="span2 chk"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />Show password</label>
@@ -131,9 +176,10 @@ export default function Users() {
         head={<tr><th>Name</th><th>Login ID</th><th>Role</th><th>Status</th><th>Created</th><th className="r">Actions</th></tr>}
         filters={[{ k: 'role', label: 'Role', all: 'All roles', opts: ROLES.map((r) => [r, ROLE_LABEL[r]]) }]} />
       <div className="card">
-        <h3 className="ih"><Icon n="user" />What each role can open</h3>
-        <table className="stack"><thead><tr><th>Role</th><th>Pages</th></tr></thead>
-          <tbody>{ROLES.map((r) => <tr key={r}><td><b>{ROLE_LABEL[r]}</b></td><td>{ROLE_NOTE[r]}</td></tr>)}</tbody></table>
+        <h3 className="ih"><Icon n="user" />What each role can do</h3>
+        <table className="stack"><thead><tr><th>Role</th><th>Permissions</th><th className="n">Users</th><th className="r">Actions</th></tr></thead>
+          <tbody>{ROLES.map((r) => <tr key={r}><td className="nw"><b>{ROLE_LABEL[r]}</b></td><td className="wrap">{r === 'admin' ? 'Everything, always, and makes users' : perms ? sums(perms[r]) : 'Loading…'}</td><td className="n">{users.filter((u) => u.role === r).length}</td>
+            <td className="r">{r === 'admin' ? <span className="note">Always everything</span> : <button className="sm ghost" disabled={!perms} onClick={() => roleDialog(r)}><Icon n="pencil" />Edit</button>}</td></tr>)}</tbody></table>
       </div>
       <div className="card">
         <h3 className="ih"><Icon n="history" />Test data</h3>
