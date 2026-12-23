@@ -755,13 +755,14 @@ label.chk{font-weight:500}
 .billdoc.ewaydoc th{width:230px;text-align:left;border-bottom:1px solid #ccc}
 .billdoc.ewaydoc td{border-bottom:1px solid #ccc;word-break:break-word}
 /* permissions table */
-.permtab td,.permtab th{padding:8px 10px}
+.permtab{width:100%;min-width:0}
+.permtab td,.permtab th{padding:8px 10px;white-space:normal}
 .permtab th.c,.permtab td.c{text-align:center;width:84px}
 .permtab input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;margin:0}
 .permtab .permall{display:inline-flex;flex-direction:column;align-items:center;gap:6px;font-weight:600}
 .tot .tcsrow span:last-child{display:flex;gap:6px}
 .tot .tcsrow select{width:64px}.tot .tcsrow input.num{width:110px}
-@media (max-width:640px){.permtab td,.permtab th{padding:7px 4px}.permtab th.c,.permtab td.c{width:48px}.permtab .permall{font-size:12px}}
+@media (max-width:640px){.permtab td,.permtab th{padding:7px 4px}.permtab th.c,.permtab td.c{width:44px}.permtab .permall{font-size:11px}}
 @media print{
  body.print-doc .ewaypage{display:none}
  body.print-eway .billpage{display:none}
