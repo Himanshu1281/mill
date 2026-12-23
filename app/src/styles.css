@@ -759,6 +759,10 @@ label.chk{font-weight:500}
 .billdoc.ewaydoc td{border-bottom:1px solid #ccc;word-break:break-word}
 /* permissions table */
 .permtab{width:100%;min-width:0}
+/* the headings stay in sight while the modules scroll (the dialog body scrolls, so the wrapper must not) */
+.scroll:has(>.permtab){overflow:visible}
+.dlg-body:has(.permtab){padding-top:0}.dlg-body:has(.permtab)>:first-child{padding-top:12px}
+.permtab thead th{position:sticky;top:0;z-index:2;background:var(--bg);box-shadow:0 1px 0 var(--line)}
 .permtab td,.permtab th{padding:8px 10px;white-space:normal}
 .permtab th.c,.permtab td.c{text-align:center;width:84px}
 .permtab input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;margin:0}
