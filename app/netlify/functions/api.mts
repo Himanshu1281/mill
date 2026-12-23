@@ -121,7 +121,7 @@ async function addUser(fs: Firestore, b: NewUser, who: { email: string }) {
   const login = String(b?.login || '').trim().toLowerCase(), name = String(b?.name || '').trim();
   if (!name) throw new BadRequest('Enter the name');
   if (!LOGIN_RE.test(login) && !EMAIL_RE.test(login)) throw new BadRequest('The login ID can have small letters, numbers, dot, dash or underscore (3 to 30), or be an email');
-  if (!isRole(b?.role) || !(await rolesIn(fs)).some((r) => r.id === b.role)) throw new BadRequest('Choose a role');
+  if (!isRole(b?.role) || !(await rolesIn(fs)).some((r) => r.id === b.role && !r.off)) throw new BadRequest('Choose a role');
   const pe = pwErr(b?.password); if (pe) throw new BadRequest(pe);
   const email = loginEmail(login), ref = fs.doc('members/' + email);
   if ((await ref.get()).exists) throw new Clash(`The login ${login} is already taken`);
@@ -145,7 +145,7 @@ async function updateUser(fs: Firestore, b: UserPatch, who: { email: string }) {
   const cur = memberOf(email, snap.data()!);
   const patch: Record<string, unknown> = {};
   if (b.name !== undefined) { const n = String(b.name).trim(); if (!n) throw new BadRequest('Enter the name'); patch.name = n; }
-  if (b.role !== undefined) { if (!isRole(b.role) || !(await rolesIn(fs)).some((r) => r.id === b.role)) throw new BadRequest('Choose a role'); patch.role = b.role; }
+  if (b.role !== undefined) { if (!isRole(b.role) || !(await rolesIn(fs)).some((r) => r.id === b.role && !r.off)) throw new BadRequest('Choose a role'); patch.role = b.role; }
   if (b.disabled !== undefined) patch.disabled = !!b.disabled;
   if (b.password !== undefined) { const pe = pwErr(b.password); if (pe) throw new BadRequest(pe); }
   const losesAdmin = cur.role === 'admin' && !cur.disabled && ((patch.role && patch.role !== 'admin') || patch.disabled === true);
@@ -190,6 +190,13 @@ async function saveRole(fs: Firestore, b: { role?: unknown; name?: unknown; perm
   if (own) { const e = roleNameErr(name, id, roles); if (e) throw new BadRequest(e); }
   if (fresh && roles.length >= 40) throw new BadRequest('There are too many roles. Delete one that is not used');
   await fs.doc('meta/roles').set({ [id as string]: { ...cleanPerms(b.perms), v: PERMS_V, ...(own ? { name } : {}) }, _by: who.email, _at: new Date().toISOString() }, { merge: true });
+  return rolesIn(fs);
+}
+/** turn a role the admin made off or on; while it is off its users can't use the software */
+async function roleOff(fs: Firestore, b: { role?: unknown; off?: unknown }, who: { email: string }): Promise<RoleInfo[]> {
+  const id = b?.role;
+  if (!isCustom(id) || !(await rolesIn(fs)).some((r) => r.id === id)) throw new BadRequest('Only a role you made can be turned off');
+  await fs.doc('meta/roles').set({ [id]: { off: !!b.off }, _by: who.email, _at: new Date().toISOString() }, { merge: true });
   return rolesIn(fs);
 }
 /** delete a role the admin made; not while someone has it */
@@ -422,6 +429,7 @@ async function handle(req: Request) {
   me.perms = mine?.perms || cleanPerms({});
   me.roleName = mine?.name || 'No role';
   if (me.disabled) return json({ error: 'This login has been turned off. Ask the admin.' }, 403);
+  if (mine?.off) return json({ error: `The role ${mine.name} has been turned off. Ask the admin.` }, 403);
   const meWho = { email: ms.id };
 
   try {
@@ -431,6 +439,10 @@ async function handle(req: Request) {
       if (req.method === 'GET') return json(roles);
       if (req.method === 'POST') return json(await saveRole(fs, (await req.json()) as { role?: unknown; name?: unknown; perms?: unknown }, meWho));
       return json({ error: 'Not found' }, 404);
+    }
+    if (req.method === 'POST' && path === 'roles/off') {
+      if (me.role !== 'admin') return json({ error: 'Only an admin can turn a role off' }, 403);
+      return json(await roleOff(fs, (await req.json()) as { role?: unknown; off?: unknown }, meWho));
     }
     if (req.method === 'POST' && path === 'roles/remove') {
       if (me.role !== 'admin') return json({ error: 'Only an admin can delete a role' }, 403);

@@ -59,8 +59,7 @@ function RoleForm({ role, close }: { role: RoleInfo | null; close: () => void })
     <>
       <div className="dlg-body">
       {own ? <div className="fgrid" style={{ marginBottom: 14 }}>
-        <label className={role ? 'span2' : ''}>Role name *<input value={name} maxLength={30} placeholder="e.g. Gate keeper" onChange={(e) => setName(e.target.value)} autoFocus /></label>
-        {role ? null : <label>Copy ticks from<select defaultValue="" onChange={(e) => setP(roleOf(e.target.value)?.perms || NONE)}><option value="">Start empty</option>{roles.filter((r) => r.id !== 'admin').map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
+        <label className="span2">Role name *<input value={name} maxLength={30} placeholder="e.g. Gate keeper" onChange={(e) => setName(e.target.value)} autoFocus /></label>
       </div> : null}
       <div className="scroll">
         <table className="permtab">
@@ -122,7 +121,7 @@ function UserForm({ u, close }: { u: Member | null; close: () => void }) {
           : <label className="span2">Login ID *<input value={login} placeholder="e.g. rahul" autoCapitalize="none" spellCheck={false} autoComplete="off" onChange={(e) => setLogin(e.target.value)} />
             <span className="note">They type this to sign in. Small letters and numbers, or an email.</span></label>}
         <label className="span2">Role *
-          <select value={role} onChange={(e) => setRole(e.target.value as Role)}>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+          <select value={role} onChange={(e) => setRole(e.target.value as Role)}>{roles.filter((r) => !r.off || r.id === u?.role).map((r) => <option key={r.id} value={r.id}>{r.name}{r.off ? ' (turned off)' : ''}</option>)}</select>
           <span className="note">{role === 'admin' ? 'Everything, and makes users' : roleOf(role) ? sums(roleOf(role)!.perms) : ''}</span></label>
         <label>{u ? 'New password' : 'Password *'}<input type={show ? 'text' : 'password'} autoComplete="new-password" value={pw} placeholder={u ? 'Leave blank to keep' : `At least ${PW_MIN} characters`} onChange={(e) => setPw(e.target.value)} /></label>
         <label>{u ? 'New password again' : 'Password again *'}<input type={show ? 'text' : 'password'} autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
@@ -162,7 +161,7 @@ export default function Users() {
       node: (
         <tr>
           <td><b>{u.name}</b>{self ? <span className="note"> (you)</span> : null}</td><td>{u.login}</td><td>{roleName(u.role)}</td>
-          <td>{u.disabled ? <Tag t="Turned off" c="w" /> : <Tag t="Active" c="o" />}</td>
+          <td>{u.disabled ? <Tag t="Turned off" c="w" /> : roleOf(u.role)?.off ? <Tag t="Role turned off" c="w" /> : <Tag t="Active" c="o" />}</td>
           <td>{u.at ? dt(u.at.slice(0, 10)) : <span className="note">—</span>}</td>
           <td className="r"><div className="row">
             <button className="sm ghost" onClick={() => userDialog(u)}><Icon n="pencil" />Edit</button>
@@ -195,9 +194,13 @@ export default function Users() {
           <tbody>{!loaded ? <tr><td colSpan={4} className="note">Loading…</td></tr> : roles.map((r) => {
             const n = users.filter((u) => u.role === r.id).length;
             return (
-              <tr key={r.id}><td className="nw"><b>{r.name}</b></td><td className="wrap">{r.id === 'admin' ? 'Everything, always, and makes users' : sums(r.perms)}</td><td className="n">{n}</td>
+              <tr key={r.id}><td className="nw"><b>{r.name}</b>{r.off ? <> <Tag t="Turned off" c="w" /></> : null}</td><td className="wrap">{r.id === 'admin' ? 'Everything, always, and makes users' : sums(r.perms)}</td><td className="n">{n}</td>
                 <td className="r">{r.id === 'admin' ? <span className="note">Always everything</span> : <div className="row">
                   <button className="sm ghost" onClick={() => roleDialog(r)}><Icon n="pencil" />Edit</button>
+                  {r.custom ? <button className="sm ghost" onClick={() => r.off
+                    ? act('roles/off', { role: r.id, off: false }, `Role ${r.name} turned on`)
+                    : confirmDialog({ title: 'Turn off role', ok: 'Turn off', text: `Turn off the role ${r.name}? ${n ? `Its ${n} user${n > 1 ? 's' : ''} won't be able to use the software` : 'It can\'t be given to users'} until you turn it back on.`,
+                      onOk: () => act('roles/off', { role: r.id, off: true }, `Role ${r.name} turned off`) })}><Icon n="lock" />{r.off ? 'Turn on' : 'Turn off'}</button> : null}
                   {r.custom ? <button className="sm danger" aria-label={`Delete role ${r.name}`} onClick={() => n ? toast(`${n} user${n > 1 ? 's have' : ' has'} the role ${r.name}. Give them another role first.`, 'err')
                     : confirmDialog({ title: 'Delete role', text: `Delete the role ${r.name}? This cannot be undone.`, onOk: () => act('roles/remove', { role: r.id }, `Role ${r.name} deleted`) })}><Icon n="trash" />Delete</button> : null}
                 </div>}</td></tr>

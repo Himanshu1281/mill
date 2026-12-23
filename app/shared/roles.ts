@@ -57,8 +57,8 @@ const DEFAULT_PERMS: Record<BuiltIn, Perms> = {
   dispatch: cleanPerms({ dashboard: SEE, charts: SEE, schedule: ALL, dispatch: ALL, services: ALL, bills: NODEL }),
   accounts: cleanPerms({ dashboard: SEE, charts: SEE, dispatch: SEE, services: ALL, bills: NODEL, parties: ALL }),
 };
-/** a role as GET /api/roles returns it */
-export interface RoleInfo { id: Role; name: string; perms: Perms; custom?: boolean }
+/** a role as GET /api/roles returns it. off: turned off by the admin, so its users can't sign in and no one new can get it */
+export interface RoleInfo { id: Role; name: string; perms: Perms; custom?: boolean; off?: boolean }
 export const roleNameErr = (name: string, id: string | undefined, roles: RoleInfo[]) =>
   name.length < 2 || name.length > 30 ? 'The role name should have 2 to 30 characters'
     : roles.some((r) => r.id !== id && r.name.toLowerCase() === name.toLowerCase()) ? `There is already a role called ${name}` : '';
@@ -70,7 +70,7 @@ export const allRoles = (saved: unknown): RoleInfo[] => {
   const all = (saved || {}) as Record<string, Record<string, unknown> | undefined>;
   return [
     ...ROLES.map((r): RoleInfo => ({ id: r, name: ROLE_LABEL[r], perms: r !== 'admin' && all[r] ? cleanPerms(upgrade(all[r])) : DEFAULT_PERMS[r] })),
-    ...Object.keys(all).filter(isCustom).map((id): RoleInfo => ({ id, name: String(all[id]?.name || 'Role'), perms: cleanPerms(all[id]), custom: true })).sort((a, b) => a.name.localeCompare(b.name)),
+    ...Object.keys(all).filter(isCustom).map((id): RoleInfo => ({ id, name: String(all[id]?.name || 'Role'), perms: cleanPerms(all[id]), custom: true, ...(all[id]?.off ? { off: true } : {}) })).sort((a, b) => a.name.localeCompare(b.name)),
   ];
 };
 
