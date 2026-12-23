@@ -69,7 +69,11 @@ const upgrade = (s: Record<string, unknown>) => (s.v === PERMS_V ? s : Object.fr
 export const allRoles = (saved: unknown): RoleInfo[] => {
   const all = (saved || {}) as Record<string, Record<string, unknown> | undefined>;
   return [
-    ...ROLES.map((r): RoleInfo => ({ id: r, name: ROLE_LABEL[r], perms: r !== 'admin' && all[r] ? cleanPerms(upgrade(all[r])) : DEFAULT_PERMS[r] })),
+    /* gone: deleted by the admin. A role only turned off has no saved ticks yet: it keeps its defaults */
+    ...ROLES.filter((r) => r === 'admin' || !all[r]?.gone).map((r): RoleInfo => {
+      const s = r === 'admin' ? undefined : all[r];
+      return { id: r, name: ROLE_LABEL[r], perms: s && MODULES.some((m) => Array.isArray(s[m.k])) ? cleanPerms(upgrade(s)) : DEFAULT_PERMS[r], ...(s?.off ? { off: true } : {}) };
+    }),
     ...Object.keys(all).filter(isCustom).map((id): RoleInfo => ({ id, name: String(all[id]?.name || 'Role'), perms: cleanPerms(all[id]), custom: true, ...(all[id]?.off ? { off: true } : {}) })).sort((a, b) => a.name.localeCompare(b.name)),
   ];
 };

@@ -192,20 +192,20 @@ async function saveRole(fs: Firestore, b: { role?: unknown; name?: unknown; perm
   await fs.doc('meta/roles').set({ [id as string]: { ...cleanPerms(b.perms), v: PERMS_V, ...(own ? { name } : {}) }, _by: who.email, _at: new Date().toISOString() }, { merge: true });
   return rolesIn(fs);
 }
-/** turn a role the admin made off or on; while it is off its users can't use the software */
+/** turn a role off or on (never Admin); while it is off its users can't use the software */
 async function roleOff(fs: Firestore, b: { role?: unknown; off?: unknown }, who: { email: string }): Promise<RoleInfo[]> {
   const id = b?.role;
-  if (!isCustom(id) || !(await rolesIn(fs)).some((r) => r.id === id)) throw new BadRequest('Only a role you made can be turned off');
+  if (!isRole(id) || id === 'admin' || !(await rolesIn(fs)).some((r) => r.id === id)) throw new BadRequest(id === 'admin' ? 'Admin is always on' : 'No such role');
   await fs.doc('meta/roles').set({ [id]: { off: !!b.off }, _by: who.email, _at: new Date().toISOString() }, { merge: true });
   return rolesIn(fs);
 }
-/** delete a role the admin made; not while someone has it */
+/** delete a role (never Admin); not while someone has it. One that comes with the software is marked gone, or its defaults would bring it back */
 async function removeRole(fs: Firestore, b: { role?: unknown }, who: { email: string }): Promise<RoleInfo[]> {
   const id = b?.role;
-  if (!isCustom(id)) throw new BadRequest('Only a role you made can be deleted');
+  if (!isRole(id) || id === 'admin' || !(await rolesIn(fs)).some((r) => r.id === id)) throw new BadRequest(id === 'admin' ? "Admin can't be deleted" : 'No such role');
   const has = (await listUsers(fs)).filter((u) => u.role === id);
   if (has.length) throw new BadRequest(`${has.map((u) => u.name).join(', ')} ${has.length > 1 ? 'have' : 'has'} this role. Give them another role first`);
-  await fs.doc('meta/roles').set({ [id]: FieldValue.delete(), _by: who.email, _at: new Date().toISOString() }, { merge: true });
+  await fs.doc('meta/roles').set({ [id]: isCustom(id) ? FieldValue.delete() : { gone: true }, _by: who.email, _at: new Date().toISOString() }, { merge: true });
   return rolesIn(fs);
 }
 

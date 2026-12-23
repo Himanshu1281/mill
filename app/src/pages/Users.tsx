@@ -80,7 +80,7 @@ const roleDialog = (r: RoleInfo | null) => openDialog({ title: r ? `${r.name}: p
 function UserForm({ u, close }: { u: Member | null; close: () => void }) {
   const [name, setName] = useState(u?.name || '');
   const [login, setLogin] = useState('');
-  const [role, setRole] = useState<Role>(u?.role || 'sales1');
+  const [role, setRole] = useState<Role | ''>(u?.role || roles.find((r) => r.id !== 'admin' && !r.off)?.id || '');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [show, setShow] = useState(false);
@@ -93,6 +93,7 @@ function UserForm({ u, close }: { u: Member | null; close: () => void }) {
     if (!u && !LOGIN_RE.test(l) && !EMAIL_RE.test(l)) return setErr('The login ID can have small letters, numbers, dot, dash or underscore (3 to 30 characters), or be an email');
     if ((!u || pw) && pw.length < PW_MIN) return setErr(`The password needs at least ${PW_MIN} characters`);
     if ((!u || pw) && pw !== pw2) return setErr("The two passwords don't match");
+    if (!role) return setErr('Choose a role');
     setBusy(true); setErr('');
     try {
       if (u) {
@@ -121,7 +122,7 @@ function UserForm({ u, close }: { u: Member | null; close: () => void }) {
           : <label className="span2">Login ID *<input value={login} placeholder="e.g. rahul" autoCapitalize="none" spellCheck={false} autoComplete="off" onChange={(e) => setLogin(e.target.value)} />
             <span className="note">They type this to sign in. Small letters and numbers, or an email.</span></label>}
         <label className="span2">Role *
-          <select value={role} onChange={(e) => setRole(e.target.value as Role)}>{roles.filter((r) => !r.off || r.id === u?.role).map((r) => <option key={r.id} value={r.id}>{r.name}{r.off ? ' (turned off)' : ''}</option>)}</select>
+          <select value={role} onChange={(e) => setRole(e.target.value as Role)}>{role && roleOf(role) ? null : <option value={role}>Choose a role</option>}{roles.filter((r) => !r.off || r.id === u?.role).map((r) => <option key={r.id} value={r.id}>{r.name}{r.off ? ' (turned off)' : ''}</option>)}</select>
           <span className="note">{role === 'admin' ? 'Everything, and makes users' : roleOf(role) ? sums(roleOf(role)!.perms) : ''}</span></label>
         <label>{u ? 'New password' : 'Password *'}<input type={show ? 'text' : 'password'} autoComplete="new-password" value={pw} placeholder={u ? 'Leave blank to keep' : `At least ${PW_MIN} characters`} onChange={(e) => setPw(e.target.value)} /></label>
         <label>{u ? 'New password again' : 'Password again *'}<input type={show ? 'text' : 'password'} autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
@@ -197,12 +198,12 @@ export default function Users() {
               <tr key={r.id}><td className="nw"><b>{r.name}</b>{r.off ? <> <Tag t="Turned off" c="w" /></> : null}</td><td className="wrap">{r.id === 'admin' ? 'Everything, always, and makes users' : sums(r.perms)}</td><td className="n">{n}</td>
                 <td className="r">{r.id === 'admin' ? <span className="note">Always everything</span> : <div className="row">
                   <button className="sm ghost" onClick={() => roleDialog(r)}><Icon n="pencil" />Edit</button>
-                  {r.custom ? <button className="sm ghost" onClick={() => r.off
+                  <button className="sm ghost" onClick={() => r.off
                     ? act('roles/off', { role: r.id, off: false }, `Role ${r.name} turned on`)
                     : confirmDialog({ title: 'Turn off role', ok: 'Turn off', text: `Turn off the role ${r.name}? ${n ? `Its ${n} user${n > 1 ? 's' : ''} won't be able to use the software` : 'It can\'t be given to users'} until you turn it back on.`,
-                      onOk: () => act('roles/off', { role: r.id, off: true }, `Role ${r.name} turned off`) })}><Icon n="lock" />{r.off ? 'Turn on' : 'Turn off'}</button> : null}
-                  {r.custom ? <button className="sm danger" aria-label={`Delete role ${r.name}`} onClick={() => n ? toast(`${n} user${n > 1 ? 's have' : ' has'} the role ${r.name}. Give them another role first.`, 'err')
-                    : confirmDialog({ title: 'Delete role', text: `Delete the role ${r.name}? This cannot be undone.`, onOk: () => act('roles/remove', { role: r.id }, `Role ${r.name} deleted`) })}><Icon n="trash" />Delete</button> : null}
+                      onOk: () => act('roles/off', { role: r.id, off: true }, `Role ${r.name} turned off`) })}><Icon n="lock" />{r.off ? 'Turn on' : 'Turn off'}</button>
+                  <button className="sm danger" aria-label={`Delete role ${r.name}`} onClick={() => n ? toast(`${n} user${n > 1 ? 's have' : ' has'} the role ${r.name}. Give them another role first.`, 'err')
+                    : confirmDialog({ title: 'Delete role', text: `Delete the role ${r.name}? This cannot be undone.`, onOk: () => act('roles/remove', { role: r.id }, `Role ${r.name} deleted`) })}><Icon n="trash" />Delete</button>
                 </div>}</td></tr>
             );
           })}</tbody></table>
