@@ -24,7 +24,7 @@ import RateCard from './pages/RateCard';
 import CategoryMaster from './pages/CategoryMaster';
 import Users from './pages/Users';
 import { useMe } from './data/me';
-import { canOpen, ROLE_LABEL } from '../shared/roles';
+import { canOpen } from '../shared/roles';
 
 const NAV: [string, [string, string][]][] = [
   ['Overview', [['dashboard', 'Booking dashboard'], ['charts', 'Day charts']]],
@@ -138,7 +138,7 @@ export default function App() {
           ))}
           <div className="sec">
             <h3 className="grp">Signed in</h3>
-            <ul><li><a href="#" id="signout" title={auth.currentUser?.email || ''} onClick={(e) => { e.preventDefault(); setMenu(false); logOut(); }}><Icon n="user" />Sign out <span className="note">{me ? `${me.name} · ${ROLE_LABEL[me.role]}` : auth.currentUser?.email}</span></a></li></ul>
+            <ul><li><a href="#" id="signout" title={auth.currentUser?.email || ''} onClick={(e) => { e.preventDefault(); setMenu(false); logOut(); }}><Icon n="user" />Sign out <span className="note">{me ? `${me.name} · ${me.roleName || me.role}` : auth.currentUser?.email}</span></a></li></ul>
           </div>
         </nav>
       </aside>
@@ -154,7 +154,7 @@ export default function App() {
           </div>
         </header>
         <main>
-          {canOpen(me, k || 'dashboard') ? <Page k={k} arg={arg} /> : <NoAccess role={role ? ROLE_LABEL[role] : '—'} />}
+          {canOpen(me, k || 'dashboard') ? <Page k={k} arg={arg} /> : <NoAccess role={role ? me!.roleName || role : '—'} />}
           <p className="byline">Mill sales · built by <img src={logo} alt="Zryth" /></p>
         </main>
       </div>

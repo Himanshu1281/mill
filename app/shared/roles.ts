@@ -6,10 +6,14 @@
  */
 
 export const ROLES = ['admin', 'manager', 'sales1', 'sales2', 'dispatch', 'accounts'] as const;
-export type Role = (typeof ROLES)[number];
+type BuiltIn = (typeof ROLES)[number];
+/** a role that comes with the software, or one the admin made (role_ and a few letters) */
+export type Role = BuiltIn | `role_${string}`;
 
-export const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', manager: 'Manager', sales1: 'Sales 1', sales2: 'Sales 2', dispatch: 'Dispatch', accounts: 'Accounts' };
-export const isRole = (x: unknown): x is Role => typeof x === 'string' && (ROLES as readonly string[]).includes(x);
+export const ROLE_LABEL: Record<BuiltIn, string> = { admin: 'Admin', manager: 'Manager', sales1: 'Sales 1', sales2: 'Sales 2', dispatch: 'Dispatch', accounts: 'Accounts' };
+const isBuiltIn = (x: unknown): x is BuiltIn => typeof x === 'string' && (ROLES as readonly string[]).includes(x);
+export const isCustom = (x: unknown): x is `role_${string}` => typeof x === 'string' && /^role_[a-z0-9]{4,20}$/.test(x);
+export const isRole = (x: unknown): x is Role => isBuiltIn(x) || isCustom(x);
 /** The role saved on a member. None: made before roles, an admin. 'sales': from before it was split, now Sales 1. Anything unknown gets the least. */
 export const toRole = (x: unknown): Role => (x === undefined || x === null || x === '' ? 'admin' : isRole(x) ? x : x === 'sales' ? 'sales1' : 'sales2');
 
@@ -45,7 +49,7 @@ export const cleanPerms = (x: unknown): Perms => Object.fromEntries(MODULES.map(
   return [m.k, on.length && !on.includes('view') ? [...on, 'view'] : on];
 })) as Perms;
 const SALES = { dashboard: SEE, charts: SEE, rates: ALL, sauda: ALL, schedule: ALL, products: ALL, 'service-master': ALL, parties: ALL, brokers: ALL };
-export const DEFAULT_PERMS: Record<Role, Perms> = {
+const DEFAULT_PERMS: Record<BuiltIn, Perms> = {
   admin: cleanPerms(Object.fromEntries(MODULES.map((m) => [m.k, ALL]))),
   manager: cleanPerms(Object.fromEntries(MODULES.map((m) => [m.k, m.k === 'bills' ? NODEL : ALL]))),
   sales1: cleanPerms(SALES),
@@ -53,20 +57,27 @@ export const DEFAULT_PERMS: Record<Role, Perms> = {
   dispatch: cleanPerms({ dashboard: SEE, charts: SEE, schedule: ALL, dispatch: ALL, services: ALL, bills: NODEL }),
   accounts: cleanPerms({ dashboard: SEE, charts: SEE, dispatch: SEE, services: ALL, bills: NODEL, parties: ALL }),
 };
-export type AllPerms = Record<Role, Perms>;
+/** a role as GET /api/roles returns it */
+export interface RoleInfo { id: Role; name: string; perms: Perms; custom?: boolean }
+export const roleNameErr = (name: string, id: string | undefined, roles: RoleInfo[]) =>
+  name.length < 2 || name.length > 30 ? 'The role name should have 2 to 30 characters'
+    : roles.some((r) => r.id !== id && r.name.toLowerCase() === name.toLowerCase()) ? `There is already a role called ${name}` : '';
 /** Saved with each role. Before 2, Edit also covered deleting (but not bills), so those roles keep it. */
 export const PERMS_V = 2;
 const upgrade = (s: Record<string, unknown>) => (s.v === PERMS_V ? s : Object.fromEntries(Object.entries(s).map(([m, a]) => [m, Array.isArray(a) && a.includes('edit') && m !== 'bills' ? [...a, 'delete'] : a])));
-/** the saved permissions over the defaults; the admin's can't be changed */
-export const allPerms = (saved: unknown): AllPerms => Object.fromEntries(ROLES.map((r) => {
-  const s = (saved as Record<string, unknown> | null | undefined)?.[r];
-  return [r, r !== 'admin' && s ? cleanPerms(upgrade(s as Record<string, unknown>)) : DEFAULT_PERMS[r]];
-})) as AllPerms;
+/** every role: the ones that come with the software (saved permissions over the defaults; the admin's can't be changed), then the admin's own */
+export const allRoles = (saved: unknown): RoleInfo[] => {
+  const all = (saved || {}) as Record<string, Record<string, unknown> | undefined>;
+  return [
+    ...ROLES.map((r): RoleInfo => ({ id: r, name: ROLE_LABEL[r], perms: r !== 'admin' && all[r] ? cleanPerms(upgrade(all[r])) : DEFAULT_PERMS[r] })),
+    ...Object.keys(all).filter(isCustom).map((id): RoleInfo => ({ id, name: String(all[id]?.name || 'Role'), perms: cleanPerms(all[id]), custom: true })).sort((a, b) => a.name.localeCompare(b.name)),
+  ];
+};
 
 /** who is asking: their role and its permissions as they are now */
 export type Who = { role: Role; perms?: Perms } | null | undefined;
 /** may this person do this? No one known yet: an API from before roles, where everyone could do everything. */
-export const mayDo = (who: Who, m: Module, a: Act) => !who || who.role === 'admin' || (who.perms || DEFAULT_PERMS[who.role])[m].includes(a);
+export const mayDo = (who: Who, m: Module, a: Act) => !who || who.role === 'admin' || !!(who.perms || (isBuiltIn(who.role) ? DEFAULT_PERMS[who.role] : null))?.[m]?.includes(a);
 /** approves or rejects, closes a sauda someone else asked to close, or corrects a dispatch after its window */
 export const decides = (who: Who) => mayDo(who, 'approvals', 'edit');
 
@@ -99,8 +110,8 @@ export const PW_MIN = 6;
 export interface Member {
   email: string; login: string; name: string; role: Role;
   disabled?: boolean; at?: string; by?: string;
-  /** GET /api/me and /api/state only: what the role may do now, and whether the e-invoice service is linked */
-  perms?: Perms; einv?: boolean;
+  /** GET /api/me and /api/state only: the role's name, what it may do now, and whether the e-invoice service is linked */
+  roleName?: string; perms?: Perms; einv?: boolean;
 }
 /** POST /api/users: make a user */
 export interface NewUser { login: string; name: string; role: Role; password: string }

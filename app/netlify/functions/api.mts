@@ -17,13 +17,14 @@
  *   POST /api/einvoice        get the IRN, QR code and e-way bill of a Tax Invoice from the government portal (shared/einvoice.ts)
  * A member document holds { name, role, login, disabled }. One with no role (made before roles) counts as admin.
  */
+import { randomBytes } from 'node:crypto';
 import type { Config } from '@netlify/functions';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import { COLLS, EDIT_HOURS, type Coll, type Seq, type StateResult, type SyncBody } from '../../shared/sync';
 import { einvPayload, einvReply, type EinvAsk, type EinvDone } from '../../shared/einvoice';
-import { PERMS_V, type Act, allPerms, cleanPerms, decides, EMAIL_RE, isRole, mayDo, ROLE_LABEL, LOGIN_RE, loginEmail, loginOf, PW_MIN, toRole, type AllPerms, type Member, type Module, type NewUser, type UserPatch } from '../../shared/roles';
+import { PERMS_V, type Act, allRoles, cleanPerms, decides, EMAIL_RE, isCustom, isRole, mayDo, roleNameErr, LOGIN_RE, loginEmail, loginOf, PW_MIN, toRole, type RoleInfo, type Member, type Module, type NewUser, type UserPatch } from '../../shared/roles';
 
 /** where the number series start on a new database: S-101, L-01, D-1, A-01, SV-001 */
 const ZERO: Seq = { s: 101, l: 1, d: 1, a: 1, sv: 1 };
@@ -120,7 +121,7 @@ async function addUser(fs: Firestore, b: NewUser, who: { email: string }) {
   const login = String(b?.login || '').trim().toLowerCase(), name = String(b?.name || '').trim();
   if (!name) throw new BadRequest('Enter the name');
   if (!LOGIN_RE.test(login) && !EMAIL_RE.test(login)) throw new BadRequest('The login ID can have small letters, numbers, dot, dash or underscore (3 to 30), or be an email');
-  if (!isRole(b?.role)) throw new BadRequest('Choose a role');
+  if (!isRole(b?.role) || !(await rolesIn(fs)).some((r) => r.id === b.role)) throw new BadRequest('Choose a role');
   const pe = pwErr(b?.password); if (pe) throw new BadRequest(pe);
   const email = loginEmail(login), ref = fs.doc('members/' + email);
   if ((await ref.get()).exists) throw new Clash(`The login ${login} is already taken`);
@@ -144,7 +145,7 @@ async function updateUser(fs: Firestore, b: UserPatch, who: { email: string }) {
   const cur = memberOf(email, snap.data()!);
   const patch: Record<string, unknown> = {};
   if (b.name !== undefined) { const n = String(b.name).trim(); if (!n) throw new BadRequest('Enter the name'); patch.name = n; }
-  if (b.role !== undefined) { if (!isRole(b.role)) throw new BadRequest('Choose a role'); patch.role = b.role; }
+  if (b.role !== undefined) { if (!isRole(b.role) || !(await rolesIn(fs)).some((r) => r.id === b.role)) throw new BadRequest('Choose a role'); patch.role = b.role; }
   if (b.disabled !== undefined) patch.disabled = !!b.disabled;
   if (b.password !== undefined) { const pe = pwErr(b.password); if (pe) throw new BadRequest(pe); }
   const losesAdmin = cur.role === 'admin' && !cur.disabled && ((patch.role && patch.role !== 'admin') || patch.disabled === true);
@@ -178,13 +179,27 @@ async function removeUser(fs: Firestore, b: { email?: string }, who: { email: st
   try { await getAuth().deleteUser((await getAuth().getUserByEmail(email)).uid); } catch (e) { if (authCode(e) !== 'auth/user-not-found') throw e; }
   return { ok: true };
 }
-/** change what one role may do; the admin's own permissions are fixed */
-async function saveRole(fs: Firestore, b: { role?: unknown; perms?: unknown }, who: { email: string }): Promise<AllPerms> {
-  if (!isRole(b?.role) || b.role === 'admin') throw new BadRequest('Choose a role other than Admin');
-  if (!b.perms || typeof b.perms !== 'object') throw new BadRequest('No permissions given');
-  const ref = fs.doc('meta/roles');
-  await ref.set({ [b.role]: { ...cleanPerms(b.perms), v: PERMS_V }, _by: who.email, _at: new Date().toISOString() }, { merge: true });
-  return allPerms((await ref.get()).data());
+const rolesIn = async (fs: Firestore) => allRoles((await fs.doc('meta/roles').get()).data());
+/** Make a role (no id given), or change what one may do; a role the admin made can also be renamed. The admin's own permissions are fixed. */
+async function saveRole(fs: Firestore, b: { role?: unknown; name?: unknown; perms?: unknown }, who: { email: string }): Promise<RoleInfo[]> {
+  if (!b?.perms || typeof b.perms !== 'object') throw new BadRequest('No permissions given');
+  const roles = await rolesIn(fs), fresh = b.role === undefined;
+  const id = fresh ? 'role_' + randomBytes(6).toString('hex') : b.role;
+  if (!fresh && (id === 'admin' || !roles.some((r) => r.id === id))) throw new BadRequest('No such role');
+  const own = isCustom(id), name = String(b.name ?? roles.find((r) => r.id === id)?.name ?? '').trim().replace(/\s+/g, ' ');
+  if (own) { const e = roleNameErr(name, id, roles); if (e) throw new BadRequest(e); }
+  if (fresh && roles.length >= 40) throw new BadRequest('There are too many roles. Delete one that is not used');
+  await fs.doc('meta/roles').set({ [id as string]: { ...cleanPerms(b.perms), v: PERMS_V, ...(own ? { name } : {}) }, _by: who.email, _at: new Date().toISOString() }, { merge: true });
+  return rolesIn(fs);
+}
+/** delete a role the admin made; not while someone has it */
+async function removeRole(fs: Firestore, b: { role?: unknown }, who: { email: string }): Promise<RoleInfo[]> {
+  const id = b?.role;
+  if (!isCustom(id)) throw new BadRequest('Only a role you made can be deleted');
+  const has = (await listUsers(fs)).filter((u) => u.role === id);
+  if (has.length) throw new BadRequest(`${has.map((u) => u.name).join(', ')} ${has.length > 1 ? 'have' : 'has'} this role. Give them another role first`);
+  await fs.doc('meta/roles').set({ [id]: FieldValue.delete(), _by: who.email, _at: new Date().toISOString() }, { merge: true });
+  return rolesIn(fs);
 }
 
 const badId = (id: unknown) => typeof id !== 'string' || !id || id.length > 200 || id.includes('/') || id === '.' || id === '..';
@@ -206,7 +221,7 @@ const canCorrect = (d: Rec) => d.state === 'Draft' || (typeof d.finalAt === 'num
 /** Checks one change by anyone but the admin, against their role's permissions. next null: a delete. cur: the record as saved now. */
 function checkChange(me: Member, c: Coll, id: string, next: Rec | null, cur: Rec | undefined, body: SyncBody) {
   const email = me.email;
-  const no = (m: string): never => { throw new Forbidden(`${ROLE_LABEL[me.role]} login: ${m}`); };
+  const no = (m: string): never => { throw new Forbidden(`${me.roleName} login: ${m}`); };
   const may = (m: Module, a: Act) => mayDo(me, m, a);
   const works = (m: Module) => may(m, 'create') || may(m, 'edit');
   const ch = cur && next ? changed(cur, next) : [];
@@ -326,9 +341,9 @@ async function sync(fs: Firestore, body: SyncBody, who: { email: string }, me: M
   const taken = (snaps: FirebaseFirestore.DocumentSnapshot[]) => snaps.filter((s) => s.exists && !s.data()?._deleted).map((s) => `${s.ref.parent.id}/${s.id}`);
   const mayCats = (['products', 'service-master'] as Module[]).some((m) => mayDo(me, m, 'create') || mayDo(me, m, 'edit') || mayDo(me, m, 'delete'));
   const metaPatch = (cur: FirebaseFirestore.DocumentData | undefined) => {
-    if (body.cats && !mayCats && !same(body.cats, cur?.cats ?? [])) throw new Forbidden(`${ROLE_LABEL[me.role]} login can't change categories`);
+    if (body.cats && !mayCats && !same(body.cats, cur?.cats ?? [])) throw new Forbidden(`${me.roleName} login can't change categories`);
     /* a renamed category keeps the count; fewer means one was deleted */
-    if (body.cats && body.cats.length < (cur?.cats?.length || 0) && !mayDo(me, 'products', 'delete')) throw new Forbidden(`${ROLE_LABEL[me.role]} login can't delete categories`);
+    if (body.cats && body.cats.length < (cur?.cats?.length || 0) && !mayDo(me, 'products', 'delete')) throw new Forbidden(`${me.roleName} login can't delete categories`);
     const seq: Seq = { ...ZERO, ...cur?.seq };
     if (body.seq) for (const k of Object.keys(ZERO) as (keyof Seq)[]) seq[k] = Math.max(seq[k], Number(body.seq[k]) || 0);
     return { seq, cats: body.cats ?? cur?.cats ?? [], ...stamp };
@@ -401,9 +416,11 @@ async function handle(req: Request) {
   const [ms, rs] = who.email ? await fs.getAll(fs.doc('members/' + who.email.toLowerCase()), fs.doc('meta/roles')) : [null, null];
   if (!ms?.exists)
     return json({ error: `${who.email ? loginOf(who.email) : 'This login'} is not on the list of approved users. Ask the admin to add it.` }, 403);
-  const perms = allPerms(rs?.data());
+  const roles = allRoles(rs?.data());
   const me: Member = { ...memberOf(ms.id, ms.data()!), einv: einvOn() };
-  me.perms = perms[me.role];
+  const mine = roles.find((r) => r.id === me.role);
+  me.perms = mine?.perms || cleanPerms({});
+  me.roleName = mine?.name || 'No role';
   if (me.disabled) return json({ error: 'This login has been turned off. Ask the admin.' }, 403);
   const meWho = { email: ms.id };
 
@@ -411,12 +428,16 @@ async function handle(req: Request) {
     if (req.method === 'GET' && path === 'me') return json(me);
     if (path === 'roles') {
       if (me.role !== 'admin') return json({ error: 'Only an admin can change permissions' }, 403);
-      if (req.method === 'GET') return json(perms);
-      if (req.method === 'POST') return json(await saveRole(fs, (await req.json()) as { role?: unknown; perms?: unknown }, meWho));
+      if (req.method === 'GET') return json(roles);
+      if (req.method === 'POST') return json(await saveRole(fs, (await req.json()) as { role?: unknown; name?: unknown; perms?: unknown }, meWho));
       return json({ error: 'Not found' }, 404);
     }
+    if (req.method === 'POST' && path === 'roles/remove') {
+      if (me.role !== 'admin') return json({ error: 'Only an admin can delete a role' }, 403);
+      return json(await removeRole(fs, (await req.json()) as { role?: unknown }, meWho));
+    }
     if (req.method === 'POST' && path === 'einvoice') {
-      if (!mayDo(me, 'bills', 'create') && !mayDo(me, 'bills', 'edit')) return json({ error: `${ROLE_LABEL[me.role]} login: can't make bills` }, 403);
+      if (!mayDo(me, 'bills', 'create') && !mayDo(me, 'bills', 'edit')) return json({ error: `${me.roleName} login: can't make bills` }, 403);
       return json(await einvoice(fs, (await req.json()) as EinvAsk, meWho));
     }
     if (path === 'users' || path.startsWith('users/')) {
