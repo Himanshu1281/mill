@@ -142,7 +142,7 @@ export default function Companies() {
           <td>{c.logo ? <Tag t="Logo" c="o" /> : <span className="note">No logo</span>} {c.sign ? <Tag t="Signature" c="o" /> : null}</td>
           <td className="r"><span className="cellrow" style={{ justifyContent: 'flex-end' }}>
             {may('companies', 'edit') ? <button className="ghost sm" onClick={() => companyDialog(c)}><Icon n="pencil" />Edit</button> : null}
-            {may('companies', 'edit') ? <button className="danger sm" aria-label="Delete" onClick={() => delCompany(c)}><Icon n="trash" /></button> : null}</span></td>
+            {may('companies', 'delete') ? <button className="danger sm" aria-label="Delete" onClick={() => delCompany(c)}><Icon n="trash" /></button> : null}</span></td>
         </tr>
       ),
     };

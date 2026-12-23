@@ -52,7 +52,7 @@ export default function ServiceMaster() {
           <td className="n">{n || <span className="note">0</span>}</td>
           <td className="r"><div className="row">
             {may('service-master', 'edit') ? <button className="sm ghost" onClick={() => svcForm(p)}><Icon n="pencil" />Edit</button> : null}
-            {may('service-master', 'edit') ? <button className="sm danger" aria-label="Delete" onClick={() => n ? blockedDialog("Can't delete this service",
+            {may('service-master', 'delete') ? <button className="sm danger" aria-label="Delete" onClick={() => n ? blockedDialog("Can't delete this service",
               `${p.name} is on ${n} service bill${n === 1 ? '' : 's'}, so it can't be deleted. You can still edit it.`) : confirmDialog({
               title: 'Delete Service', text: `Delete the service "${p.name}"? This cannot be undone.`,
               onOk: () => { S.products = S.products.filter((x) => x !== p); commit(); toast(`${p.name} deleted`); },

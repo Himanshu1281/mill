@@ -60,7 +60,7 @@ export default function Brokers() {
         <td>{b.comm || <Dash />}</td><td>{b.series ? `${b.series}-${b.next || 101}` : <span className="note">S- series</span>}</td><td className="n">{nS(b.id)}</td>
         <td className="r"><div className="row">
           {may('brokers', 'edit') ? <button className="sm ghost" onClick={() => brokerDialog(B(b.id))}><Icon n="pencil" />Edit</button> : null}
-          {may('brokers', 'edit') ? <button className="sm danger" onClick={() => usage(b.id) ? blockedDialog("Can't delete this broker",
+          {may('brokers', 'delete') ? <button className="sm danger" onClick={() => usage(b.id) ? blockedDialog("Can't delete this broker",
             `${b.name} is on ${usage(b.id)}, so it can't be deleted: those records keep their broker. You can still edit it.`) : confirmDialog({
             title: 'Delete Broker', text: `Are you sure you want to delete broker "${b.name}"? This action cannot be undone.`,
             onOk: () => { S.brokers = S.brokers.filter((y) => y.id !== b.id); commit(); toast(`Broker ${b.name} deleted`); },

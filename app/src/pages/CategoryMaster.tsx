@@ -52,7 +52,7 @@ export default function CategoryMaster() {
           <td className="n">{ps.length}</td>
           <td className="r"><div className="row">
             {may('products', 'edit') ? <button className="sm ghost" onClick={() => catForm(c)}><Icon n="pencil" />Edit</button> : null}
-            {may('products', 'edit') ? <button className="sm danger" aria-label={`Delete ${c}`} onClick={() => delCat(c)}><Icon n="trash" />Delete</button> : null}
+            {may('products', 'delete') ? <button className="sm danger" aria-label={`Delete ${c}`} onClick={() => delCat(c)}><Icon n="trash" />Delete</button> : null}
           </div></td>
         </tr>
       ),

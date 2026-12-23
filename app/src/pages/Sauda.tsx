@@ -51,7 +51,7 @@ export function SaudaRow({ s, short }: { s: Sauda; short?: boolean }) {
             if (pendingEdit(s.id)) return toast(`An edit of ${s.id} is already waiting for approval`);
             saudaDialog(s);
           }}><Icon n="pencil" />Edit</button> : <span />}
-          {open && may('sauda', 'edit') ? <button className="sm danger" title={none ? 'Cancel sauda' : 'Force close'} onClick={() => endSauda(s)}><EndLabel s={s} /></button> : <span />}
+          {open && may('sauda', 'delete') ? <button className="sm danger" title={none ? 'Cancel sauda' : 'Force close'} onClick={() => endSauda(s)}><EndLabel s={s} /></button> : <span />}
         </div></td>
       )}
     </tr>
@@ -146,7 +146,7 @@ export function saudaView(s0: Sauda) {
           <div className="dlg-foot">
             <button className="ghost" onClick={close}>Close</button>
             <button className="ghost" onClick={() => saudaWaDialog(s)}><Icon n="send" />Send on WhatsApp</button>
-            {s.status === 'Open' && may('sauda', 'edit') ? <button className="danger" onClick={() => { close(); endSauda(s); }}><EndLabel s={s} /></button> : null}
+            {s.status === 'Open' && may('sauda', 'delete') ? <button className="danger" onClick={() => { close(); endSauda(s); }}><EndLabel s={s} /></button> : null}
             {s.status === 'Open' && !pendingEdit(s.id) && may('sauda', 'edit') ? <button onClick={() => { close(); saudaDialog(s); }}><Icon n="pencil" />Edit</button> : null}
           </div>
         </>

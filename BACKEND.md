@@ -98,6 +98,6 @@ The rules and the invoice format are in `app/shared/einvoice.ts`.
 
 ## Permissions
 
-What each role can create, edit and view is set by the admin on the Users page and kept in Firestore, `meta/roles`.
+What each role can create, edit, delete and view is set by the admin on the Users page and kept in Firestore, `meta/roles`.
 The defaults and the module list are in `app/shared/roles.ts`; the API checks every save against them.
 Users with the old role `sales` count as Sales 1.

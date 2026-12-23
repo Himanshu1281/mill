@@ -23,7 +23,7 @@ function SchActions({ l, view = true, after }: { l: Schedule; view?: boolean; af
     <div className="row">
       {view ? <button className="sm ghost" onClick={() => go('schedule-view/' + l.id)}><Icon n="eye" />View</button> : null}
       {may('dispatch', 'create') ? <button className="sm" disabled={!!nd} title={nd || undefined} onClick={() => dispOpen(l.id)}><Icon n="dispatch" />Dispatch</button> : null}
-      {may('schedule', 'edit') ? <button className="sm danger" disabled={!!ndel} title={ndel || undefined} onClick={() => confirmDialog({
+      {may('schedule', 'delete') ? <button className="sm danger" disabled={!!ndel} title={ndel || undefined} onClick={() => confirmDialog({
         title: 'Delete Schedule', text: `Are you sure you want to delete loading schedule ${l.id}? This action cannot be undone.`,
         onOk: () => { S.schedules = S.schedules.filter((x) => x.id !== l.id); commit(); toast(`Schedule ${l.id} deleted`); after?.(); },
       })}><Icon n="trash" />Delete</button> : null}

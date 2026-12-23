@@ -172,7 +172,7 @@ export default function Parties() {
         <td>{Object.keys(c.katte).length ? Object.entries(c.katte).map(([w, r]) => `${f0(+w * 100)} kg: ₹${r}`).join(', ') : <span className="note">Product default</span>}</td>
         <td className="r"><div className="row">
           {may('parties', 'edit') ? <button className="sm ghost" onClick={() => partyDialog(C(c.id))}><Icon n="pencil" />Edit</button> : null}
-          {may('parties', 'edit') ? <button className="sm danger" onClick={() => usage(c.id) ? blockedDialog("Can't delete this party",
+          {may('parties', 'delete') ? <button className="sm danger" onClick={() => usage(c.id) ? blockedDialog("Can't delete this party",
             `${c.name} is on ${usage(c.id)}, so it can't be deleted: those records keep their party. You can still edit it.`) : confirmDialog({
             title: 'Delete Party', text: `Are you sure you want to delete party "${c.name}"? This action cannot be undone.`,
             onOk: () => { S.parties = S.parties.filter((x) => x.id !== c.id); commit(); toast(`Party ${c.name} deleted`); },

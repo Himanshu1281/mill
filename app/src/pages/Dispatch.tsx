@@ -563,10 +563,10 @@ export function DispatchView({ id }: { id: string }) {
         <button className="ghost" onClick={() => printBill(x.id, 'sheet')}><Icon n="print" />Print Dispatch Summary Sheet</button>
         {draft ? (!can('dispatch-new') ? null :
           <>
-            <button className="danger" onClick={() => confirmDialog({
+            {may('dispatch', 'delete') ? <button className="danger" onClick={() => confirmDialog({
               title: 'Delete draft', text: `Delete draft ${x.id}? It has not changed any sauda.`,
               onOk: () => { S.dispatches = S.dispatches.filter((y) => y.id !== x.id); commit(); goBack('dispatch'); toast(`Draft ${x.id} deleted`); },
-            })}><Icon n="trash" />Delete draft</button>
+            })}><Icon n="trash" />Delete draft</button> : null}
             <button onClick={() => dispOpen(x.id)}><Icon n="pencil" />Continue draft</button>
           </>
         ) : (

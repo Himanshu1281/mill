@@ -12,7 +12,6 @@ import { Qr } from '../ui/Qr';
 import { BackBtn } from '../ui/Back';
 import { confirmDialog, formDialog, Icon, openDialog, PageHead, toast } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
-import { isAdminLogin } from './Approvals';
 
 /* Billing happens after the dispatch summary: a final dispatch becomes a Tax Invoice (taxable items) and / or a
    Bill of Supply (non-taxable items), each numbered from the picked company's own series. */
@@ -296,7 +295,7 @@ export function BillView({ id }: { id: string }) {
         {b.kind === 'tax' && may('bills', 'edit') ? <button className="ghost" onClick={() => numbersDialog(b)}><Icon n="pencil" />IRN / e-way details</button> : null}
         <button className="ghost" onClick={() => go('dispatch-view/' + b.dispatch)}><Icon n="dispatch" />Dispatch {b.dispatch}</button>
         {others.map((o) => <button key={o.id} className="ghost" onClick={() => go('bill-view/' + o.id)}><Icon n="reports" />{KIND[o.kind]} {o.no}</button>)}
-        {isAdminLogin() ? <button className="danger" onClick={() => b.irn || b.eway ? toast(`${b.no} has ${b.irn ? 'an IRN' : 'an e-way bill'}. Cancel it on the government portal first, then clear it in IRN / e-way details.`, 'err') : confirmDialog({
+        {may('bills', 'delete') ? <button className="danger" onClick={() => b.irn || b.eway ? toast(`${b.no} has ${b.irn ? 'an IRN' : 'an e-way bill'}. Cancel it on the government portal first, then clear it in IRN / e-way details.`, 'err') : confirmDialog({
           title: 'Delete bill', text: `Delete ${KIND[b.kind]} ${b.no}? The dispatch can then be billed again. This cannot be undone.`, ok: 'Delete bill',
           onOk: () => { S.bills = S.bills.filter((y) => y !== b); commit(); toast(`${b.no} deleted`, 'ok'); goBack('bills'); },
         })}><Icon n="trash" />Delete bill</button> : null}

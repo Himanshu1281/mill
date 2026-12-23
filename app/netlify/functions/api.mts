@@ -23,7 +23,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import { COLLS, EDIT_HOURS, type Coll, type Seq, type StateResult, type SyncBody } from '../../shared/sync';
 import { einvPayload, einvReply, type EinvAsk, type EinvDone } from '../../shared/einvoice';
-import { allPerms, cleanPerms, decides, EMAIL_RE, isRole, mayDo, ROLE_LABEL, LOGIN_RE, loginEmail, loginOf, PW_MIN, toRole, type AllPerms, type Member, type Module, type NewUser, type UserPatch } from '../../shared/roles';
+import { PERMS_V, type Act, allPerms, cleanPerms, decides, EMAIL_RE, isRole, mayDo, ROLE_LABEL, LOGIN_RE, loginEmail, loginOf, PW_MIN, toRole, type AllPerms, type Member, type Module, type NewUser, type UserPatch } from '../../shared/roles';
 
 /** where the number series start on a new database: S-101, L-01, D-1, A-01, SV-001 */
 const ZERO: Seq = { s: 101, l: 1, d: 1, a: 1, sv: 1 };
@@ -183,7 +183,7 @@ async function saveRole(fs: Firestore, b: { role?: unknown; perms?: unknown }, w
   if (!isRole(b?.role) || b.role === 'admin') throw new BadRequest('Choose a role other than Admin');
   if (!b.perms || typeof b.perms !== 'object') throw new BadRequest('No permissions given');
   const ref = fs.doc('meta/roles');
-  await ref.set({ [b.role]: cleanPerms(b.perms), _by: who.email, _at: new Date().toISOString() }, { merge: true });
+  await ref.set({ [b.role]: { ...cleanPerms(b.perms), v: PERMS_V }, _by: who.email, _at: new Date().toISOString() }, { merge: true });
   return allPerms((await ref.get()).data());
 }
 
@@ -207,7 +207,7 @@ const canCorrect = (d: Rec) => d.state === 'Draft' || (typeof d.finalAt === 'num
 function checkChange(me: Member, c: Coll, id: string, next: Rec | null, cur: Rec | undefined, body: SyncBody) {
   const email = me.email;
   const no = (m: string): never => { throw new Forbidden(`${ROLE_LABEL[me.role]} login: ${m}`); };
-  const may = (m: Module, a: 'create' | 'edit' | 'view') => mayDo(me, m, a);
+  const may = (m: Module, a: Act) => mayDo(me, m, a);
   const works = (m: Module) => may(m, 'create') || may(m, 'edit');
   const ch = cur && next ? changed(cur, next) : [];
   const only = (...ks: string[]) => ch.every((k) => ks.includes(k));
@@ -216,9 +216,9 @@ function checkChange(me: Member, c: Coll, id: string, next: Rec | null, cur: Rec
   const dec = decides(me);
   /* approving a request changes the record it is about, in the same save */
   const approving = dec && !!body.put?.approvals?.length;
-  /** the plain rule: create for a new record, edit to change or delete one */
+  /** the plain rule: create for a new record, edit to change one, delete to remove it */
   const plain = (m: Module, what: string) => {
-    if (!cur) { if (!may(m, 'create')) no(`can't add ${what}`); } else if (!may(m, 'edit')) no(`can't ${next ? 'change' : 'delete'} ${what}`);
+    if (!cur) { if (!may(m, 'create')) no(`can't add ${what}`); } else if (!may(m, next ? 'edit' : 'delete')) no(`can't ${next ? 'change' : 'delete'} ${what}`);
   };
   switch (c) {
     case 'products': {
@@ -233,7 +233,7 @@ function checkChange(me: Member, c: Coll, id: string, next: Rec | null, cur: Rec
     case 'companies': return plain('companies', 'companies');
     case 'rates': if (!may('rates', 'edit')) no("can't set rates"); return;
     case 'svcBills': if (cur && next && only('wa') && may('services', 'view')) return; return plain('services', 'service bills');
-    case 'bills': if (cur && !next) no('only an admin deletes a bill'); return plain('bills', 'bills');
+    case 'bills': return plain('bills', 'bills');
     case 'schedules':
       /* a dispatch marks its schedules Dispatched, and gives them back when corrected */
       if (cur && next && only('status') && (works('dispatch') || approving)) return;
@@ -242,12 +242,13 @@ function checkChange(me: Member, c: Coll, id: string, next: Rec | null, cur: Rec
       if (!cur) { if (!may('sauda', 'create')) no("can't book saudas"); } else if (!next || !(only('wa') && may('sauda', 'view'))) { if (!approving && !may('sauda', 'edit')) no("can't change saudas"); }
       break;
     case 'approvals':
+      if (!cur && next?.kind === 'Sauda close' && !may('sauda', 'delete')) no("can't cancel or close saudas");
       if (!dec && !(['sauda', 'schedule', 'dispatch', 'products'] as Module[]).some(works)) no("can't change approvals");
       break;
     case 'dispatches': {
       if (!cur) { if (!may('dispatch', 'create')) no("can't make dispatches"); break; }
-      if (cur.state === 'Draft') { if (!works('dispatch')) no(`can't change dispatch ${id}`); break; }
-      if (!next) { if (!may('dispatch', 'edit')) no(`dispatch ${id} can't be deleted`); break; }
+      if (cur.state === 'Draft') { if (next ? !works('dispatch') : !may('dispatch', 'delete')) no(`can't ${next ? 'change' : 'delete'} dispatch ${id}`); break; }
+      if (!next) { if (me.role !== 'admin') no(`dispatch ${id} can't be deleted`); break; }
       if (only('wa') && may('dispatch', 'view')) break;
       /* the sender's name can also be changed by those who bill */
       if (only('wa', 'edits', 'draft') && senderOnly(cur, next) && (works('dispatch') || works('bills'))) break;
@@ -323,9 +324,11 @@ async function sync(fs: Firestore, body: SyncBody, who: { email: string }, me: M
     checkChange(me, k.c, k.id, k.next, d && !d._deleted ? d : undefined, body);
   });
   const taken = (snaps: FirebaseFirestore.DocumentSnapshot[]) => snaps.filter((s) => s.exists && !s.data()?._deleted).map((s) => `${s.ref.parent.id}/${s.id}`);
-  const mayCats = (['products', 'service-master'] as Module[]).some((m) => mayDo(me, m, 'create') || mayDo(me, m, 'edit'));
+  const mayCats = (['products', 'service-master'] as Module[]).some((m) => mayDo(me, m, 'create') || mayDo(me, m, 'edit') || mayDo(me, m, 'delete'));
   const metaPatch = (cur: FirebaseFirestore.DocumentData | undefined) => {
     if (body.cats && !mayCats && !same(body.cats, cur?.cats ?? [])) throw new Forbidden(`${ROLE_LABEL[me.role]} login can't change categories`);
+    /* a renamed category keeps the count; fewer means one was deleted */
+    if (body.cats && body.cats.length < (cur?.cats?.length || 0) && !mayDo(me, 'products', 'delete')) throw new Forbidden(`${ROLE_LABEL[me.role]} login can't delete categories`);
     const seq: Seq = { ...ZERO, ...cur?.seq };
     if (body.seq) for (const k of Object.keys(ZERO) as (keyof Seq)[]) seq[k] = Math.max(seq[k], Number(body.seq[k]) || 0);
     return { seq, cats: body.cats ?? cur?.cats ?? [], ...stamp };
@@ -345,7 +348,7 @@ async function sync(fs: Firestore, body: SyncBody, who: { email: string }, me: M
   }
   /* a big save: check, then write in batches (not atomic, but each record is whole) */
   if (checks.length) runChecks(await fs.getAll(...checks.map((k) => k.ref)));
-  if (!mayCats && body.cats) metaPatch((await metaRef.get()).data());
+  if (body.cats && me.role !== 'admin') metaPatch((await metaRef.get()).data());
   const clash = created.length ? taken(await fs.getAll(...created)) : [];
   if (clash.length) return { conflict: clash };
   for (let i = 0; i < writes.length; i += TXN_MAX) {

@@ -153,7 +153,7 @@ export function ServiceBills() {
             <button className="sm ghost" onClick={() => go('service-view/' + b.id)}><Icon n="eye" />View</button>
             <button className="sm ghost" onClick={() => svcWa(b)}><Icon n="send" />WhatsApp</button>
             {may('services', 'edit') ? <button className="sm ghost" onClick={() => svcDialog(b)}><Icon n="pencil" />Edit</button> : null}
-            {may('services', 'edit') ? <button className="sm danger" aria-label="Delete" onClick={() => confirmDialog({ title: 'Delete service bill', text: `Delete ${b.id}? This cannot be undone.`, onOk: () => { S.svcBills = S.svcBills.filter((x) => x !== b); commit(); toast(`${b.id} deleted`); } })}><Icon n="trash" /></button> : null}
+            {may('services', 'delete') ? <button className="sm danger" aria-label="Delete" onClick={() => confirmDialog({ title: 'Delete service bill', text: `Delete ${b.id}? This cannot be undone.`, onOk: () => { S.svcBills = S.svcBills.filter((x) => x !== b); commit(); toast(`${b.id} deleted`); } })}><Icon n="trash" /></button> : null}
           </div></td>
         </tr>
       ),

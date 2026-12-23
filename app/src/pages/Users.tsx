@@ -26,8 +26,8 @@ const sums = (p: Perms) => {
   const w = MODULES.filter((m) => p[m.k].some((a) => a !== 'view')).map((m) => m.label), v = MODULES.filter((m) => p[m.k].length === 1 && p[m.k][0] === 'view').map((m) => m.label);
   return [w.length ? `Works in ${w.join(', ')}` : '', v.length ? `Only sees ${v.join(', ')}` : ''].filter(Boolean).join('. ') || 'Nothing ticked yet';
 };
-const ACT_LABEL: Record<Act, string> = { create: 'Create', edit: 'Edit', view: 'View' };
-/* What a role may do: a tick table, a line a module, like Tally's. Create or Edit always brings View. */
+const ACT_LABEL: Record<Act, string> = { create: 'Create', edit: 'Edit', delete: 'Delete', view: 'View' };
+/* What a role may do: a tick table, a line a module, like Tally's. Create, Edit or Delete always brings View. */
 function RoleForm({ role, close }: { role: Role; close: () => void }) {
   const [p, setP] = useState<Perms>(() => perms![role]);
   const [busy, setBusy] = useState(false);
@@ -58,7 +58,7 @@ function RoleForm({ role, close }: { role: Role; close: () => void }) {
           ))}</tbody>
         </table>
       </div>
-      <p className="note" style={{ marginBottom: 0 }}>Edit also covers deleting. Users can be opened only by the Admin.</p></div>
+      <p className="note" style={{ marginBottom: 0 }}>Users can be opened only by the Admin.</p></div>
       <div className="dlg-foot"><button className="ghost" onClick={close}>Cancel</button><button disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save permissions'}</button></div>
     </>
   );

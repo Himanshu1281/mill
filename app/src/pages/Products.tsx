@@ -116,7 +116,7 @@ export default function Products() {
             <div className="row">
               {p.cat !== 'Services' && may('products', 'create') ? <button className="sm ghost" onClick={() => variantDialog(p.id)}><Icon n="plus" />New variant</button> : null}
               {may('products', 'edit') ? <button className="sm ghost" onClick={() => productDialog(p)}><Icon n="pencil" />Edit</button> : null}
-              {may('products', 'edit') ? <button className="sm danger" onClick={() => usedP(p.id) ? blockedDialog("Can't delete this product",
+              {may('products', 'delete') ? <button className="sm danger" onClick={() => usedP(p.id) ? blockedDialog("Can't delete this product",
                 `${p.name} is used on saudas, loading schedules or dispatches, so it can't be deleted. You can still edit it.`) : confirmDialog({
                 title: 'Delete Product', text: `Are you sure you want to delete product "${p.name}" and its variants? This action cannot be undone.`,
                 onOk: () => { S.products = S.products.filter((x) => x.id !== p.id); S.variants = S.variants.filter((v) => v.p !== p.id); commit(); toast(`Product ${p.name} deleted`); },
@@ -133,7 +133,7 @@ export default function Products() {
                     <td className="n">{f0(v.bardana * 100)}</td><td>{v.tax ? <Tag t="Taxable" c="a" /> : <Tag t="Exempt" c="o" />}</td><td className="n">{v.katte || '—'}</td>
                     <td className="r"><div className="row">
                       {may('products', 'edit') ? <button className="sm ghost" onClick={() => variantDialog(p.id, v)}><Icon n="pencil" />Edit</button> : null}
-                      {may('products', 'edit') ? <button className="sm danger" onClick={() => usedV(v.id) ? blockedDialog("Can't delete this variant", `${v.name} is on loading schedules or dispatches, so it can't be deleted. You can still edit it.`) : confirmDialog({
+                      {may('products', 'delete') ? <button className="sm danger" onClick={() => usedV(v.id) ? blockedDialog("Can't delete this variant", `${v.name} is on loading schedules or dispatches, so it can't be deleted. You can still edit it.`) : confirmDialog({
                       title: 'Delete Variant', text: `Are you sure you want to delete variant "${v.name}"? This action cannot be undone.`,
                       onOk: () => { S.variants = S.variants.filter((x) => x.id !== v.id); commit(); toast(`Variant ${v.name} deleted`); },
                     })}><Icon n="trash" />Delete</button> : null}

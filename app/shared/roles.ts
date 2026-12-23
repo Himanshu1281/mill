@@ -16,29 +16,29 @@ export const toRole = (x: unknown): Role => (x === undefined || x === null || x 
 /* ---------- permissions: what each role may do in each part of the software ----------
    The admin ticks these on the Users page (Edit on a role). They are kept in Firestore, meta/roles; a role not saved
    there uses DEFAULT_PERMS. The admin always has everything, and only the admin opens Users. */
-export type Act = 'create' | 'edit' | 'view';
-export const ACTS: Act[] = ['create', 'edit', 'view'];
+export type Act = 'create' | 'edit' | 'delete' | 'view';
+export const ACTS: Act[] = ['create', 'edit', 'delete', 'view'];
 export const MODULES = [
   { k: 'dashboard', label: 'Booking dashboard', acts: ['view'] },
   { k: 'charts', label: 'Day charts', acts: ['view'] },
   { k: 'rates', label: 'Rate card', acts: ['edit', 'view'], note: "Edit sets today's rates" },
-  { k: 'sauda', label: 'Sauda booking', acts: ['create', 'edit', 'view'], note: 'New saudas and edits still go for approval' },
-  { k: 'schedule', label: 'Loading schedule', acts: ['create', 'edit', 'view'] },
-  { k: 'dispatch', label: 'Dispatch summary', acts: ['create', 'edit', 'view'] },
-  { k: 'services', label: 'Service summary', acts: ['create', 'edit', 'view'] },
-  { k: 'bills', label: 'Billing', acts: ['create', 'edit', 'view'], note: 'Edit: IRN and e-way bill numbers' },
+  { k: 'sauda', label: 'Sauda booking', acts: ['create', 'edit', 'delete', 'view'], note: 'New saudas and edits still go for approval. Delete: cancel or force close' },
+  { k: 'schedule', label: 'Loading schedule', acts: ['create', 'edit', 'delete', 'view'] },
+  { k: 'dispatch', label: 'Dispatch summary', acts: ['create', 'edit', 'delete', 'view'], note: 'Delete: drafts only. Only the Admin cancels a final dispatch' },
+  { k: 'services', label: 'Service summary', acts: ['create', 'edit', 'delete', 'view'] },
+  { k: 'bills', label: 'Billing', acts: ['create', 'edit', 'delete', 'view'], note: 'Edit: IRN and e-way bill numbers' },
   { k: 'approvals', label: 'Approvals', acts: ['edit', 'view'], note: 'Edit: approve or reject' },
-  { k: 'products', label: 'Products, variants & categories', acts: ['create', 'edit', 'view'] },
-  { k: 'service-master', label: 'Service master', acts: ['create', 'edit', 'view'] },
-  { k: 'parties', label: 'Parties', acts: ['create', 'edit', 'view'] },
-  { k: 'companies', label: 'Company master', acts: ['create', 'edit', 'view'] },
-  { k: 'brokers', label: 'Brokers', acts: ['create', 'edit', 'view'] },
+  { k: 'products', label: 'Products, variants & categories', acts: ['create', 'edit', 'delete', 'view'] },
+  { k: 'service-master', label: 'Service master', acts: ['create', 'edit', 'delete', 'view'] },
+  { k: 'parties', label: 'Parties', acts: ['create', 'edit', 'delete', 'view'] },
+  { k: 'companies', label: 'Company master', acts: ['create', 'edit', 'delete', 'view'] },
+  { k: 'brokers', label: 'Brokers', acts: ['create', 'edit', 'delete', 'view'] },
 ] as const satisfies readonly { k: string; label: string; acts: readonly Act[]; note?: string }[];
 export type Module = (typeof MODULES)[number]['k'];
 export type Perms = Record<Module, Act[]>;
-/** Edit also covers deleting. A module left out of a role's list: no access. */
-const ALL: Act[] = ['create', 'edit', 'view'], SEE: Act[] = ['view'];
-/** a full, valid permission set from whatever was given: only real modules and actions, and create or edit always brings view */
+/** A module left out of a role's list: no access. NODEL: everything but deleting (bills: only the admin, until ticked). */
+const ALL: Act[] = ['create', 'edit', 'delete', 'view'], NODEL: Act[] = ['create', 'edit', 'view'], SEE: Act[] = ['view'];
+/** a full, valid permission set from whatever was given: only real modules and actions, and create, edit or delete always brings view */
 export const cleanPerms = (x: unknown): Perms => Object.fromEntries(MODULES.map((m) => {
   const got = (x as Record<string, unknown> | null)?.[m.k];
   const on = ACTS.filter((a) => (m.acts as readonly Act[]).includes(a) && Array.isArray(got) && got.includes(a));
@@ -47,17 +47,20 @@ export const cleanPerms = (x: unknown): Perms => Object.fromEntries(MODULES.map(
 const SALES = { dashboard: SEE, charts: SEE, rates: ALL, sauda: ALL, schedule: ALL, products: ALL, 'service-master': ALL, parties: ALL, brokers: ALL };
 export const DEFAULT_PERMS: Record<Role, Perms> = {
   admin: cleanPerms(Object.fromEntries(MODULES.map((m) => [m.k, ALL]))),
-  manager: cleanPerms(Object.fromEntries(MODULES.map((m) => [m.k, ALL]))),
+  manager: cleanPerms(Object.fromEntries(MODULES.map((m) => [m.k, m.k === 'bills' ? NODEL : ALL]))),
   sales1: cleanPerms(SALES),
   sales2: cleanPerms(SALES),
-  dispatch: cleanPerms({ dashboard: SEE, charts: SEE, schedule: ALL, dispatch: ALL, services: ALL, bills: ALL }),
-  accounts: cleanPerms({ dashboard: SEE, charts: SEE, dispatch: SEE, services: ALL, bills: ALL, parties: ALL }),
+  dispatch: cleanPerms({ dashboard: SEE, charts: SEE, schedule: ALL, dispatch: ALL, services: ALL, bills: NODEL }),
+  accounts: cleanPerms({ dashboard: SEE, charts: SEE, dispatch: SEE, services: ALL, bills: NODEL, parties: ALL }),
 };
 export type AllPerms = Record<Role, Perms>;
+/** Saved with each role. Before 2, Edit also covered deleting (but not bills), so those roles keep it. */
+export const PERMS_V = 2;
+const upgrade = (s: Record<string, unknown>) => (s.v === PERMS_V ? s : Object.fromEntries(Object.entries(s).map(([m, a]) => [m, Array.isArray(a) && a.includes('edit') && m !== 'bills' ? [...a, 'delete'] : a])));
 /** the saved permissions over the defaults; the admin's can't be changed */
 export const allPerms = (saved: unknown): AllPerms => Object.fromEntries(ROLES.map((r) => {
   const s = (saved as Record<string, unknown> | null | undefined)?.[r];
-  return [r, r !== 'admin' && s ? cleanPerms(s) : DEFAULT_PERMS[r]];
+  return [r, r !== 'admin' && s ? cleanPerms(upgrade(s as Record<string, unknown>)) : DEFAULT_PERMS[r]];
 })) as AllPerms;
 
 /** who is asking: their role and its permissions as they are now */

@@ -761,7 +761,7 @@ label.chk{font-weight:500}
 .permtab .permall{display:inline-flex;flex-direction:column;align-items:center;gap:6px;font-weight:600}
 .tot .tcsrow span:last-child{display:flex;gap:6px}
 .tot .tcsrow select{width:64px}.tot .tcsrow input.num{width:110px}
-@media (max-width:640px){.permtab td,.permtab th{padding:7px 4px}.permtab th.c,.permtab td.c{width:54px}}
+@media (max-width:640px){.permtab td,.permtab th{padding:7px 4px}.permtab th.c,.permtab td.c{width:48px}.permtab .permall{font-size:12px}}
 @media print{
  body.print-doc .ewaypage{display:none}
  body.print-eway .billpage{display:none}
