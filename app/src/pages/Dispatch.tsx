@@ -89,7 +89,7 @@ export function DispatchList() {
           head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Sauda date', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to be deducted', 'Freight to be added', 'Bill amount', 'CD', 'Grand total', 'Amount to receive', 'Driver', 'Driver phone', 'WhatsApp sent to', 'Created on', 'Created by', 'Checked by']}
           rows={() => S.dispatches.map((x) => {
             const c = calc(x.draft);
-            return [x.id, x.state || 'Final', dt(x.date), C(x.party).name, C(x.draft.billTo).name, x.truck, x.sauda, saudaDates(x.sauda), x.sch || '', x.bags || '', x.weight, r2(c.toPay), r2(c.frAdd), r2(c.bill), c.cd, x.grand, c.receive, x.draft.driver || '', x.draft.driverPh || '',
+            return [x.id, x.state || 'Final', dt(x.date), C(x.party).name, C(x.draft.billTo).name, x.truck, x.sauda, saudaDates(x.sauda), x.sch || '', x.bags || '', x.weight, r2(c.toPay), r2(c.frAdd), r2(c.bill), c.cd, c.grand, c.receive, x.draft.driver || '', x.draft.driverPh || '',
               waSentText(x), createdText(x), x.draft.maker || '', x.draft.checker || ''];
           })} />
         {may('dispatch', 'create') ? <button onClick={() => dispOpen()}><Icon n="plus" />Create New Dispatch</button> : null}

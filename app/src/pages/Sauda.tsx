@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { getMe } from '../data/me';
 import { commit, S, useStore } from '../data/store';
 import {
-  B, BASIS, bal, blankSauda, byName, C, partyOpts, pName, dispOf, lifted, myName, P, pendingEdit, pendSched, SAUDA_NOTE, saudaOverdue, saudaStatusKey, saudaWaText, SD, toTons, TYPE, unitOf, V, withdrawFor, nextApprovalId, pendingClose, itemQty,
+  B, BASIS, calc, bal, blankSauda, byName, C, partyOpts, pName, dispOf, lifted, myName, P, pendingEdit, pendSched, SAUDA_NOTE, saudaOverdue, saudaStatusKey, saudaWaText, SD, toTons, TYPE, unitOf, V, withdrawFor, nextApprovalId, pendingClose, itemQty,
 } from '../data/logic';
 import type { Sauda, SaudaType, WaTo } from '../data/types';
 import { dt, f0, f2, r2, today } from '../lib/format';
@@ -137,7 +137,7 @@ export function saudaView(s0: Sauda) {
               {ds.length ? (
                 <div className="scroll"><table className="stack"><thead><tr><th>Dispatch</th><th>Date</th><th>Truck</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Grand total (₹)</th></tr></thead>
                   <tbody>{ds.map((x) => (
-                    <tr key={x.id}><td><RecLink id={x.id} to={'dispatch-view/' + x.id} close={close} /></td><td>{dt(x.date)}</td><td>{x.truck}</td><td className="n">{x.bags ? f0(x.bags) : '—'}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(x.grand)}</td></tr>
+                    <tr key={x.id}><td><RecLink id={x.id} to={'dispatch-view/' + x.id} close={close} /></td><td>{dt(x.date)}</td><td>{x.truck}</td><td className="n">{x.bags ? f0(x.bags) : '—'}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(calc(x.draft).grand)}</td></tr>
                   ))}</tbody></table></div>
               ) : <p className="note" style={{ margin: 0 }}>No dispatches yet for this sauda.</p>}
             </div>
