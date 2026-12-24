@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { commit, S, useStore } from '../data/store';
 import {
-  B, BASIS, bal, byName, P, C, partyOpts, pName, qtyText, firstVar, lifted, nextApprovalId, pendingEdit, pendSched, saudaProducts, schBags, schQty, SD, schWhyNoDispatch, schWt, toTons, TYPE, unitOf, V,
+  B, BASIS, bal, byName, P, C, partyOpts, pName, qtyText, firstVar, fitsLoad, itemQty, lifted, loadOf, NO_MIX, qtlToTon, tonToQtl, nextApprovalId, pendingEdit, pendSched, saudaProducts, schBags, schQty, SD, schWhyNoDispatch, schWt, toTons, TYPE, unitOf, V,
 } from '../data/logic';
-import type { Schedule } from '../data/types';
+import type { Sauda, Schedule } from '../data/types';
 import { addDays, dt, f0, f2, r2, today } from '../lib/format';
 import { can, go, goBack, may } from '../lib/router';
 import { BackBtn } from '../ui/Back';
@@ -30,7 +30,7 @@ function SchActions({ l, view = true, after }: { l: Schedule; view?: boolean; af
     </div>
   );
 }
-const itemsText = (l: Schedule) => l.items.map((i, j) => <div key={j}>{V(i.v).name}: {f0(i.q)} {V(i.v).unit === 'ton' ? 't' : 'bags'}</div>);
+const itemsText = (l: Schedule) => l.items.map((i, j) => <div key={j}>{V(i.v).name}: {itemQty(V(i.v), i.q)}</div>);
 
 export function ScheduleList() {
   useStore();
@@ -48,7 +48,7 @@ export function ScheduleList() {
         <IOButtons name="loading_schedules" what="schedules"
           head={['Schedule', 'Loading date', 'Party', 'Sauda', 'Broker', 'Items', 'Bags', 'Weight (qtl)', 'Status', 'Instruction']}
           rows={() => S.schedules.map((l) => [l.id, dt(l.date), C(l.party).name, l.sauda || 'Not linked', B(l.broker).name || 'Direct',
-            l.items.map((i) => `${V(i.v).name}: ${i.q} ${V(i.v).unit === 'ton' ? 't' : 'bags'}`).join('; '), schBags(l), r2(schWt(l)), l.status, l.instr || ''])} />
+            l.items.map((i) => `${V(i.v).name}: ${itemQty(V(i.v), i.q)}`).join('; '), schBags(l) || '', r2(schWt(l)), l.status, l.instr || ''])} />
         {may('schedule', 'create') ? <button onClick={schedDialog}><Icon n="plus" />Create New Schedule</button> : null}
       </PageHead>
       <ListPage k="schedule" ph="Search schedules by number, party, sauda, item or status…" title="Loading schedules" what="schedules" ncol={7}
@@ -89,9 +89,18 @@ function SchedForm({ close }: { close: () => void }) {
   const { cur, pen } = s ? saudaProducts(s) : { cur: [] as string[], pen: [] as string[] };
   const allowed = s ? S.variants.filter((v) => cur.includes(v.p) || pen.includes(v.p)) : S.variants;
   const vName = (o: { name: string; p: string }) => o.name + (pen.includes(o.p) ? ' (sauda edit waiting for approval)' : '');
+  /* a truck is loose or bagged, never both: with one kind on it, only that kind can be added */
+  const load = loadOf(L.items.map((i) => V(i.v))), loose = load === 'loose';
+  const both = loadOf(allowed) === 'mixed';
+  const rowsOf = (x: Sauda | undefined, k: 'loose' | 'bag'): LSItem[] => {
+    const unit = k === 'loose' ? 'ton' : 'bag';
+    const ids = x ? x.items.map((i) => firstVar(i.p, unit)) : [S.variants.find((v) => v.unit === unit)?.id];
+    return ids.filter((v): v is string => !!v).map((v) => ({ v, q: '', rate: '' }));
+  };
   const inRows = new Set(L.items.map((i) => i.v));
-  const freeV = allowed.filter((v) => !inRows.has(v.id));
-  const addList = freeV.length ? freeV : allowed;
+  const fits = allowed.filter((v) => fitsLoad(v, load));
+  const freeV = fits.filter((v) => !inRows.has(v.id));
+  const addList = freeV.length ? freeV : fits;
   const [addV, setAddV] = useState('');
   const addPick = addList.some((v) => v.id === addV) ? addV : addList[0]?.id || '';
   const saudaOpts = S.saudas.filter((x) => x.party === L.party && x.status === 'Open' && bal(x).u > 0);
@@ -117,6 +126,7 @@ function SchedForm({ close }: { close: () => void }) {
   const save = () => {
     if (!L.date) return toast('Enter the loading date');
     if (!L.items.length || L.items.some((i) => !+i.q)) return toast('Enter a quantity for every item');
+    if (load === 'mixed') return void blockedDialog('Loose and bagged items together', NO_MIX);
     if (L.items.some((i) => +i.q < 0 || +i.rate < 0)) return toast("Quantities and rates can't be negative");
     const vars = iss.filter((x) => x.k === 'var');
     if (isAdminLogin() && vars.length) return void adminSure(vars.map((x) => x.t).join(' ') + ' Create the schedule anyway?', () => saveNow(true));
@@ -146,7 +156,6 @@ function SchedForm({ close }: { close: () => void }) {
   };
 
   const bg = L.items.reduce((a, it) => a + (V(it.v).unit === 'bag' ? +it.q || 0 : 0), 0);
-  const tn = L.items.reduce((a, it) => a + (V(it.v).unit === 'ton' ? +it.q || 0 : 0), 0);
   const wq = L.items.reduce((a, it) => a + (+it.q || 0) * (V(it.v).unit === 'ton' ? 10 : V(it.v).qtl), 0);
   return (
     <>
@@ -159,7 +168,9 @@ function SchedForm({ close }: { close: () => void }) {
             options={saudaOpts.map((x) => ({ v: x.id, t: `${x.id} · ${TYPE[x.type]} · ${qtyText(x, bal(x).u)} left` }))}
             onChange={(v) => {
               const x = SD(v);
-              set(x ? { sauda: v, broker: x.broker, items: x.items.map((i) => ({ v: firstVar(i.p) || '', q: '', rate: '' })).filter((i) => i.v) } : { sauda: v });
+              /* the sauda's items come in, all of one kind: that of its first item */
+              const f = x?.items.map((i) => firstVar(i.p)).find(Boolean);
+              set(x ? { sauda: v, broker: x.broker, items: f ? rowsOf(x, V(f).unit === 'ton' ? 'loose' : 'bag') : [] } : { sauda: v });
             }} /></label>
           <label>Broker<Combo noun="broker" label="Broker" value={s ? s.broker : L.broker} disabled={!!s} pinned={[{ v: '', t: 'Direct, no broker' }]}
             options={byName(S.brokers).map((b) => ({ v: b.id, t: b.name }))} onChange={(v) => set({ broker: v })} /></label>
@@ -190,26 +201,30 @@ function SchedForm({ close }: { close: () => void }) {
       </div>
       <div className="card">
         <h3 className="ih"><Icon n="products" />Item-wise details</h3>
-        <p className="note">Always bag-wise; Maida Loose in tons. {s ? 'Items come from the sauda; for any other item, edit the sauda first (needs approval).' : 'No sauda: any item can be added.'} Rate is optional.</p>
+        {both ? (
+          <div className="radio" role="radiogroup" aria-label="What goes on this truck" style={{ margin: '8px 0' }}>
+            {(['bag', 'loose'] as const).map((k) => <label key={k}><input type="radio" name="ls-load" checked={load === k} onChange={() => set({ items: rowsOf(s, k) })} />{k === 'bag' ? 'Bagged items' : 'Loose items (tanker)'}</label>)}
+          </div>
+        ) : null}
+        <p className="note">{loose ? 'Loose items are entered in quintals.' : 'Bagged items are entered in bags.'} Loose and bagged items can't go on the same truck. {s ? 'Items come from the sauda; for any other item, edit the sauda first (needs approval).' : 'No sauda: any item can be added.'} Rate is optional.</p>
         <div className="scroll">
           <table className="stack">
-            <thead><tr><th>Item (variant)</th><th className="n">Quantity (bags)</th><th className="n">Weight (qtl)</th><th className="n">Rate (₹)</th><th></th></tr></thead>
+            <thead><tr><th>Item (variant)</th><th className="n">Quantity ({loose ? 'quintal' : 'bags'})</th><th className="n">Weight ({loose ? 't' : 'qtl'})</th><th className="n">Rate (₹)</th><th></th></tr></thead>
             <tbody>
               {L.items.length ? L.items.map((it, i) => {
                 const v = V(it.v);
                 return (
                   <tr key={i}>
-                    <td><Combo noun="variant" label="Item" value={it.v} options={allowed.map((o) => ({ v: o.id, t: vName(o) }))} onChange={(x) => setItem(i, { v: x })} /></td>
-                    <td className="n"><span className="fld"><input className="num" type="number" min={0} inputMode="decimal" aria-label="Quantity" value={it.q} onChange={(e) => setItem(i, { q: e.target.value })} />
-                      {v.unit === 'ton' ? <span className="below">in tons</span> : null}</span></td>
-                    <td className="n">{f2((+it.q || 0) * (v.unit === 'ton' ? 10 : v.qtl))}</td>
+                    <td><Combo noun="variant" label="Item" value={it.v} options={(L.items.length > 1 ? fits : allowed).map((o) => ({ v: o.id, t: vName(o) }))} onChange={(x) => setItem(i, V(x).unit === v.unit ? { v: x } : { v: x, q: '' })} /></td>
+                    <td className="n"><input className="num" type="number" min={0} inputMode="decimal" aria-label="Quantity" value={v.unit === 'ton' ? tonToQtl(it.q) : it.q} onChange={(e) => setItem(i, { q: v.unit === 'ton' ? qtlToTon(e.target.value) : e.target.value })} /></td>
+                    <td className="n">{f2((+it.q || 0) * (loose ? 1 : v.unit === 'ton' ? 10 : v.qtl))}</td>
                     <td className="n"><input className="num" type="number" min={0} inputMode="decimal" aria-label="Rate" placeholder="Optional" value={it.rate} onChange={(e) => setItem(i, { rate: e.target.value })} /></td>
                     <td><button className="sm ghost" onClick={() => set({ items: L.items.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
                   </tr>
                 );
               }) : <tr><td colSpan={5} className="note">No items yet.</td></tr>}
               {L.items.length ? (
-                <tr className="total"><td data-l=""><b>Total</b></td><td className="n"><b>{f0(bg)}</b>{tn ? <span className="unitnote">+ {f2(tn)} t loose</span> : null}</td><td className="n"><b>{f2(wq)}</b></td><td></td><td></td></tr>
+                <tr className="total"><td data-l=""><b>Total</b></td><td className="n"><b>{f0(loose ? wq : bg)}</b></td><td className="n"><b>{f2(loose ? wq / 10 : wq)}</b></td><td></td><td></td></tr>
               ) : null}
             </tbody>
           </table>
@@ -295,7 +310,7 @@ export function ScheduleView({ id }: { id: string }) {
       </PageHead>
       <div className="card"><h3 className="ih"><Icon n="schedule" />Schedule details</h3>
         <DL rows={[['Schedule', <b>{l.id}</b>], ['Status', schStatus(l)], ['Loading date', dt(l.date)], ['Party', C(l.party).name],
-          ['Sauda', l.sauda ? <SaudaIds ids={l.sauda} /> : <Tag t="Not linked" c="a" />], ['Dispatch', <RecIds ids={S.dispatches.filter((d) => (d.sch || '').split(', ').includes(l.id)).map((d) => d.id).join(', ')} page="dispatch-view" />], ['Broker', B(l.broker).name || 'Direct'], ['Total bags', f0(schBags(l))], ['Total weight (qtl)', f2(schWt(l))]]} />
+          ['Sauda', l.sauda ? <SaudaIds ids={l.sauda} /> : <Tag t="Not linked" c="a" />], ['Dispatch', <RecIds ids={S.dispatches.filter((d) => (d.sch || '').split(', ').includes(l.id)).map((d) => d.id).join(', ')} page="dispatch-view" />], ['Broker', B(l.broker).name || 'Direct'], ...(loadOf(l.items.map((i) => V(i.v))) === 'loose' ? [] : [['Total bags', f0(schBags(l))] as [string, string]]), ['Total weight (qtl)', f2(schWt(l))]]} />
         {l.instr ? <p className="note" style={{ margin: '12px 0 0' }}>Instruction: {l.instr}</p> : null}
       </div>
       {(l.log || []).length ? (
@@ -304,7 +319,7 @@ export function ScheduleView({ id }: { id: string }) {
       ) : null}
       <div className="card"><h3 className="ih"><Icon n="products" />Items to load</h3>
         <div className="scroll"><table className="stack"><thead><tr><th>Item</th><th className="n">Quantity</th><th>Unit</th><th className="n">Weight (qtl)</th></tr></thead>
-          <tbody>{l.items.map((i, j) => { const v = V(i.v); return <tr key={j}><td>{v.name}</td><td className="n">{f0(i.q)}</td><td>{v.unit === 'ton' ? 't' : 'bags'}</td><td className="n">{f2(+i.q * (v.unit === 'ton' ? 10 : v.qtl))}</td></tr>; })}</tbody>
+          <tbody>{l.items.map((i, j) => { const v = V(i.v); return <tr key={j}><td>{v.name}</td><td className="n">{f0(v.unit === 'ton' ? tonToQtl(i.q) : i.q)}</td><td>{v.unit === 'ton' ? 'quintal' : 'bags'}</td><td className="n">{f2(+i.q * (v.unit === 'ton' ? 10 : v.qtl))}</td></tr>; })}</tbody>
         </table></div>
       </div>
       <div className="card"><PartyBox id={l.party} /></div>

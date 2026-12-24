@@ -206,7 +206,23 @@ export const diffSauda = (a: SaudaFields, b: SaudaFields) => {
 export const nextApprovalId = () => 'A-' + String(S.seq.a++).padStart(2, '0');
 
 /* ---------- loading schedule ---------- */
-export const firstVar = (p: string) => S.variants.find((v) => v.p === p)?.id;
+export const firstVar = (p: string, unit?: Variant['unit']) => S.variants.find((v) => v.p === p && (!unit || v.unit === unit))?.id;
+/* Loose items (e.g. Maida Loose, in a tanker) are kept in tonnes, and typed and shown in quintals. */
+export const tonToQtl = (t: number | string) => (t === '' ? '' : +((+t || 0) * 10).toFixed(4));
+export const qtlToTon = (q: number | string) => (q === '' ? '' : +((+q || 0) / 10).toFixed(5));
+/** "400 bags", or "173.72 qtl" for a loose item */
+export const itemQty = (v: Variant, q: number | string) => (v.unit === 'ton' ? `${f0(tonToQtl(q))} qtl` : `${f0(q)} bags`);
+/** what a truck carries: loose or bagged items; the two never go together */
+export type Load = 'loose' | 'bag' | 'mixed' | '';
+export const loadOf = (vs: Variant[]): Load => {
+  const ton = vs.some((v) => v.unit === 'ton'), bag = vs.some((v) => v.unit === 'bag');
+  return ton && bag ? 'mixed' : ton ? 'loose' : bag ? 'bag' : '';
+};
+/** can this item go with what is already on the truck? */
+export const fitsLoad = (v: Variant, k: Load) => (k === 'loose' ? v.unit === 'ton' : k === 'bag' ? v.unit === 'bag' : true);
+export const NO_MIX = "Loose and bagged items can't go on the same truck. Make a separate loading schedule and dispatch for each.";
+/** the dates of the saudas in "NPF5, NPF6" */
+export const saudaDates = (ids: string) => ids.split(', ').filter(Boolean).map((id) => (SD(id) ? dt(SD(id)!.date) : '—')).join(', ');
 /** Products on the sauda now, and those an edit waiting for approval would add. */
 export const saudaProducts = (s: Sauda) => {
   const pe = pendingEdit(s.id);
@@ -365,7 +381,7 @@ export const dispatchDiff = (a: DispatchDraft, b: DispatchDraft) => {
   ch('Loading schedules', a.schs.join(', '), b.schs.join(', '));
   ch('Truck', a.truck, b.truck);
   ch('Dispatch date', dt(a.date), dt(b.date));
-  ch('Bags', f0(ca.bags), f0(cb.bags));
+  if (ca.bags || cb.bags) ch('Bags', f0(ca.bags), f0(cb.bags));
   ch('Weight (qtl)', f2(ca.totWt), f2(cb.totWt));
   ch('Amount to receive (₹)', f2(ca.receive), f2(cb.receive));
   return L;
@@ -388,14 +404,16 @@ const dotDate = (s: string) => dt(s).replace(/-/g, '.');
     The dispatch summary, its sheet and the WhatsApp message show the variant's own name. */
 export const billName = (v: Variant) => v.bill || v.name;
 export const billRows = (c: Calc) => c.lines.filter((l) => +l.act).map((l) => ({
-  item: l.v.name + (l.smp ? ' (sample)' : ''), kg: l.v.qtl, katta: +l.act, sauda: l.smp ? 0 : l.base, katte: l.katte, rate: l.rpu, total: r2((+l.act || 0) * l.rpu), unit: l.v.unit,
+  item: l.v.name + (l.smp ? ' (sample)' : ''), kg: l.v.qtl, katta: +l.act, sauda: l.smp ? 0 : l.base, katte: l.katte, total: r2((+l.act || 0) * l.rpu), unit: l.v.unit,
+  /** loose: quintals, and the rate a quintal */
+  ...(l.v.unit === 'ton' ? { qtl: r3(l.wt), rate: r3(l.rpu / l.v.qtl) } : { qtl: 0, rate: l.rpu }),
 }));
 export const waText = (x: Dispatch) => {
   const d = x.draft, c = calc(d), p = C(d.billTo || d.party);
   const L = [...(senderOf(d) ? [`*${senderOf(d)}*`] : []), `*${p.name.toUpperCase()}*`, '',
     `Date: ${dotDate(d.date)} · Dispatch ${x.id}`,
     `Truck: ${d.truck || '—'}${d.driver || d.driverPh ? ` · Driver: ${[d.driver, d.driverPh].filter(Boolean).join(', ')}` : ''}`, ''];
-  for (const r of billRows(c)) L.push(`${r.item} · ${f2(r.kg)} · ${f0(r.katta)} ${r.unit === 'ton' ? 't' : 'katta'} · ${r.sauda ? `sauda ${f0(r.sauda)}` : 'sample'} · katte ${f2(r.katte)} · rate ${f3(r.rate)} = *₹${f2(r.total)}*`);
+  for (const r of billRows(c)) L.push(r.unit === 'ton' ? `${r.item} · ${f2(r.qtl)} qtl · ${r.sauda ? `sauda ${f0(r.sauda)}` : 'sample'} · rate ${f3(r.rate)} a qtl = *₹${f2(r.total)}*` : `${r.item} · ${f2(r.kg)} · ${f0(r.katta)} katta · ${r.sauda ? `sauda ${f0(r.sauda)}` : 'sample'} · katte ${f2(r.katte)} · rate ${f3(r.rate)} = *₹${f2(r.total)}*`);
   L.push('', `TOTAL: ₹${f2(c.sub)}`);
   if (c.cdPct) L.push(`CD ${c.cdPct}%: − ₹${f2(c.cd)}`);
   if (c.gstAmt) L.push(`TAX INVOICE ${d.gst}%: + ₹${f2(c.gstAmt)}`);

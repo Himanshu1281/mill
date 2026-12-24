@@ -8,7 +8,8 @@
 export const EWAY_OVER = 50000;
 /** an IRN needs a GST-registered buyer, and a company over ₹5 crore turnover (ticked in Company master; unset = yes) */
 export const needsIrn = (b: { kind: string; co: { einv?: boolean } }, buyerGstin?: string) => b.kind === 'tax' && b.co.einv !== false && !!buyerGstin;
-export const needsEway = (b: { kind: string; total: number }) => b.kind === 'tax' && b.total > EWAY_OVER;
+/** services have no goods to move, so no e-way bill */
+export const needsEway = (b: { kind: string; total: number; svc?: string }) => b.kind === 'tax' && !b.svc && b.total > EWAY_OVER;
 export const PIN_RE = /^[1-9]\d{5}$/;
 /** the PIN code written in an address, if there is one */
 export const pinIn = (addr?: string) => /(?:^|\D)([1-9]\d{2}\s?\d{3})(?!\d)/.exec(addr || '')?.[1].replace(/\s/g, '') || '';
@@ -34,7 +35,7 @@ export function einvPayload(b: R, buyer: R, ship: R, ask: EinvAsk) {
   const co = b.co as R;
   if (!co?.gstin) return 'The company has no GSTIN. Add it in Company master';
   if (!buyer.gstin) return 'The buyer has no GSTIN, so this invoice does not get an IRN';
-  const shipped = b.shipTo && b.shipTo !== b.party, way = needsEway(b as { kind: string; total: number });
+  const shipped = b.shipTo && b.shipTo !== b.party, way = needsEway(b as { kind: string; total: number; svc?: string });
   const pinFrom = ask.pinFrom || '', pinTo = ask.pinTo || '', pinShip = ask.pinShip || '';
   if (!PIN_RE.test(pinFrom)) return "Enter the mill's 6-digit PIN code";
   if (!PIN_RE.test(pinTo)) return "Enter the buyer's 6-digit PIN code";
@@ -45,11 +46,11 @@ export function einvPayload(b: R, buyer: R, ship: R, ask: EinvAsk) {
   if (String(b.no).length > 16) return `The invoice number ${b.no} is over 16 characters. Use a shorter prefix in Company master`;
   if (!String(co.addr || '').trim() || !String(buyer.addr || '').trim()) return `Add the address of ${String(co.addr || '').trim() ? buyer.name : co.name}`;
   const noHsn = (b.lines as R[]).find((l) => !/^\d{4,8}$/.test(String(l.hsn || '')));
-  if (noHsn) return `${noHsn.name} has no HSN code. Add it in Products & variants`;
+  if (noHsn) return `${noHsn.name} has no ${noHsn.svc ? 'SAC code. Add it in Service master' : 'HSN code. Add it in Products & variants'}`;
   const inter = String(co.gstin).slice(0, 2) !== String(buyer.gstin).slice(0, 2);
   const items = (b.lines as R[]).map((l, i) => {
     const half = r2((l.amt * l.g) / 200), igst = inter ? r2((l.amt * l.g) / 100) : 0, cgst = inter ? 0 : half;
-    return { SlNo: String(i + 1), PrdDesc: String(l.name).slice(0, 300), IsServc: 'N', HsnCd: String(l.hsn), Qty: l.qty, Unit: UNIT[l.unit] || 'OTH', UnitPrice: l.rate,
+    return { SlNo: String(i + 1), PrdDesc: String(l.name).slice(0, 300), IsServc: l.svc ? 'Y' : 'N', HsnCd: String(l.hsn), Qty: l.qty, Unit: UNIT[l.unit] || 'OTH', UnitPrice: l.rate,
       TotAmt: l.amt, Discount: 0, AssAmt: l.amt, GstRt: l.g, IgstAmt: igst, CgstAmt: cgst, SgstAmt: cgst, TotItemVal: r2(l.amt + igst + cgst * 2) };
   });
   return {

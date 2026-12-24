@@ -163,11 +163,14 @@ export interface Company {
 }
 export interface BillLine { name: string; hsn: string; qty: number; unit: string; qtl: number; rate: number; amt: number; g: number;
   /** sold loose (by weight): the alternative unit is kg */
-  loose?: boolean }
-/** A Tax Invoice (taxable items) or Bill of Supply (non-taxable items), made from a final dispatch. */
+  loose?: boolean;
+  /** a service: no weight; without a unit it is a fixed amount */
+  svc?: boolean }
+/** A Tax Invoice (taxable items) or Bill of Supply (non-taxable items), made from a final dispatch or a service bill. */
 export interface Bill {
   id: string; kind: 'tax' | 'supply'; no: string; fy: string; n: number;
-  company: string; dispatch: string; date: string;
+  /** what it was made from: a dispatch, or a service bill (dispatch is then empty) */
+  company: string; dispatch: string; svc?: string; date: string;
   /** buyer (bill to) and consignee (ship to): party ids */
   party: string; shipTo: string;
   vehicle: string; bilty?: string; pay: string; dest: string; po?: string; asn?: string;

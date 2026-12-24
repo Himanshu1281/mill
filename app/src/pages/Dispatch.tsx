@@ -3,7 +3,7 @@ import { commit, S, useStore } from '../data/store';
 import {
   overLift,
   B, bal, BASIS, C, calc, defaultDraft, EDIT_HOURS, editLeft, newDraft, P, partyOpts, pName, sampleDraft, saveDispatch, TYPE, qtyText, V,
-  billRows, MILL, myName, senderOf, toggleSchedule, waSend, waText, dispatchDiff, nextApprovalId, releaseSchedules,
+  billRows, fitsLoad, loadOf, NO_MIX, qtlToTon, saudaDates, tonToQtl, MILL, myName, senderOf, toggleSchedule, waSend, waText, dispatchDiff, nextApprovalId, releaseSchedules,
 } from '../data/logic';
 import { isAdminLogin } from './Approvals';
 import { billingDialog } from './Billing';
@@ -71,7 +71,7 @@ export function DispatchList() {
     f: { party: x.party, state: x.state || 'Final', wa: x.wa?.length ? 'Sent' : 'Not sent', date: x.date },
     text: [x.id, dt(x.date), x.draft.maker || '', C(x.party).name, C(x.party).nick || '', x.truck, x.sauda, x.sch || '', x.state || 'Final'].join(' '),
     node: (
-      <tr><td><b>{x.id}</b></td><td>{dt(x.date)}</td><td>{createdText(x) || <span className="note">—</span>}</td><td>{x.draft.maker || <span className="note">—</span>}</td><td>{pName(x.party)}</td><td>{x.truck || <span className="note">—</span>}</td><td>{x.sauda}</td>
+      <tr><td><b>{x.id}</b></td><td>{dt(x.date)}</td><td>{createdText(x) || <span className="note">—</span>}</td><td>{x.draft.maker || <span className="note">—</span>}</td><td>{pName(x.party)}</td><td>{x.truck || <span className="note">—</span>}</td><td>{x.sauda}</td><td>{saudaDates(x.sauda) || <span className="note">—</span>}</td>
         <td className="n">{x.bags ? f0(x.bags) : <span className="note">—</span>}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(calc(x.draft).receive)}</td>
         <td><span className="cellrow">{stateTag(x)}{calc(x.draft).lines.some(isEdited) ? <Tag t="edited lines" c="w" /> : null}{x.state === 'Final' && editLeft(x) > 0 && !isAdminLogin() ? <span className="note">editable {leftText(editLeft(x))}</span> : null}</span></td>
         <td>{x.wa?.length ? <span className="cellrow"><Tag t="Sent" c="o" /><span className="note">{waSentText(x)}</span></span> : x.state === 'Draft' ? <span className="note">—</span> : <Tag t="Not sent" c="a" />}</td>
@@ -86,17 +86,17 @@ export function DispatchList() {
     <>
       <PageHead title="Dispatch summary" lead="Loading, freight and bill for each truck.">
         <IOButtons name="dispatches" what="dispatches"
-          head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to be deducted', 'Freight to be added', 'Bill amount', 'CD', 'Grand total', 'Amount to receive', 'Driver', 'Driver phone', 'WhatsApp sent to', 'Created on', 'Created by', 'Checked by']}
+          head={['Dispatch', 'Status', 'Dispatch date', 'Party', 'Bill to', 'Truck', 'Sauda', 'Sauda date', 'Schedule', 'Bags', 'Weight (qtl)', 'Freight to be deducted', 'Freight to be added', 'Bill amount', 'CD', 'Grand total', 'Amount to receive', 'Driver', 'Driver phone', 'WhatsApp sent to', 'Created on', 'Created by', 'Checked by']}
           rows={() => S.dispatches.map((x) => {
             const c = calc(x.draft);
-            return [x.id, x.state || 'Final', dt(x.date), C(x.party).name, C(x.draft.billTo).name, x.truck, x.sauda, x.sch || '', x.bags, x.weight, r2(c.toPay), r2(c.frAdd), r2(c.bill), c.cd, x.grand, c.receive, x.draft.driver || '', x.draft.driverPh || '',
+            return [x.id, x.state || 'Final', dt(x.date), C(x.party).name, C(x.draft.billTo).name, x.truck, x.sauda, saudaDates(x.sauda), x.sch || '', x.bags || '', x.weight, r2(c.toPay), r2(c.frAdd), r2(c.bill), c.cd, x.grand, c.receive, x.draft.driver || '', x.draft.driverPh || '',
               waSentText(x), createdText(x), x.draft.maker || '', x.draft.checker || ''];
           })} />
         {may('dispatch', 'create') ? <button onClick={() => dispOpen()}><Icon n="plus" />Create New Dispatch</button> : null}
       </PageHead>
-      <ListPage k="dispatch" ph="Search dispatches by number, party, truck or sauda…" title="Dispatches" what="dispatches" ncol={13} empty="No dispatches yet." items={items}
+      <ListPage k="dispatch" ph="Search dispatches by number, party, truck or sauda…" title="Dispatches" what="dispatches" ncol={14} empty="No dispatches yet." items={items}
         note={`Drafts change nothing until made final. A final dispatch can be corrected for ${EDIT_HOURS} hours after it is saved.`}
-        head={<tr><th>Dispatch</th><th>Dispatch date</th><th>Created on</th><th>Created by</th><th>Party</th><th>Truck</th><th>Sauda</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Amount to receive (₹)</th><th>Status</th><th>WhatsApp</th><th className="r">Actions</th></tr>}
+        head={<tr><th>Dispatch</th><th>Dispatch date</th><th>Created on</th><th>Created by</th><th>Party</th><th>Truck</th><th>Sauda</th><th>Sauda date</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Amount to receive (₹)</th><th>Status</th><th>WhatsApp</th><th className="r">Actions</th></tr>}
         filters={[
           { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) },
           { k: 'state', label: 'Status', all: 'All', opts: [['Final', 'Final'], ['Draft', 'Draft']] },
@@ -180,6 +180,8 @@ const editsDialog = (name: string, eds: NonNullable<DraftLine['eds']>) => openDi
   </>,
 });
 
+/** how many quintals one unit of the line is, to show a loose item's rates per quintal: 10 for loose (kept in tonnes), 1 for a bag */
+const per = (l: CLine) => (l.v.unit === 'ton' ? l.v.qtl : 1);
 /** bags, weight (qtl) and amount of a set of dispatch lines */
 const tot = (ls: ReturnType<typeof calc>['lines']) => ({
   bags: ls.reduce((a, l) => a + (l.v.unit === 'bag' ? +l.act || 0 : 0), 0),
@@ -256,14 +258,18 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
   const picked = d.schs.map((id) => S.schedules.find((x) => x.id === id)).filter((l): l is NonNullable<typeof l> => !!l);
   const schs = S.schedules.filter((l) => l.party === d.party && (l.status !== 'Dispatched' || d.schs.includes(l.id)));
   const [addV, setAddV] = useState(S.variants[0]?.id || '');
+  const [addSm, setAddSm] = useState(S.variants[0]?.id || '');
   const diff = r2(c.bill - c.grand);
   /* Freight per bag is rounded to paise, as in your Excel, so the two totals can differ by up to half a paisa a bag, plus the round off. */
   const recon = Math.abs(diff) <= 1 + c.bags * 0.005;
   const over = c.lines.filter((l) => l.sch && Math.abs((+l.act - l.sch) / l.sch) > 0.05);
   const multi = c.sds.length > 1;
+  /* a truck is loose or bagged, never both: once one kind is on it, only that kind can be added */
+  const load = loadOf(c.lines.map((l) => l.v)), loose = load === 'loose';
+  const canAdd = S.variants.filter((v) => fitsLoad(v, load)).map((v) => ({ v: v.id, t: v.name }));
+  const addPick = canAdd.some((o) => o.v === addV) ? addV : canAdd[0]?.v || '', smPick = canAdd.some((o) => o.v === addSm) ? addSm : canAdd[0]?.v || '';
   /* items and samples are shown in separate tables; both go in the bill */
   const itm = c.lines.filter((l) => !l.smp), smpL = c.lines.filter((l) => l.smp);
-  const [addSm, setAddSm] = useState(S.variants[0]?.id || '');
   /* a line is shown as edited when its rate was changed or its bags differ from the schedule; the log says who and what */
   const edited = isEdited;
   const logLine = (i: number, what: string, patch: Partial<DraftLine> = {}) =>
@@ -275,11 +281,12 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
     /* Created by is the person signed in when the dispatch is first saved; a draft or correction keeps it */
     if (!d.maker?.trim()) d.maker = myName();
     if (c.lines.some((l) => +l.act < 0)) return toast("Quantities can't be negative");
+    if (load === 'mixed') return void blockedDialog('Loose and bagged items together', NO_MIX);
     if (state === 'Final') {
       if (!c.sds.length) return toast('Select a sauda first');
       if (!d.truck) return toast('Enter the truck number');
       if (!c.lines.length) return toast('Add at least one item');
-      if (!c.lines.some((l) => +l.act > 0)) return toast('Enter the actual bags loaded');
+      if (!c.lines.some((l) => +l.act > 0)) return toast(loose ? 'Enter the actual quintals loaded' : 'Enter the actual bags loaded');
       if (d.driverPh && !phoneOk(d.driverPh)) return toast('Driver phone should be a phone number (10 to 13 digits)');
       if (c.lines.some((l) => +l.act < 0 || (l.ov !== '' && +l.ov < 0))) return toast("Quantities and rates can't be negative");
       if ([d.weight, d.frRate, d.adv, d.bal, d.tcs].some((v) => +v < 0)) return toast("Freight, weight and TCS can't be negative");
@@ -323,7 +330,13 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
       value={(d[k] ?? '') as string | number} onChange={(e) => set({ [k]: o.numeric ? num(e.target.value) : e.target.value } as Partial<DispatchDraft>)} /></label>
   );
   const pOpts = partyOpts();
-  const schText = (l: (typeof schs)[number]) => `${l.id} · ${l.sauda || 'no sauda'} · ${dt(l.date)} · ${l.status}`;
+  const loadIn = (l: (typeof schs)[number]) => l.items.map((i) => V(i.v));
+  const pickSch = (id: string) => {
+    const l = S.schedules.find((x) => x.id === id);
+    if (l && !d.schs.includes(id) && d.lines.length && loadOf([...c.lines.map((x) => x.v), ...loadIn(l)]) === 'mixed') return void blockedDialog(`Can't add ${id}`, `${id} has ${loadOf(loadIn(l)) === 'loose' ? 'loose' : 'bagged'} items and this truck has ${loose ? 'loose' : 'bagged'} items. ${NO_MIX}`);
+    setD(toggleSchedule(d, id));
+  };
+  const schText = (l: (typeof schs)[number]) => `${l.id}${loadOf(loadIn(l)) === 'loose' ? ' (loose)' : ''} · ${l.sauda || 'no sauda'} · ${dt(l.date)} · ${l.status}`;
   return (
     <>
       <div>
@@ -338,7 +351,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             <label>Party *<Combo noun="party" label="Party" value={d.party} disabled={locked} options={pOpts} onChange={(v) => setD(forParty(v))} /></label>
             <label className="w2">Loading schedules (one or more)<Combo noun="schedule" label="Loading schedules" value="" multi={d.schs} disabled={locked}
               placeholder="None, enter directly" options={schs.map((l) => ({ v: l.id, t: schText(l) }))}
-              onChange={(v) => setD(toggleSchedule(d, v))} /></label>
+              onChange={pickSch} /></label>
             <label>Sauda *<Combo noun="sauda" label="Sauda" value={c.sds.length > 1 ? '' : d.sauda} placeholder={c.sds.length > 1 ? c.sds.map((s) => s.id).join(', ') : 'Select sauda'} disabled={locked || picked.some((l) => !!l.sauda)}
               options={S.saudas.filter((s) => s.party === d.party && (s.status === 'Open' || s.id === d.sauda)).map((s) => ({ v: s.id, t: s.id }))}
               onChange={(v) => set({ sauda: v, lines: d.lines.map((l) => (l.from ? l : { ...l, sd: v })) })} /></label>
@@ -352,8 +365,8 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
             <label>Created by<input disabled value={d.maker || myName()} title="Filled from the login" /></label>
           </div>
           <div className="facts" style={{ marginTop: 12 }}>
-            <div><span className="note">Items weight</span><b>{f2(tot(itm).wt)} qtl</b><span className="note">{f0(tot(itm).bags)} bags</span></div>
-            <div><span className="note">Samples weight</span><b>{f2(tot(smpL).wt)} qtl</b><span className="note">{f0(tot(smpL).bags)} bags</span></div>
+            <div><span className="note">Items weight</span><b>{f2(tot(itm).wt)} qtl</b><span className="note">{loose ? 'loose' : `${f0(tot(itm).bags)} bags`}</span></div>
+            <div><span className="note">Samples weight</span><b>{f2(tot(smpL).wt)} qtl</b><span className="note">{loose ? 'loose' : `${f0(tot(smpL).bags)} bags`}</span></div>
             <div><span className="note">Total weight</span><b>{f2(c.totWt)} qtl</b><span className="note">{f2(c.totWt / 10)} t, used as the truck weight in Freight</span></div>
           </div>
           <div className="note" style={{ marginTop: 10 }}>
@@ -422,75 +435,77 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
         </section>
         <section className="card">
           <h3 className="ih"><Icon n="products" />Item-wise details</h3>
-          <p className="note">Scheduled bags come from the loading schedule; enter the actual bags loaded. Maida Loose in tons. The sauda rate can be changed here if needed.</p>
+          <p className="note">{loose ? 'Scheduled quintals come from the loading schedule; enter the actual quintals loaded.' : 'Scheduled bags come from the loading schedule; enter the actual bags loaded.'} The sauda rate can be changed here if needed.{load && load !== 'mixed' ? ` This truck has ${loose ? 'loose' : 'bagged'} items, so only ${loose ? 'loose' : 'bagged'} items can be added.` : ''}</p>
+          {load === 'mixed' ? <div className="alert">{NO_MIX} Remove one kind to save.</div> : null}
           <div className="scroll">
             <table className="stack">
-              <thead><tr><th>Item (variant)</th><th className="n">Bag weight (qtl)</th><th className="n">Scheduled (bags)</th><th className="n">Actual (bags)</th><th className="n">Sauda rate (₹)</th>
-                <th className="n">Katte (₹)</th><th className="n">Rate/unit (₹)</th><th className="n">Rate + GST (₹)</th><th className="n">Freight/bag (₹)</th><th className="n">Net rate (₹)</th><th className="n">Amount (₹)</th><th></th></tr></thead>
+              <thead><tr><th>Item (variant)</th>{loose ? null : <th className="n">Bag weight (qtl)</th>}<th className="n">Scheduled ({loose ? 'quintal' : 'bags'})</th><th className="n">Actual ({loose ? 'quintal' : 'bags'})</th><th className="n">Sauda rate (₹)</th>
+                {loose ? null : <th className="n">Katte (₹)</th>}<th className="n">Rate/{loose ? 'quintal' : 'unit'} (₹)</th><th className="n">Rate + GST (₹)</th><th className="n">Freight/{loose ? 'quintal' : 'bag'} (₹)</th><th className="n">Net rate (₹)</th><th className="n">Amount (₹)</th><th></th></tr></thead>
               <tbody>
                 {c.lines.map((l, i) => {
                   if (l.smp) return null;
                   const df = l.sch ? ((+l.act - l.sch) / l.sch) * 100 : 0;
-                  const below = [l.v.unit === 'ton' ? 'in tons' : '', l.sch && df ? `${df > 0 ? '+' : ''}${f0(df)}%` : ''].filter(Boolean).join(' · ');
+                  const ton = l.v.unit === 'ton', show = (q: number | string) => (ton ? tonToQtl(q) : q);
+                  const below = [ton ? `${loose ? '' : 'qtl · '}${f2(l.act)} t` : '', l.sch && df ? `${df > 0 ? '+' : ''}${f0(df)}%` : ''].filter(Boolean).join(' · ');
                   return (
                     <tr key={i} className={edited(l) ? 'edrow' : undefined}>
                       <td>{l.v.name}{l.eds?.length ? <> <button type="button" className="tagbtn" title="See the edit history of this line" onClick={() => editsDialog(l.v.name, l.eds!)}><Tag t={edTimes(l.eds.length)} c="a" /></button></> : null}{multi ? <span className="note"> · {l.sx?.id || d.sauda}</span> : null}{!l.si && l.sx ? <> <Tag t="Not in sauda" c="w" /></> : null}</td>
-                      <td className="n">{l.v.qtl}</td>
-                      <td className="n"><span className="fld">{l.sch ?? '—'}{l.v.unit === 'ton' && l.sch != null ? <span className="below">in tons</span> : null}</span></td>
-                      <td className="n"><span className="fld"><input className="num" type="number" inputMode="decimal" min={0} aria-label="Actual" value={l.act} onChange={(e) => setLine(i, { act: num(e.target.value) })}
-                        onBlur={() => { const what = `Actual bags ${l.act || 0}${l.sch != null ? ` (scheduled ${l.sch})` : ''}`; if ((l.sch == null || +l.act !== +l.sch) && l.eds?.[l.eds.length - 1]?.t !== what) logLine(i, what); }} />
+                      {loose ? null : <td className="n">{ton ? '' : l.v.qtl}</td>}
+                      <td className="n"><span className="fld">{l.sch == null ? '—' : show(l.sch)}{ton && !loose && l.sch != null ? <span className="below">qtl</span> : null}</span></td>
+                      <td className="n"><span className="fld"><input className="num" type="number" inputMode="decimal" min={0} aria-label="Actual" value={show(l.act)} onChange={(e) => setLine(i, { act: ton ? qtlToTon(e.target.value) : num(e.target.value) })}
+                        onBlur={() => { const what = `Actual ${ton ? 'qtl' : 'bags'} ${show(l.act) || 0}${l.sch != null ? ` (scheduled ${show(l.sch)})` : ''}`; if ((l.sch == null || +l.act !== +l.sch) && l.eds?.[l.eds.length - 1]?.t !== what) logLine(i, what); }} />
                         {below ? <span className={'below' + (Math.abs(df) > 5 ? ' warn' : '')}>{below}</span> : null}</span></td>
                       <td className="n"><span className="fld"><NumIn className="num" aria-label="Sauda rate" value={l.ov !== '' ? l.ov : l.base}
                         onCommit={(v) => { const ov = v === '' || (l.si && +v === +l.si.rate) ? '' : +v; if (+(ov === '' ? l.si?.rate || 0 : ov) !== +l.base) logLine(i, `Sauda rate ₹${f2(l.base)} → ₹${f2(ov === '' ? l.si?.rate || 0 : ov)}`, { ov }); else setLine(i, { ov }); }} />
                         {l.ov !== '' ? <span className="below edited">edited</span> : l.si ? <span className="below">{BASIS[l.basis]?.[0]}</span> : null}</span></td>
-                      <td className="n">{l.katte ? <span className="fld">{f2(l.katte)}{l.v.packs ? <span className="below">{l.v.packs} packs</span> : null}</span> : ''}</td>
-                      <td className="n">{f3(l.rpu)}</td><td className="n">{l.rg != null ? f3(l.rg) : ''}</td>
-                      <td className="n">{f3(l.fpb)}</td><td className="n"><b>{f3(l.net)}</b></td><td className="n">{f2(l.amt)}</td>
+                      {loose ? null : <td className="n">{l.katte ? <span className="fld">{f2(l.katte)}{l.v.packs ? <span className="below">{l.v.packs} packs</span> : null}</span> : ''}</td>}
+                      <td className="n">{f3(l.rpu / per(l))}</td><td className="n">{l.rg != null ? f3(l.rg / per(l)) : ''}</td>
+                      <td className="n">{f3(l.fpb / per(l))}</td><td className="n"><b>{f3(l.net / per(l))}</b></td><td className="n">{f2(l.amt)}</td>
                       <td><button className="sm ghost" aria-label="Remove item" onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
                     </tr>
                   );
                 })}
-                <tr className="total"><td data-l=""><b>Total</b></td><td></td><td className="n">{f0(itm.reduce((a, l) => a + (+(l.sch ?? 0) || 0), 0))}</td><td className="n"><b>{f0(tot(itm).bags)}</b></td>
-                  <td colSpan={6} className="n" data-l="Total weight"><span className="wide-only">Total weight </span><b>{f2(tot(itm).wt)} qtl</b> ({f2(tot(itm).wt / 10)} t)</td><td className="n"><b>{f2(tot(itm).amt)}</b></td><td></td></tr>
+                <tr className="total"><td data-l=""><b>Total</b></td>{loose ? null : <td></td>}<td className="n">{f0(itm.reduce((a, l) => a + (loose ? +tonToQtl(l.sch ?? 0) : l.v.unit === 'bag' ? +(l.sch ?? 0) || 0 : 0), 0))}</td><td className="n"><b>{f0(loose ? tot(itm).wt : tot(itm).bags)}</b></td>
+                  <td colSpan={loose ? 5 : 6} className="n" data-l="Total weight"><span className="wide-only">Total weight </span><b>{f2(tot(itm).wt)} qtl</b> ({f2(tot(itm).wt / 10)} t)</td><td className="n"><b>{f2(tot(itm).amt)}</b></td><td></td></tr>
               </tbody>
             </table>
           </div>
           <div className="addrow">
-            <Combo noun="variant" label="Item to add" value={addV} options={S.variants.map((v) => ({ v: v.id, t: v.name }))} onChange={setAddV} style={{ maxWidth: 260 }} />
-            <button className="sm ghost" onClick={() => addV && set({ lines: [...d.lines, { v: addV, sch: null, act: 0, ov: '', sd: d.sauda }] })}><Icon n="plus" />Add item</button>
+            <Combo noun="variant" label="Item to add" value={addPick} options={canAdd} onChange={setAddV} style={{ maxWidth: 260 }} />
+            <button className="sm ghost" onClick={() => addPick && set({ lines: [...d.lines, { v: addPick, sch: null, act: 0, ov: '', sd: d.sauda }] })}><Icon n="plus" />Add item</button>
           </div>
           <p className="note" style={{ marginTop: 12 }}>Services such as Grinding are billed separately, in Service summary.</p>
-          <p className="formula">Rate/unit = sauda rate ÷ rate-basis kg × bag kg, then + katte (small packs; a bag of packs adds it per pack). Rate + GST only for taxable items. Per quintal + 1 kg / + 2 kg: rate ÷ 100 × (bag kg + 1 or 2). Freight/bag = freight ÷ loaded weight × bag weight. Net = rate − freight/bag (or + when freight is added). Amount = actual bags × net.</p>
+          <p className="formula">{loose ? 'Rate/quintal = sauda rate ÷ rate-basis kg × 100. Rate + GST only for taxable items. Freight/quintal = freight ÷ loaded weight. Net = rate − freight/quintal. Amount = actual quintals × net.' : 'Rate/unit = sauda rate ÷ rate-basis kg × bag kg, then + katte (small packs; a bag of packs adds it per pack). Rate + GST only for taxable items. Per quintal + 1 kg / + 2 kg: rate ÷ 100 × (bag kg + 1 or 2). Freight/bag = freight ÷ loaded weight × bag weight. Net = rate − freight/bag (or + when freight is added). Amount = actual bags × net.'}</p>
         </section>
         <section className="card">
           <h3 className="ih"><Icon n="bag" />Sample items</h3>
-          <p className="note">Samples sent with this truck. Each has its own quantity and rate (₹ a bag / pack, typed in). They are added to the bill but do not reduce the sauda balance.</p>
+          <p className="note">Samples sent with this truck. Each has its own quantity and rate (₹ a {loose ? 'quintal' : 'bag / pack'}, typed in). They are added to the bill but do not reduce the sauda balance.</p>
           {smpL.length ? (
             <div className="scroll">
               <table className="stack">
-                <thead><tr><th>Sample item (variant)</th><th className="n">Bag weight (qtl)</th><th className="n">Quantity (bags / packs)</th><th className="n">Rate (₹ a bag / pack)</th>
-                  <th className="n">Rate + GST (₹)</th><th className="n">Freight/bag (₹)</th><th className="n">Net rate (₹)</th><th className="n">Amount (₹)</th><th></th></tr></thead>
+                <thead><tr><th>Sample item (variant)</th>{loose ? null : <th className="n">Bag weight (qtl)</th>}<th className="n">Quantity ({loose ? 'quintal' : 'bags / packs'})</th><th className="n">Rate (₹ a {loose ? 'quintal' : 'bag / pack'})</th>
+                  <th className="n">Rate + GST (₹)</th><th className="n">Freight/{loose ? 'quintal' : 'bag'} (₹)</th><th className="n">Net rate (₹)</th><th className="n">Amount (₹)</th><th></th></tr></thead>
                 <tbody>
                   {c.lines.map((l, i) => (!l.smp ? null : (
                     <tr key={i}>
                       <td>{l.v.name}</td>
-                      <td className="n">{l.v.qtl}</td>
-                      <td className="n"><input className="num" type="number" inputMode="decimal" aria-label="Sample quantity" min={0} value={l.act} onChange={(e) => setLine(i, { act: num(e.target.value) })} /></td>
-                      <td className="n"><NumIn className="num" aria-label="Sample rate" value={l.ov} onCommit={(v) => setLine(i, { ov: v })} /></td>
-                      <td className="n">{l.rg != null ? f3(l.rg) : ''}</td>
-                      <td className="n">{f3(l.fpb)}</td><td className="n"><b>{f3(l.net)}</b></td><td className="n">{f2(l.amt)}</td>
+                      {loose ? null : <td className="n">{l.v.unit === 'ton' ? 'loose, qtl' : l.v.qtl}</td>}
+                      <td className="n"><input className="num" type="number" inputMode="decimal" aria-label="Sample quantity" min={0} value={l.v.unit === 'ton' ? tonToQtl(l.act) : l.act} onChange={(e) => setLine(i, { act: l.v.unit === 'ton' ? qtlToTon(e.target.value) : num(e.target.value) })} /></td>
+                      <td className="n"><NumIn className="num" aria-label="Sample rate" value={l.ov === '' ? '' : r2(+l.ov / per(l))} onCommit={(v) => setLine(i, { ov: v === '' ? '' : r2(+v * per(l)) })} /></td>
+                      <td className="n">{l.rg != null ? f3(l.rg / per(l)) : ''}</td>
+                      <td className="n">{f3(l.fpb / per(l))}</td><td className="n"><b>{f3(l.net / per(l))}</b></td><td className="n">{f2(l.amt)}</td>
                       <td><button className="sm ghost" aria-label="Remove sample" onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })}><Icon n="trash" />Remove</button></td>
                     </tr>
                   )))}
-                  <tr className="total"><td data-l=""><b>Total</b></td><td></td><td className="n"><b>{f0(tot(smpL).bags)}</b></td>
+                  <tr className="total"><td data-l=""><b>Total</b></td>{loose ? null : <td></td>}<td className="n"><b>{f0(loose ? tot(smpL).wt : tot(smpL).bags)}</b></td>
                     <td colSpan={4} className="n" data-l="Total weight"><span className="wide-only">Total weight </span><b>{f2(tot(smpL).wt)} qtl</b></td><td className="n"><b>{f2(tot(smpL).amt)}</b></td><td></td></tr>
                 </tbody>
               </table>
             </div>
           ) : <p className="note" style={{ margin: 0 }}>No samples in this truck.</p>}
           <div className="addrow">
-            <Combo noun="variant" label="Sample item to add" value={addSm} options={S.variants.map((v) => ({ v: v.id, t: v.name }))} onChange={setAddSm} style={{ maxWidth: 260 }} />
-            <button className="sm ghost" onClick={() => addSm && set({ lines: [...d.lines, { v: addSm, sch: null, act: '', ov: '', sd: d.sauda, smp: true }] })}><Icon n="plus" />Add sample</button>
+            <Combo noun="variant" label="Sample item to add" value={smPick} options={canAdd} onChange={setAddSm} style={{ maxWidth: 260 }} />
+            <button className="sm ghost" onClick={() => smPick && set({ lines: [...d.lines, { v: smPick, sch: null, act: '', ov: '', sd: d.sauda, smp: true }] })}><Icon n="plus" />Add sample</button>
           </div>
         </section>
         <section className="card sum">
@@ -539,7 +554,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
         </section>
       </div>
       <div className="pfoot">
-        <span className="note pnote">{fixing ? 'Saving updates this dispatch.' : 'Create deducts the loaded bags from the sauda. A draft changes nothing.'}</span>
+        <span className="note pnote">{fixing ? 'Saving updates this dispatch.' : 'Create deducts the loaded quantity from the sauda. A draft changes nothing.'}</span>
         <button className="ghost" onClick={close}>Cancel</button>
         {fixing ? null : <button className="ghost" onClick={() => save('Draft')}><Icon n="save" />Save as draft</button>}
         <button onClick={() => save('Final')}>{fixing ? 'Save changes' : 'Create Dispatch'}</button>
@@ -581,14 +596,14 @@ export function DispatchView({ id }: { id: string }) {
           </>
         )}
       </PageHead>
-      {gone ? <div className="alert noprint" style={{ marginBottom: 18 }}>Cancelled on {dt(x.cancelled?.at)} by {x.cancelled?.by}: {x.cancelled?.why}. Its bags have gone back to the sauda.</div> : null}
+      {gone ? <div className="alert noprint" style={{ marginBottom: 18 }}>Cancelled on {dt(x.cancelled?.at)} by {x.cancelled?.by}: {x.cancelled?.why}. Its quantity has gone back to the sauda.</div> : null}
       {draft ? <div className="alert a noprint" style={{ marginBottom: 18 }}>This is a draft: it has not been deducted from any sauda. Continue it and click Create Dispatch to make it final.</div> : null}
       <div className="card noprint"><h3 className="ih"><Icon n="dispatch" />Dispatch details</h3>
         <DL rows={[
           ['Dispatch', <b>{x.id}</b>], ['Status', stateTag(x)], ['Dispatch date', dt(x.date)], ['Party', C(x.party).name], ['Bill to', C(d.billTo).name],
-          ['Ship to', d.shipTo === 'SAME' ? 'Same as bill to' : C(d.shipTo).name], ['Truck', x.truck || '—'], ['Sauda', <SaudaIds ids={x.sauda} />], ['Schedule', <RecIds ids={x.sch || ''} page="schedule-view" />],
+          ['Ship to', d.shipTo === 'SAME' ? 'Same as bill to' : C(d.shipTo).name], ['Truck', x.truck || '—'], ['Sauda', <SaudaIds ids={x.sauda} />], ['Sauda date', saudaDates(x.sauda) || '—'], ['Schedule', <RecIds ids={x.sch || ''} page="schedule-view" />],
                     ['Driver', [d.driver, d.driverPh].filter(Boolean).join(' · ') || '—'],
-          ['Bags', f0(x.bags)], ['Weight (qtl)', f2(x.weight)], ['Freight deducted (₹)', f2(c.toPay)], ['Freight added (₹)', c.frAdd ? f2(c.frAdd) : '—'], ['Amount to receive (₹)', <b>{f2(c.receive)}</b>],
+          ...(loadOf(c.lines.map((l) => l.v)) === 'loose' ? [] : [['Bags', f0(x.bags)] as [string, string]]), ['Weight (qtl)', f2(x.weight)], ['Freight deducted (₹)', f2(c.toPay)], ['Freight added (₹)', c.frAdd ? f2(c.frAdd) : '—'], ['Amount to receive (₹)', <b>{f2(c.receive)}</b>],
           ['Cash discount (₹)', c.cdPct ? `${f2(c.cd)} (${c.cdPct}% in ${c.cdDays || '—'} days)` : '—'],
           ['Verification', d.checker ? <><Tag t="Checked" c="o" /> <span className="note">by {d.checker}</span></> : <Tag t="Unchecked" c="a" />],
           ['Created by', d.maker || '—'],
@@ -613,27 +628,30 @@ export function DispatchView({ id }: { id: string }) {
 function BillSheet({ x }: { x: Dispatch }) {
   const d = x.draft, c = calc(d), p = C(d.billTo || d.party);
   const rows = billRows(c);
+  /* loose: no bag weight and no number of bags, the quantity is in quintals */
+  const loose = rows.length > 0 && rows.every((r) => r.unit === 'ton'), w = loose ? 5 : 7;
   return (
     <div className="bill billprint">
       <div className="bill-h">{senderOf(d) ? <b>{senderOf(d)}</b> : null}<b>{p.name.toUpperCase()}</b></div>
       <table>
         <tbody>
-          <tr><td><b>DATE</b></td><td colSpan={3}>{dt(d.date).replace(/-/g, '.')}</td><td><b>DISPATCH</b></td><td colSpan={2}>{x.id}</td></tr>
-          <tr><td><b>TRUCK</b></td><td colSpan={3}>{d.truck || '—'}{d.driver || d.driverPh ? ` · driver ${[d.driver, d.driverPh].filter(Boolean).join(', ')}` : ''}</td><td><b>SAUDA</b></td><td colSpan={2}>{c.sds.map((s) => s.id).join(', ') || '—'}</td></tr>
-          <tr className="bh"><td>ITEM</td><td className="n">KG</td><td className="n">KATTA</td><td className="n">SAUDA</td><td className="n">KATTE @</td><td className="n">RATE</td><td className="n">TOTAL</td></tr>
+          <tr><td><b>DATE</b></td><td colSpan={w - 4}>{dt(d.date).replace(/-/g, '.')}</td><td><b>DISPATCH</b></td><td colSpan={2}>{x.id}</td></tr>
+          <tr><td><b>TRUCK</b></td><td colSpan={w - 4}>{d.truck || '—'}{d.driver || d.driverPh ? ` · driver ${[d.driver, d.driverPh].filter(Boolean).join(', ')}` : ''}</td><td><b>SAUDA</b></td><td colSpan={2}>{c.sds.map((s) => s.id).join(', ') || '—'}</td></tr>
+          <tr><td></td><td colSpan={w - 4}></td><td><b>SAUDA DATE</b></td><td colSpan={2}>{c.sds.map((s) => dt(s.date).replace(/-/g, '.')).join(', ') || '—'}</td></tr>
+          <tr className="bh"><td>ITEM</td>{loose ? <td className="n">QUINTAL</td> : <><td className="n">KG</td><td className="n">KATTA</td></>}<td className="n">SAUDA</td>{loose ? null : <td className="n">KATTE @</td>}<td className="n">{loose ? 'RATE / QTL' : 'RATE'}</td><td className="n">TOTAL</td></tr>
           {rows.map((r, i) => (
-            <tr key={i}><td>{r.item}</td><td className="n">{f2(r.kg)}</td><td className="n">{f0(r.katta)}</td><td className="n">{r.sauda ? f0(r.sauda) : '—'}</td>
-              <td className="n">{f2(r.katte)}</td><td className="n">{f3(r.rate)}</td><td className="n">{f2(r.total)}</td></tr>
+            <tr key={i}><td>{r.item}</td>{loose ? <td className="n">{f2(r.qtl)}</td> : <><td className="n">{r.unit === 'ton' ? '' : f2(r.kg)}</td><td className="n">{r.unit === 'ton' ? `${f2(r.qtl)} qtl` : f0(r.katta)}</td></>}<td className="n">{r.sauda ? f0(r.sauda) : '—'}</td>
+              {loose ? null : <td className="n">{f2(r.katte)}</td>}<td className="n">{f3(r.rate)}</td><td className="n">{f2(r.total)}</td></tr>
           ))}
-          <tr className="bt"><td colSpan={5}></td><td><b>TOTAL</b></td><td className="n"><b>{f2(c.sub)}</b></td></tr>
-          <tr><td colSpan={5}></td><td>CD {c.cdPct || 0}%</td><td className="n">{f2(c.cd)}</td></tr>
-          <tr><td colSpan={5}></td><td>TAX INVOICE {d.gst}%</td><td className="n">{f2(c.gstAmt)}</td></tr>
-          {c.toPay ? <tr><td colSpan={5}></td><td>- FREIGHT</td><td className="n">{f2(c.toPay)}</td></tr> : null}
-          {c.frAdd ? <tr><td colSpan={5}></td><td>+ FREIGHT</td><td className="n">{f2(c.frAdd)}</td></tr> : null}
-          {+d.tcs ? <tr><td colSpan={5}></td><td>TCS</td><td className="n">{f2(d.tcs)}</td></tr> : null}
-          {+d.other ? <tr><td colSpan={5}></td><td>OTHER</td><td className="n">{f2(d.other)}</td></tr> : null}
-          <tr><td colSpan={5}></td><td>Round Off</td><td className="n">{f2(c.recRound)}</td></tr>
-          <tr className="bt big"><td colSpan={5}></td><td><b>Amount To Rec</b></td><td className="n"><b>{f2(c.receive)}</b></td></tr>
+          <tr className="bt"><td colSpan={w - 2}></td><td><b>TOTAL</b></td><td className="n"><b>{f2(c.sub)}</b></td></tr>
+          <tr><td colSpan={w - 2}></td><td>CD {c.cdPct || 0}%</td><td className="n">{f2(c.cd)}</td></tr>
+          <tr><td colSpan={w - 2}></td><td>TAX INVOICE {d.gst}%</td><td className="n">{f2(c.gstAmt)}</td></tr>
+          {c.toPay ? <tr><td colSpan={w - 2}></td><td>- FREIGHT</td><td className="n">{f2(c.toPay)}</td></tr> : null}
+          {c.frAdd ? <tr><td colSpan={w - 2}></td><td>+ FREIGHT</td><td className="n">{f2(c.frAdd)}</td></tr> : null}
+          {+d.tcs ? <tr><td colSpan={w - 2}></td><td>TCS</td><td className="n">{f2(d.tcs)}</td></tr> : null}
+          {+d.other ? <tr><td colSpan={w - 2}></td><td>OTHER</td><td className="n">{f2(d.other)}</td></tr> : null}
+          <tr><td colSpan={w - 2}></td><td>Round Off</td><td className="n">{f2(c.recRound)}</td></tr>
+          <tr className="bt big"><td colSpan={w - 2}></td><td><b>Amount To Rec</b></td><td className="n"><b>{f2(c.receive)}</b></td></tr>
         </tbody>
       </table>
     </div>
@@ -643,6 +661,9 @@ function BillSheet({ x }: { x: Dispatch }) {
 function Sheet({ x }: { x: Dispatch }) {
   const d = x.draft, c = calc(d), p = C(d.party);
   const itmS = c.lines.filter((l) => !l.smp), smpS = c.lines.filter((l) => l.smp);
+  const loose = loadOf(c.lines.map((l) => l.v)) === 'loose';
+  /* quantity cells: bag weight and bags; a loose item only its quintals */
+  const qty = (l: CLine) => loose ? <td className="n">{f2(l.wt)}</td> : l.v.unit === 'ton' ? <><td></td><td className="n">{f2(l.wt)} qtl</td></> : <><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td></>;
   const k10 = p.katte?.['0.1'] ?? V('V2').katte, k5 = p.katte?.['0.05'] ?? V('V14').katte;
   return (
     <div className="sheet">
@@ -655,30 +676,31 @@ function Sheet({ x }: { x: Dispatch }) {
           <td><b>Broker</b></td><td colSpan={4}>{[...new Set(c.sds.map((s) => B(s.broker).name || 'Direct'))].join(', ')}</td></tr>
       </tbody></table>
       <table style={{ marginTop: 8 }}>
-        <thead><tr><th>Particulars</th><th>Bag weight</th><th>Katte</th><th>Sauda rate</th><th>Rate / unit</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead>
+        <thead><tr><th>Particulars</th>{loose ? <th>Quintal</th> : <><th>Bag weight</th><th>Katte</th></>}<th>Sauda rate</th><th>Rate / {loose ? 'quintal' : 'unit'}</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead>
         <tbody>
           {c.lines.filter((l) => !l.smp).map((l, i) => (
-            <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{l.v.name}{c.sds.length > 1 ? ` (${l.sx?.id || d.sauda})` : ''}<EdTag l={l} /></td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f2(l.base)}</td><td className="n">{f3(l.rpu)}</td>
-              <td className="n">{l.rg != null ? f3(l.rg) : ''}</td><td className="n">{f3(l.fpb)}</td><td className="n">{f3(l.net)}</td><td className="n">{f2(l.amt)}</td></tr>
+            <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{l.v.name}{c.sds.length > 1 ? ` (${l.sx?.id || d.sauda})` : ''}<EdTag l={l} /></td>{qty(l)}<td className="n">{f2(l.base)}</td><td className="n">{f3(l.rpu / per(l))}</td>
+              <td className="n">{l.rg != null ? f3(l.rg / per(l)) : ''}</td><td className="n">{f3(l.fpb / per(l))}</td><td className="n">{f3(l.net / per(l))}</td><td className="n">{f2(l.amt)}</td></tr>
           ))}
-          {c.svc.map((s, i) => <tr key={'s' + i}><td>{P(s.p).name} (service)</td><td colSpan={7}></td><td className="n">{f2(s.amt)}</td></tr>)}
-          <tr><td><b>Total weight</b></td><td className="n"><b>{f2(tot(itmS).wt)}</b></td><td className="n">{f0(tot(itmS).bags)}</td><td colSpan={5}></td><td className="n"><b>{f2(tot(itmS).amt + c.svc.reduce((a, s) => a + s.amt, 0))}</b></td></tr>
+          {c.svc.map((s, i) => <tr key={'s' + i}><td>{P(s.p).name} (service)</td><td colSpan={loose ? 6 : 7}></td><td className="n">{f2(s.amt)}</td></tr>)}
+          <tr><td><b>Total weight</b></td><td className="n"><b>{f2(tot(itmS).wt)}</b></td>{loose ? null : <td className="n">{f0(tot(itmS).bags)}</td>}<td colSpan={5}></td><td className="n"><b>{f2(tot(itmS).amt + c.svc.reduce((a, s) => a + s.amt, 0))}</b></td></tr>
         </tbody>
       </table>
       {smpS.length ? (
         <table style={{ marginTop: 8 }}>
-          <thead><tr><th>Sample items</th><th>Bag weight</th><th>Quantity</th><th>Rate</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead>
+          <thead><tr><th>Sample items</th>{loose ? <th>Quintal</th> : <><th>Bag weight</th><th>Quantity</th></>}<th>Rate</th><th>Rate with GST</th><th>Freight to pay</th><th>Net rate</th><th>Amount</th></tr></thead>
           <tbody>
             {smpS.map((l, i) => (
-              <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{l.v.name}<EdTag l={l} /></td><td className="n">{f2(l.v.qtl)}</td><td className="n">{f2(l.act)}</td><td className="n">{f3(l.rpu)}</td>
-                <td className="n">{l.rg != null ? f3(l.rg) : ''}</td><td className="n">{f3(l.fpb)}</td><td className="n">{f3(l.net)}</td><td className="n">{f2(l.amt)}</td></tr>
+              <tr key={i} className={isEdited(l) ? 'edrow' : undefined}><td>{l.v.name}<EdTag l={l} /></td>{qty(l)}<td className="n">{f3(l.rpu / per(l))}</td>
+                <td className="n">{l.rg != null ? f3(l.rg / per(l)) : ''}</td><td className="n">{f3(l.fpb / per(l))}</td><td className="n">{f3(l.net / per(l))}</td><td className="n">{f2(l.amt)}</td></tr>
             ))}
-            <tr><td><b>Total weight</b></td><td className="n"><b>{f2(tot(smpS).wt)}</b></td><td className="n">{f0(tot(smpS).bags)}</td><td colSpan={4}></td><td className="n"><b>{f2(tot(smpS).amt)}</b></td></tr>
+            <tr><td><b>Total weight</b></td><td className="n"><b>{f2(tot(smpS).wt)}</b></td>{loose ? null : <td className="n">{f0(tot(smpS).bags)}</td>}<td colSpan={4}></td><td className="n"><b>{f2(tot(smpS).amt)}</b></td></tr>
           </tbody>
         </table>
       ) : null}
       <table style={{ marginTop: 8 }}><tbody>
-        <tr><td><b>Sauda no.</b></td><td>{x.sauda}</td><td><b>Total amount</b></td><td className="n">{f2(c.gross)}</td><td><b>Total</b></td><td className="n">{f2(c.total)}</td></tr>
+        <tr><td><b>Sauda no.</b></td><td>{x.sauda}</td><td><b>Sauda date</b></td><td>{saudaDates(x.sauda)}</td><td></td><td></td></tr>
+        <tr><td></td><td></td><td><b>Total amount</b></td><td className="n">{f2(c.gross)}</td><td><b>Total</b></td><td className="n">{f2(c.total)}</td></tr>
         <tr><td><b>WhatsApp</b></td><td>{waSentText(x) || '—'}</td><td><b>Freight to be deducted</b></td><td className="n">{f2(c.toPay)}</td><td><b>Freight to be added</b></td><td className="n">{f2(c.frAdd)}</td></tr>
         <tr><td></td><td></td><td></td><td></td><td><b>TCS / Other</b></td><td className="n">{f2(d.tcs)} / {f2(d.other)}</td></tr>
         <tr><td></td><td></td><td><b>Bill amount</b></td><td className="n"><b>{f2(c.bill)}</b></td><td><b>Round off · Grand total</b></td><td className="n">{f2(c.round)} · <b>{f2(c.grand)}</b></td></tr>

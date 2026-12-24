@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { commit, S, useStore } from '../data/store';
 import { C, calc, partyOpts, pName } from '../data/logic';
-import { altQty, billsOf, coState, hsnRows, inWords, KIND, makeBills, partyLine, partyPin, planBills, qtyTotal, stateCode, type BillOpts, type LooseUnit } from '../data/billing';
-import type { Bill, Dispatch } from '../data/types';
+import { altQty, billsOf, billsOfSvc, coState, hsnRows, inWords, KIND, makeBills, partyLine, partyPin, planBills, qtyTotal, shownLine, srcOfDispatch, srcOfService, stateCode, type BillOpts, type BillSrc } from '../data/billing';
+import type { Bill, Dispatch, ServiceBill } from '../data/types';
 import { dt, f2, f0, today } from '../lib/format';
 import { can, go, goBack, may } from '../lib/router';
 import { getMe } from '../data/me';
@@ -13,7 +13,7 @@ import { BackBtn } from '../ui/Back';
 import { confirmDialog, formDialog, Icon, openDialog, PageHead, toast } from '../ui/kit';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
-/* Billing happens after the dispatch summary: a final dispatch becomes a Tax Invoice (taxable items) and / or a
+/* Billing happens after the dispatch summary: a final dispatch (or a service bill) becomes a Tax Invoice (taxable items) and / or a
    Bill of Supply (non-taxable items), each numbered from the picked company's own series. */
 const PAY = ['RTGS/NEFT', 'RTGS', 'NEFT', 'Cheque', 'Cash', 'UPI', 'Credit'];
 const dotDate = (s: string) => dt(s).replace(/-/g, '.');
@@ -81,12 +81,10 @@ const numbersDialog = (b: Bill) => formDialog({
   },
 });
 
-function BillingForm({ x, close }: { x: Dispatch; close: () => void }) {
-  const d = x.draft, billTo = d.billTo || d.party;
-  const shipTo = !d.shipTo || d.shipTo === 'SAME' ? billTo : d.shipTo;
-  const hasLoose = calc(d).lines.some((l) => l.v.unit === 'ton' && +l.act > 0);
+function BillingForm({ x, close }: { x: BillSrc; close: () => void }) {
+  const { billTo, shipTo } = x, svc = !!x.svc;
   const [reg, setReg] = useState(true);
-  const [o, setO] = useState<BillOpts>({ loose: 'Ton', pinFrom: S.companies[0]?.pin || pinIn(S.companies[0]?.addr), pinTo: partyPin(billTo), pinShip: partyPin(shipTo), km: '',
+  const [o, setO] = useState<BillOpts>({ pinFrom: S.companies[0]?.pin || pinIn(S.companies[0]?.addr), pinTo: partyPin(billTo), pinShip: partyPin(shipTo), km: '',
      company: S.companies[0]?.id || '', date: today(), bilty: '', pay: PAY[0], dest: C(billTo).loc || '', eway: '', showSign: true });
   const set = (p: Partial<BillOpts>) => setO((v) => ({ ...v, ...p }));
   const plan = planBills(x, o);
@@ -97,8 +95,8 @@ function BillingForm({ x, close }: { x: Dispatch; close: () => void }) {
   const go1 = () => {
     if (!co) return toast('Pick the company to bill from', 'err');
     if (!o.date) return toast('Enter the bill date', 'err');
-    if (!o.dest.trim()) return toast('Enter the destination', 'err');
-    if (!plan.length) return toast('Nothing to bill: no bags loaded on this dispatch', 'err');
+    if (!svc && !o.dest.trim()) return toast('Enter the destination', 'err');
+    if (!plan.length) return toast(svc ? 'Nothing to bill on this service bill' : 'Nothing to bill: nothing loaded on this dispatch', 'err');
     if (o.eway.trim() && !/^\d{12}$/.test(o.eway.replace(/\s/g, ''))) return toast('The e-way bill number has 12 digits', 'err');
     if (auto && reg && pinsBad(o, ship)) return toast('Enter the 6-digit PIN codes', 'err');
     const made = makeBills(x, { ...o, eway: o.eway.replace(/\s/g, '') });
@@ -118,13 +116,12 @@ function BillingForm({ x, close }: { x: Dispatch; close: () => void }) {
             {S.companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           <label>Bill date *<input type="date" value={o.date} onChange={(e) => set({ date: e.target.value })} /></label>
           <label>Mode of payment *<select value={o.pay} onChange={(e) => set({ pay: e.target.value })}>{PAY.map((p) => <option key={p}>{p}</option>)}</select></label>
-          <label>Destination *<input value={o.dest} placeholder="e.g. Delhi" onChange={(e) => set({ dest: e.target.value })} /></label>
+          {svc ? null : <><label>Destination *<input value={o.dest} placeholder="e.g. Delhi" onChange={(e) => set({ dest: e.target.value })} /></label>
           <label>Bilty / LR no.<input value={o.bilty} placeholder="Optional" onChange={(e) => set({ bilty: e.target.value })} /></label>
-          <label>Vehicle no.<input disabled value={x.truck} title="From the dispatch" /></label>
-          {tax && !(auto && reg) ? <label>E-way bill no.<input value={o.eway} inputMode="numeric" placeholder={way ? 'Needed: over ₹50,000' : 'Not needed up to ₹50,000'} onChange={(e) => set({ eway: e.target.value })} /></label> : null}
-          {hasLoose ? <label>Loose items in<select value={o.loose} onChange={(e) => set({ loose: e.target.value as LooseUnit })}><option value="Ton">Tonne</option><option value="Qtl">Quintal</option></select></label> : null}
-          <label>PO no.<input disabled value={d.po || '—'} title="From the dispatch" /></label>
-          <label>ASN no.<input disabled value={d.asn || '—'} title="From the dispatch" /></label>
+          <label>Vehicle no.<input disabled value={x.vehicle} title="From the dispatch" /></label></>}
+          {tax && !svc && !(auto && reg) ? <label>E-way bill no.<input value={o.eway} inputMode="numeric" placeholder={way ? 'Needed: over ₹50,000' : 'Not needed up to ₹50,000'} onChange={(e) => set({ eway: e.target.value })} /></label> : null}
+          {svc ? null : <><label>PO no.<input disabled value={x.po || '—'} title="From the dispatch" /></label>
+          <label>ASN no.<input disabled value={x.asn || '—'} title="From the dispatch" /></label></>}
           <label className="span2 chk"><input type="checkbox" checked={o.showSign} onChange={(e) => set({ showSign: e.target.checked })} />Show the signature (if the company has one)</label>
           {auto ? <label className="span2 chk"><input type="checkbox" checked={reg} onChange={(e) => setReg(e.target.checked)} />Get the IRN, QR code{way ? ' and e-way bill' : ''} from the government portal now</label> : null}
           {auto && reg ? <PinFields v={o} set={set} ship={ship} way={way} /> : null}
@@ -137,7 +134,7 @@ function BillingForm({ x, close }: { x: Dispatch; close: () => void }) {
             <b>₹{f2(b.total)}</b>
           </div>
         )) : null}
-        <p className="note">Rates are after the freight to pay, before GST. Freight, CD, broker and driver are not printed.</p>
+        <p className="note">{svc ? 'Services with GST go on a Tax Invoice, those without on a Bill of Supply. The numbers continue the same series as the dispatch bills.' : 'Rates are after the freight to pay, before GST. Freight, CD, broker and driver are not printed.'}</p>
       </div>
       <div className="dlg-foot"><button className="ghost" onClick={close}>Cancel</button><button disabled={!co} onClick={go1}><Icon n="reports" />Make bill{plan.length > 1 ? 's' : ''}</button></div>
     </>
@@ -147,13 +144,20 @@ function BillingForm({ x, close }: { x: Dispatch; close: () => void }) {
 export const billingDialog = (x: Dispatch) => {
   const ex = billsOf(x.id);
   if (ex.length) return go('bill-view/' + ex[0].id);
-  return openDialog({ title: `Billing · ${x.id}`, desc: `${C(x.draft.billTo || x.party).name} · ${x.truck} · ${dt(x.date)}`, size: 'md', body: (close) => <BillingForm x={x} close={close} /> });
+  return openDialog({ title: `Billing · ${x.id}`, desc: `${C(x.draft.billTo || x.party).name} · ${x.truck} · ${dt(x.date)}`, size: 'md', body: (close) => <BillingForm x={srcOfDispatch(x)} close={close} /> });
+};
+/** Billing from a service bill: a Tax Invoice (services with GST) and / or a Bill of Supply (without) */
+export const svcBillingDialog = (b: ServiceBill) => {
+  const ex = billsOfSvc(b.id);
+  if (ex.length) return go('bill-view/' + ex[0].id);
+  return openDialog({ title: `Billing · ${b.id}`, desc: `${C(b.billTo || b.party).name} · ${dt(b.date)}`, size: 'md', body: (close) => <BillingForm x={srcOfService(b)} close={close} /> });
 };
 
 /* ---------- the bill, in the format of the mill's own Tax Invoice / Bill of Supply ---------- */
 /** a date (and time) as the portal gives it → 20-12-2026 14:05 */
 const stamp = (x?: string) => { const m = /^(\d{4}-\d\d-\d\d)[ T]?(\d\d:\d\d)?/.exec(x || ''); return m ? [dt(m[1]), m[2]].filter(Boolean).join(' ') : x || '—'; };
 function BillDoc({ b }: { b: Bill }) {
+  const lines = b.lines.map(shownLine), svc = !!b.svc;
   const co = b.co, img = S.companies.find((c) => c.id === b.company);
   const buyer = partyLine(b.party), cons = partyLine(b.shipTo);
   const tax = b.kind === 'tax', inter = b.igst > 0 || (!b.cgst && stateCode(co.gstin, co.state) !== buyer.code);
@@ -187,19 +191,20 @@ function BillDoc({ b }: { b: Bill }) {
         </div>
         <div className="bd-right">
           {cell('Invoice No.', b.no)}{cell('Dated', dotDate(b.date))}
-          {cell('e-Way Bill No.', b.eway)}{cell('Mode/Terms of Payment', b.pay)}
+          {svc ? cell('Service Bill No.', b.svc) : cell('e-Way Bill No.', b.eway)}{cell('Mode/Terms of Payment', b.pay)}
+          {svc ? null : <>
           {cell("Buyer's Order No.", b.po)}{cell('ASN No.', b.asn)}
           {cell('Dispatch Doc No.', b.dispatch)}{cell('Destination', b.dest)}
           {cell('Dispatched through', 'Truck')}{cell('Motor Vehicle No.', b.vehicle)}
-          {cell('Bill of Lading/LR-RR No.', [b.bilty, `dt. ${dotDate(b.date)}`].filter(Boolean).join(' '))}{cell('Terms of Delivery', '')}
+          {cell('Bill of Lading/LR-RR No.', [b.bilty, `dt. ${dotDate(b.date)}`].filter(Boolean).join(' '))}{cell('Terms of Delivery', '')}</>}
         </div>
       </div>
       <table className="bd-items">
-        <thead><tr><th>Sl No.</th><th>Description of Goods</th><th>HSN/SAC</th><th className="n">Quantity</th><th className="n">Rate</th><th>per</th><th className="n">Amount</th></tr></thead>
+        <thead><tr><th>Sl No.</th><th>Description of {svc ? 'Services' : 'Goods'}</th><th>HSN/SAC</th><th className="n">Quantity</th><th className="n">Rate</th><th>per</th><th className="n">Amount</th></tr></thead>
         <tbody>
-          {b.lines.map((l, i) => (
+          {lines.map((l, i) => (
             <tr key={i}><td>{i + 1}</td><td><b>{l.name}</b></td><td>{l.hsn}</td>
-              <td className="n"><b>{f0(l.qty)} {l.unit}</b><div className="bd-alt">({altQty(l)})</div></td>
+              <td className="n">{l.unit ? <b>{f0(l.qty)} {l.unit}</b> : null}{altQty(l) ? <div className="bd-alt">({altQty(l)})</div> : null}</td>
               <td className="n">{f2(l.rate)}</td><td>{l.unit}</td><td className="n">{f2(l.amt)}</td></tr>
           ))}
           <tr className="bd-sub"><td colSpan={6}></td><td className="n">{f2(b.taxable)}</td></tr>
@@ -209,7 +214,7 @@ function BillDoc({ b }: { b: Bill }) {
           {b.tcs ? <tr><td colSpan={6} className="r"><b>TCS</b></td><td className="n">{f2(b.tcs)}</td></tr> : null}
           {b.other ? <tr><td colSpan={6} className="r"><b>Other charges</b></td><td className="n">{f2(b.other)}</td></tr> : null}
           <tr><td colSpan={6} className="r"><b>{b.round < 0 ? 'Less : Round Off' : 'Round Off'}</b></td><td className="n">{b.round < 0 ? `(-)${f2(-b.round)}` : f2(b.round)}</td></tr>
-          <tr className="bd-tot"><td></td><td className="r">Total</td><td></td><td className="n"><b>{qtyTotal(b.lines)}</b></td><td colSpan={2}></td><td className="n"><b>Rs. {f2(b.total)}</b></td></tr>
+          <tr className="bd-tot"><td></td><td className="r">Total</td><td></td><td className="n"><b>{qtyTotal(lines)}</b></td><td colSpan={2}></td><td className="n"><b>Rs. {f2(b.total)}</b></td></tr>
         </tbody>
       </table>
       <div className="bd-words"><span className="bd-lbl">Amount Chargeable (in words)</span><b>{inWords(b.total)}</b><span className="bd-eoe">E. &amp; O.E</span></div>
@@ -264,7 +269,7 @@ function EwayDoc({ b }: { b: Bill }) {
         {row('GSTIN of Supplier', `${from.gstin} · ${from.name}`)}{row('Place of Dispatch', [from.addr, coState(from), b.pinFrom].filter(Boolean).join(', '))}
         {row('GSTIN of Recipient', `${to.gstin || 'URP'} · ${to.name}`)}{row('Place of Delivery', [sh.name !== to.name ? sh.name : '', sh.addr, sh.state, b.shipTo === b.party ? b.pinTo : b.pinShip].filter(Boolean).join(', '))}
         {row('Document', `Tax Invoice ${b.no}, ${dt(b.date)}`)}{row('Transaction Type', b.shipTo === b.party ? 'Regular' : 'Bill To - Ship To')}
-        {row('Value of Goods', `Rs. ${f2(b.total)}`)}{row('HSN Code', hsn)}{row('Goods', b.lines.map((l) => `${l.name}: ${f0(l.qty)} ${l.unit} (${altQty(l)})`).join('; '))}{row('Reason for Transportation', 'Outward - Supply')}
+        {row('Value of Goods', `Rs. ${f2(b.total)}`)}{row('HSN Code', hsn)}{row('Goods', b.lines.map(shownLine).map((l) => `${l.name}: ${f0(l.qty)} ${l.unit} (${altQty(l)})`).join('; '))}{row('Reason for Transportation', 'Outward - Supply')}
       </tbody></table>
       <h4>Part B</h4>
       <table><tbody>{row('Mode', 'Road')}{row('Vehicle No.', b.vehicle)}{row('Transporter Doc No.', b.bilty || '')}{row('From', coState(from))}</tbody></table>
@@ -285,21 +290,22 @@ export function BillView({ id }: { id: string }) {
   const b = S.bills.find((x) => x.id === id);
   useEffect(() => { if (!b) go('bills'); }, [b]);
   if (!b) return null;
-  const others = billsOf(b.dispatch).filter((y) => y.id !== b.id);
+  const others = [...billsOf(b.dispatch), ...billsOfSvc(b.svc || '')].filter((y) => y.id !== b.id);
   const need = missing(b);
   const canReg = einvLinked() && !b.irn && needsIrn(b, gstinOf(b)) && (may('bills', 'create') || may('bills', 'edit'));
   return (
     <>
-      <PageHead title={`${KIND[b.kind]} ${b.no}`} lead={`${C(b.party).name} · ₹${f2(b.total)} · ${dt(b.date)} · from dispatch ${b.dispatch}`}>
+      <PageHead title={`${KIND[b.kind]} ${b.no}`} lead={`${C(b.party).name} · ₹${f2(b.total)} · ${dt(b.date)} · from ${b.svc ? `service bill ${b.svc}` : `dispatch ${b.dispatch}`}`}>
         <BackBtn fallback="bills" />
         <button className="ghost" onClick={() => printBillDoc()}><Icon n="print" />Print bill</button>
         {b.kind === 'tax' && b.eway ? <button className="ghost" onClick={() => printBillDoc(true)}><Icon n="print" />Print e-way bill</button> : null}
         {canReg ? <button onClick={() => registerDialog(b)}><Icon n="upload" />Get IRN{needsEway(b) ? ' and e-way bill' : ''}</button> : null}
         {b.kind === 'tax' && may('bills', 'edit') ? <button className="ghost" onClick={() => numbersDialog(b)}><Icon n="pencil" />IRN / e-way details</button> : null}
-        <button className="ghost" onClick={() => go('dispatch-view/' + b.dispatch)}><Icon n="dispatch" />Dispatch {b.dispatch}</button>
+        {b.svc ? can('services') ? <button className="ghost" onClick={() => go('service-view/' + b.svc)}><Icon n="services" />Service bill {b.svc}</button> : null
+          : <button className="ghost" onClick={() => go('dispatch-view/' + b.dispatch)}><Icon n="dispatch" />Dispatch {b.dispatch}</button>}
         {others.map((o) => <button key={o.id} className="ghost" onClick={() => go('bill-view/' + o.id)}><Icon n="reports" />{KIND[o.kind]} {o.no}</button>)}
         {may('bills', 'delete') ? <button className="danger" onClick={() => b.irn || b.eway ? toast(`${b.no} has ${b.irn ? 'an IRN' : 'an e-way bill'}. Cancel it on the government portal first, then clear it in IRN / e-way details.`, 'err') : confirmDialog({
-          title: 'Delete bill', text: `Delete ${KIND[b.kind]} ${b.no}? The dispatch can then be billed again. This cannot be undone.`, ok: 'Delete bill',
+          title: 'Delete bill', text: `Delete ${KIND[b.kind]} ${b.no}? The ${b.svc ? 'service bill' : 'dispatch'} can then be billed again. This cannot be undone.`, ok: 'Delete bill',
           onOk: () => { S.bills = S.bills.filter((y) => y !== b); commit(); toast(`${b.no} deleted`, 'ok'); goBack('bills'); },
         })}><Icon n="trash" />Delete bill</button> : null}
       </PageHead>
@@ -314,23 +320,25 @@ export function Bills() {
   useStore();
   const items: Item[] = S.bills.slice().reverse().map((b) => ({
     key: b.id, f: { party: b.party, kind: b.kind, date: b.date, company: b.company },
-    text: [b.no, b.dispatch, C(b.party).name, C(b.party).nick || '', b.vehicle, b.co.name].join(' '),
+    text: [b.no, b.dispatch, b.svc || '', C(b.party).name, C(b.party).nick || '', b.vehicle, b.co.name].join(' '),
     node: (
-      <tr><td><b>{b.no}</b></td><td>{KIND[b.kind]}</td><td>{dt(b.date)}</td><td>{pName(b.party)}</td><td>{b.co.name}</td><td>{b.dispatch}</td><td>{b.vehicle}</td>
+      <tr><td><b>{b.no}</b></td><td>{KIND[b.kind]}</td><td>{dt(b.date)}</td><td>{pName(b.party)}</td><td>{b.co.name}</td><td>{b.dispatch || b.svc}</td><td>{b.vehicle || <span className="note">—</span>}</td>
         <td className="n">{f2(b.taxable)}</td><td className="n">{f2(b.igst + b.cgst + b.sgst)}</td><td className="n"><b>{f2(b.total)}</b></td>
         <td className="r"><button className="sm ghost" onClick={() => go('bill-view/' + b.id)}><Icon n="eye" />View</button></td></tr>
     ),
   }));
   const waiting = S.dispatches.filter((x) => x.state === 'Final' && !billsOf(x.id).length && calc(x.draft).lines.some((l) => +l.act > 0)).length;
+  const svcWait = S.svcBills.filter((b) => !billsOfSvc(b.id).length).length;
   return (
     <>
-      <PageHead title="Billing" lead="Tax Invoices and Bills of Supply, made from final dispatches.">
-        <IOButtons name="bills" what="bills" head={['Bill no.', 'Type', 'Date', 'Party', 'Company', 'Dispatch', 'Vehicle', 'Taxable', 'Tax', 'TCS', 'Total']}
-          rows={() => S.bills.map((b) => [b.no, KIND[b.kind], dt(b.date), C(b.party).name, b.co.name, b.dispatch, b.vehicle, b.taxable, b.igst + b.cgst + b.sgst, b.tcs, b.total])} />
+      <PageHead title="Billing" lead="Tax Invoices and Bills of Supply, made from final dispatches and service bills.">
+        <IOButtons name="bills" what="bills" head={['Bill no.', 'Type', 'Date', 'Party', 'Company', 'Dispatch / service bill', 'Vehicle', 'Taxable', 'Tax', 'TCS', 'Total']}
+          rows={() => S.bills.map((b) => [b.no, KIND[b.kind], dt(b.date), C(b.party).name, b.co.name, b.dispatch || b.svc, b.vehicle, b.taxable, b.igst + b.cgst + b.sgst, b.tcs, b.total])} />
       </PageHead>
       {waiting ? <div className="alert a" style={{ marginBottom: 16 }}>{waiting} final dispatch{waiting > 1 ? 'es are' : ' is'} not billed yet. Open the dispatch and click Billing. <a href="#dispatch">Dispatch summary</a></div> : null}
-      <ListPage k="bills" ph="Search by bill no., party, dispatch or vehicle…" title="Bills" what="bills" ncol={11} empty="No bills yet. Open a final dispatch and click Billing." items={items}
-        head={<tr><th>Bill no.</th><th>Type</th><th>Date</th><th>Party</th><th>Company</th><th>Dispatch</th><th>Vehicle</th><th className="n">Taxable (₹)</th><th className="n">Tax (₹)</th><th className="n">Total (₹)</th><th className="r">Actions</th></tr>}
+      {svcWait && can('services') ? <div className="alert a" style={{ marginBottom: 16 }}>{svcWait} service bill{svcWait > 1 ? 's are' : ' is'} not billed yet. <a href="#services">Service summary</a></div> : null}
+      <ListPage k="bills" ph="Search by bill no., party, dispatch, service bill or vehicle…" title="Bills" what="bills" ncol={11} empty="No bills yet. Open a final dispatch or a service bill and click Billing." items={items}
+        head={<tr><th>Bill no.</th><th>Type</th><th>Date</th><th>Party</th><th>Company</th><th>Dispatch / service bill</th><th>Vehicle</th><th className="n">Taxable (₹)</th><th className="n">Tax (₹)</th><th className="n">Total (₹)</th><th className="r">Actions</th></tr>}
         filters={[
           { k: 'kind', label: 'Type', all: 'All types', opts: [['tax', 'Tax Invoice'], ['supply', 'Bill of Supply']] },
           { k: 'company', label: 'Company', all: 'All companies', opts: S.companies.map((c) => [c.id, c.name]) },

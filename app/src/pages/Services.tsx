@@ -1,29 +1,24 @@
 import { useState } from 'react';
 import { commit, S, useStore } from '../data/store';
 import { C, MILL, P, partyOpts, pName } from '../data/logic';
+import { billsOfSvc, KIND, svcCalc } from '../data/billing';
 import type { ServiceBill, WaTo } from '../data/types';
-import { clone, dt, f2, r2, today } from '../lib/format';
+import { clone, dt, f2, today } from '../lib/format';
 import { Combo } from '../ui/Combo';
 import { confirmDialog, DL, Icon, openDialog, PageHead, toast } from '../ui/kit';
 import { can, go, goBack, may } from '../lib/router';
 import { BackBtn } from '../ui/Back';
 import { svcList } from './ServiceMaster';
+import { svcBillingDialog } from './Billing';
 import { IOButtons, ListPage, type Item } from '../ui/ListPage';
 
 /* Services (e.g. Grinding) are billed apart from the dispatch: their own bill, quantity × rate or a fixed amount, GST per service. */
 const services = svcList;
-export const svcCalc = (b: Pick<ServiceBill, 'lines' | 'tcs' | 'tcsType'>) => {
-  const lines = b.lines.map((l) => {
-    const p = P(l.p), unit = p.svcUnit || '';
-    const amt = r2(unit ? (+l.q || 0) * (+l.rate || 0) : +l.rate || 0);
-    const g = l.g ?? +(p.svcTax || 0);
-    return { ...l, name: l.name || p.name, unit, amt, g, gst: r2((amt * g) / 100) };
-  });
-  const sub = r2(lines.reduce((a, l) => a + l.amt, 0)), gst = r2(lines.reduce((a, l) => a + l.gst, 0));
-  /* TCS is an extra on the bill, not a taxable line: added after GST */
-  const tcs = b.tcsType === '%' ? r2(((sub + gst) * (+(b.tcs || 0))) / 100) : r2(+(b.tcs || 0));
-  const pre = sub + gst + tcs, total = Math.round(pre);
-  return { lines, sub, gst, tcs, round: r2(total - pre), total };
+/** once its Tax Invoice or Bill of Supply is made, a service bill can't change: that bill is deleted first */
+const billedStop = (b: ServiceBill, what: string) => {
+  const on = billsOfSvc(b.id);
+  if (on.length) toast(`${b.id} is billed (${on.map((x) => x.no).join(', ')}). Delete its bill first, then ${what}.`, 'err');
+  return on.length > 0;
 };
 /** bill to and ship to names: empty bill to is the party; ship to SAME (or empty) is the bill-to party */
 const tcsLabel = (b: ServiceBill) => (b.tcsType === '%' ? `TCS (${+(b.tcs || 0)}%)` : 'TCS');
@@ -109,11 +104,13 @@ function SvcForm({ base, close }: { base: ServiceBill | null; close: () => void 
   );
 }
 /* Create / edit a service bill: a full page, like Create Loading Schedule. */
-const svcDialog = (b: ServiceBill | null) => go(b ? 'service-edit/' + b.id : 'service-new');
+const svcDialog = (b: ServiceBill | null) => b && billedStop(b, 'edit') ? undefined : go(b ? 'service-edit/' + b.id : 'service-new');
 export function ServiceNew({ id }: { id?: string }) {
   useStore();
   const base = id ? S.svcBills.find((x) => x.id === id) || null : null;
   if (id && !base) return <PageHead title="Service bill not found" lead={`No service bill ${id}.`}><BackBtn fallback="services" /></PageHead>;
+  const on = base ? billsOfSvc(base.id) : [];
+  if (base && on.length) return <PageHead title={`Service bill ${base.id} is billed`} lead={`Delete ${on.map((x) => x.no).join(', ')} first, then edit it.`}><BackBtn fallback="services" /></PageHead>;
   return (
     <>
       <PageHead title={base ? `Edit service bill ${base.id}` : 'Create Service Bill'} lead="Rate and GST come from the service master.">
@@ -144,16 +141,17 @@ export function ServiceBills() {
   const items: Item[] = S.svcBills.slice().reverse().map((b) => {
     const c = svcCalc(b);
     return {
-      key: b.id, f: { party: b.party, date: b.date }, text: [b.id, C(b.party).name, ...c.lines.map((l) => l.name)].join(' '),
+      key: b.id, f: { party: b.party, date: b.date }, text: [b.id, billsOfSvc(b.id).map((x) => x.no).join(', '), C(b.party).name, ...c.lines.map((l) => l.name)].join(' '),
       node: (
         <tr>
           <td><b>{b.id}</b></td><td>{dt(b.date)}</td><td>{pName(b.party)}</td><td>{C(billToOf(b)).name}</td><td>{shipToText(b)}</td><td>{c.lines.map((l, i) => <div key={i}>{l.name}{l.unit ? `: ${l.q} ${l.unit}` : ''}</div>)}</td>
-          <td className="n">{f2(c.sub)}</td><td className="n">{f2(c.gst)}</td><td className="n"><b>{f2(c.total)}</b></td><td>{b.wa?.length ? 'Sent' : <span className="note">Not sent</span>}</td>
+          <td className="n">{f2(c.sub)}</td><td className="n">{f2(c.gst)}</td><td className="n"><b>{f2(c.total)}</b></td><td>{billsOfSvc(b.id).map((x) => x.no).join(', ') || <span className="note">Not billed</span>}</td><td>{b.wa?.length ? 'Sent' : <span className="note">Not sent</span>}</td>
           <td className="r"><div className="row">
             <button className="sm ghost" onClick={() => go('service-view/' + b.id)}><Icon n="eye" />View</button>
+            {!billsOfSvc(b.id).length && can('bills') && may('bills', 'create') ? <button className="sm" onClick={() => svcBillingDialog(b)}><Icon n="reports" />Billing</button> : null}
             <button className="sm ghost" onClick={() => svcWa(b)}><Icon n="send" />WhatsApp</button>
             {may('services', 'edit') ? <button className="sm ghost" onClick={() => svcDialog(b)}><Icon n="pencil" />Edit</button> : null}
-            {may('services', 'delete') ? <button className="sm danger" aria-label="Delete" onClick={() => confirmDialog({ title: 'Delete service bill', text: `Delete ${b.id}? This cannot be undone.`, onOk: () => { S.svcBills = S.svcBills.filter((x) => x !== b); commit(); toast(`${b.id} deleted`); } })}><Icon n="trash" /></button> : null}
+            {may('services', 'delete') ? <button className="sm danger" aria-label="Delete" onClick={() => billedStop(b, 'delete') ? undefined : confirmDialog({ title: 'Delete service bill', text: `Delete ${b.id}? This cannot be undone.`, onOk: () => { S.svcBills = S.svcBills.filter((x) => x !== b); commit(); toast(`${b.id} deleted`); } })}><Icon n="trash" /></button> : null}
           </div></td>
         </tr>
       ),
@@ -161,13 +159,13 @@ export function ServiceBills() {
   });
   return (
     <>
-      <PageHead title="Service summary" lead="Service bills (e.g. Grinding), separate from dispatch.">
-        <IOButtons name="service-bills" what="service bills" head={['Bill', 'Date', 'Party', 'Bill to', 'Ship to', 'Services', 'Amount', 'GST', 'TCS', 'Total']}
-          rows={() => S.svcBills.map((b) => { const c = svcCalc(b); return [b.id, dt(b.date), C(b.party).name, C(billToOf(b)).name, shipToText(b), c.lines.map((l) => `${l.name} ${l.unit ? l.q + ' ' + l.unit : ''}`).join('; '), c.sub, c.gst, c.tcs, c.total]; })} />
+      <PageHead title="Service summary" lead="Services (e.g. Grinding), separate from dispatch. Click Billing to make the Tax Invoice.">
+        <IOButtons name="service-bills" what="service bills" head={['Bill', 'Date', 'Party', 'Bill to', 'Ship to', 'Services', 'Amount', 'GST', 'TCS', 'Total', 'Bill no.']}
+          rows={() => S.svcBills.map((b) => { const c = svcCalc(b); return [b.id, dt(b.date), C(b.party).name, C(billToOf(b)).name, shipToText(b), c.lines.map((l) => `${l.name} ${l.unit ? l.q + ' ' + l.unit : ''}`).join('; '), c.sub, c.gst, c.tcs, c.total, billsOfSvc(b.id).map((x) => x.no).join(', ')]; })} />
         {may('services', 'create') ? <button onClick={() => svcDialog(null)}><Icon n="plus" />Create Service Bill</button> : null}
       </PageHead>
-      <ListPage k="svc" ph="Search by bill number, party or service…" title="Service summary" what="service bills" ncol={11} empty="No service bills yet." items={items}
-        head={<tr><th>Bill</th><th>Date</th><th>Party</th><th>Bill to</th><th>Ship to</th><th>Services</th><th className="n">Amount (₹)</th><th className="n">GST (₹)</th><th className="n">Total (₹)</th><th>WhatsApp</th><th className="r">Actions</th></tr>}
+      <ListPage k="svc" ph="Search by bill number, party or service…" title="Service summary" what="service bills" ncol={12} empty="No service bills yet." items={items}
+        head={<tr><th>Bill</th><th>Date</th><th>Party</th><th>Bill to</th><th>Ship to</th><th>Services</th><th className="n">Amount (₹)</th><th className="n">GST (₹)</th><th className="n">Total (₹)</th><th>Tax Invoice / Bill of Supply</th><th>WhatsApp</th><th className="r">Actions</th></tr>}
         filters={[{ k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) }, { k: 'date', label: 'Date', type: 'range' }]} />
     </>
   );
@@ -178,19 +176,22 @@ export function ServiceView({ id }: { id: string }) {
   useStore();
   const b = S.svcBills.find((x) => x.id === id);
   if (!b) return <PageHead title="Service bill not found" lead={`No service bill ${id}.`}><BackBtn fallback="services" /></PageHead>;
-  const c = svcCalc(b);
+  const c = svcCalc(b), on = billsOfSvc(b.id);
   return (
     <>
       <PageHead title={`Service bill ${b.id}`} lead={`${C(b.party).name} · ${dt(b.date)}`}>
         <BackBtn fallback="services" />
+        {!can('bills') ? null : on.length
+          ? on.map((x) => <button key={x.id} onClick={() => go('bill-view/' + x.id)}><Icon n="reports" />{KIND[x.kind]} {x.no}</button>)
+          : may('bills', 'create') ? <button onClick={() => svcBillingDialog(b)}><Icon n="reports" />Billing</button> : null}
         <button className="ghost" onClick={() => window.print()}><Icon n="print" />Print</button>
         <button className="ghost" onClick={() => svcWa(b)}><Icon n="send" />Send on WhatsApp</button>
-        {can('service-edit') ? <button onClick={() => svcDialog(b)}><Icon n="pencil" />Edit</button> : null}
+        {can('service-edit') ? <button className="ghost" onClick={() => svcDialog(b)}><Icon n="pencil" />Edit</button> : null}
       </PageHead>
       <div className="card"><h3 className="ih"><Icon n="services" />Bill details</h3>
         <DL rows={[
           ['Service bill', <b>{b.id}</b>], ['Bill date', dt(b.date)], ['Party', C(b.party).name], ['Bill to', C(billToOf(b)).name], ['Ship to', shipToText(b)],
-          ['Remark', b.remark || '—'], ['WhatsApp', b.wa?.length ? b.wa.map((w) => `${w.to} (${w.at})`).join(', ') : 'Not sent'],
+          ['Remark', b.remark || '—'], ['Tax Invoice / Bill of Supply', on.map((x) => x.no).join(', ') || 'Not billed yet'], ['WhatsApp', b.wa?.length ? b.wa.map((w) => `${w.to} (${w.at})`).join(', ') : 'Not sent'],
         ]} />
       </div>
       <div className="card"><h3 className="ih"><Icon n="services" />Services</h3>
