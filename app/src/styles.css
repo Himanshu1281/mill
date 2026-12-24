@@ -65,6 +65,7 @@ tr:has(.fld .below) td{padding-bottom:22px}
 .facts b{display:block;font:700 18px "Space Grotesk",sans-serif}
 .sum{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
 .tot div{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.tot .fradd>span:last-child{flex:none}
 .tot div.big{font:700 20px "Space Grotesk",sans-serif;border-bottom:2px solid var(--ink)}
 .formula{font-size:13px;color:var(--mut)}
 .edited{color:var(--amber);font-size:12px}
