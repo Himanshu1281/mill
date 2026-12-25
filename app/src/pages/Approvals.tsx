@@ -3,6 +3,7 @@ import { myName, partyLocked, SD } from '../data/logic';
 import { getMe } from '../data/me';
 import { may } from '../lib/router';
 import { dt, today } from '../lib/format';
+import { Pager, usePages } from '../ui/ListPage';
 import { confirmDialog, Icon, PageHead, Tag, toast } from '../ui/kit';
 
 /* Sauda edits and loadings more than 5% over the sauda wait here. A change takes effect only once approved. */
@@ -67,16 +68,19 @@ export const adminSure = (text: string, onYes: () => void) =>
 
 export default function Approvals() {
   useStore();
+  /* 10 a page, newest first; those still waiting come before the decided ones, so none is hidden on a later page */
+  const all = S.approvals.slice().reverse(), waits = all.filter((a) => a.status === 'Pending');
+  const pg = usePages([...waits, ...all.filter((a) => a.status !== 'Pending')]);
   return (
     <>
       <PageHead title="Approvals" lead="Saudas and changes waiting for approval." />
       <div className="card">
-        <h3>Approval requests</h3>
+        <div className="hd"><div><h3>Approval requests</h3><span className="note">{waits.length} waiting, shown first</span></div></div>
         <div className="scroll">
           <table className="stack">
             <thead><tr><th>Approval</th><th>Type</th><th>Sauda / item</th><th>Raised from</th><th>Change</th><th>Raised on</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
-              {S.approvals.length ? S.approvals.slice().reverse().map((a) => (
+              {pg.total ? pg.slice.map((a) => (
                 <tr key={a.id}>
                   <td><b>{a.id}</b></td><td>{a.kind}</td><td>{a.sauda || ''}{a.ref ? ' · ' + a.ref : ''}</td><td>{a.from || ''}</td>
                   <td className="wrap">{a.lines.map((x, i) => <div key={i}>{x}</div>)}{a.reason ? <div className="note">Reason: {a.reason}</div> : null}</td>
@@ -93,6 +97,7 @@ export default function Approvals() {
             </tbody>
           </table>
         </div>
+        <Pager p={pg} what="approval requests" />
       </div>
     </>
   );
