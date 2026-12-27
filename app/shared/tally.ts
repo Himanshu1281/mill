@@ -67,6 +67,15 @@ export function tallySale(b: R, id: string, partyName: string, t: TallyNames): T
   };
 }
 
+/* ---------- the last sync ----------
+   GET /api/tally/syncs   by company id (admin only). Kept in Firestore, tallySyncs, one document per company. */
+export interface TallySync {
+  /** the connector last asked for this company's bills: how many it was given, how many were held back */
+  got?: { at: string; by: string; name: string; ready: number; held: number; more: boolean };
+  /** it last said what became of them */
+  put?: { at: string; by: string; name: string; entered: number; failed: number; error: string };
+}
+
 /* ---------- the Tally settings page (admin only) ----------
    GET  /api/tally/names   every company's names, by company id
    POST /api/tally/names   { company, names } saves one company's; names null: no longer linked to Tally */

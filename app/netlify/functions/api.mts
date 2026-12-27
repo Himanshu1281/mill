@@ -17,6 +17,7 @@
  *   POST /api/einvoice        get the IRN, QR code and e-way bill of a Tax Invoice from the government portal (shared/einvoice.ts)
  *   GET  /api/tally/bills     the bills not in Tally yet, for the Tally connector (shared/tally.ts)
  *   POST /api/tally/result    which of them are in Tally now
+ *   GET  /api/tally/syncs     when each company was last synced, and by whom (admin only)
  *   GET  /api/tally/names     each company's names in Tally (admin only)
  *   POST /api/tally/names     save one company's: company, names (admin only)
  * A member document holds { name, role, login, disabled }. One with no role (made before roles) counts as admin.
@@ -28,7 +29,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { FieldPath, FieldValue, getFirestore, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import { COLLS, EDIT_HOURS, type Coll, type Seq, type StateResult, type SyncBody } from '../../shared/sync';
 import { einvPayload, einvReply, type EinvAsk, type EinvDone } from '../../shared/einvoice';
-import { billPrint, cleanTally, tallySale, type TallyBills, type TallyDone, type TallyLinks, type TallyNames } from '../../shared/tally';
+import { billPrint, cleanTally, tallySale, type TallyBills, type TallyDone, type TallyLinks, type TallyNames, type TallySync } from '../../shared/tally';
 import { PERMS_V, type Act, allRoles, cleanPerms, decides, EMAIL_RE, isCustom, isRole, mayDo, roleNameErr, LOGIN_RE, loginEmail, loginOf, PW_MIN, toRole, type RoleInfo, type Member, type Module, type NewUser, type UserPatch } from '../../shared/roles';
 
 /** where the number series start on a new database: S-101, L-01, D-1, A-01, SV-001 */
@@ -450,7 +451,8 @@ async function saveTallyNames(fs: Firestore, b: { company?: unknown; names?: unk
   return links((await ref.get()).data());
 }
 
-async function tallyBills(fs: Firestore, q: URLSearchParams): Promise<TallyBills> {
+type Syncer = { email: string; name: string };
+async function tallyBills(fs: Firestore, q: URLSearchParams, who: Syncer): Promise<TallyBills> {
   const from = q.get('from') || '', want = (q.get('company') || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || Number.isNaN(Date.parse(from))) throw new BadRequest('Give the date to start from, e.g. from=2027-01-01');
   const set = Object.entries(((await fs.doc('meta/tally').get()).data() || {}) as Record<string, TallyNames>).filter(([, t]) => t?.company);
@@ -466,7 +468,13 @@ async function tallyBills(fs: Firestore, q: URLSearchParams): Promise<TallyBills
     .filter((d) => d.data().company === co && !d.data()._deleted)
     .sort((a, b) => String(a.data().date).localeCompare(String(b.data().date)) || a.data().n - b.data().n);
   const out: TallyBills = { company: names.company, sales: [], problems: [], more: false };
-  if (!bills.length) return out;
+  /* the bills go out even if the time of this sync can't be saved */
+  const done = async () => {
+    const got: TallySync['got'] = { at: new Date().toISOString(), by: who.email, name: who.name, ready: out.sales.length, held: out.problems.length, more: out.more };
+    await fs.doc('tallySyncs/' + co).set({ got }, { merge: true }).catch((e) => console.error(e));
+    return out;
+  };
+  if (!bills.length) return done();
   const marks = await fs.getAll(...bills.map((d) => fs.doc('tallyBills/' + d.id)));
   const todo = bills.map((d, i) => ({ id: d.id, b: d.data(), uid: tallyId(d.id, d.data()), mark: marks[i].data() }))
     .filter((x) => !(x.mark?.status === 'entered' && x.mark.uid === x.uid));
@@ -479,10 +487,10 @@ async function tallyBills(fs: Firestore, q: URLSearchParams): Promise<TallyBills
     else if (out.sales.length < TALLY_MAX) out.sales.push(s);
     else out.more = true;
   }
-  return out;
+  return done();
 }
 
-async function tallyResult(fs: Firestore, body: { results?: unknown }, who: { email: string }) {
+async function tallyResult(fs: Firestore, body: { results?: unknown }, who: Syncer) {
   const list = body?.results as TallyDone[];
   if (!Array.isArray(list) || !list.length || list.length > TXN_MAX) throw new BadRequest(`Give 1 to ${TXN_MAX} results`);
   const rows = list.map((r) => {
@@ -494,14 +502,23 @@ async function tallyResult(fs: Firestore, body: { results?: unknown }, who: { em
   if (new Set(rows.map((r) => r.bill)).size !== rows.length) throw new BadRequest('A bill is given twice');
   await fs.runTransaction(async (tx) => {
     const got = await tx.getAll(...rows.map((r) => fs.doc('bills/' + r.bill)), ...rows.map((r) => r.ref));
+    const at = new Date().toISOString(), puts = new Map<string, NonNullable<TallySync['put']>>();
     rows.forEach((r, i) => {
+      const co = got[i].data()?.company;
+      if (r.status !== 'removed' && !badId(co)) {
+        const p = puts.get(co) || { at, by: who.email, name: who.name, entered: 0, failed: 0, error: '' };
+        if (r.status === 'entered') p.entered++;
+        else { p.failed++; p.error ||= String(r.error || '').slice(0, 500); }
+        puts.set(co, p);
+      }
       if (!got[i].exists) throw new BadRequest(`No such bill: ${r.bill}`);
       const cur = got[rows.length + i].data(), entered = cur?.status === 'entered';
       if (r.status === 'removed') { if (cur?.uid === r.id) tx.delete(r.ref); return; }
       if (entered && cur.uid === r.id) return; // known already; a later "failed" does not undo it
       if (entered) throw new Clash(`${r.bill}: an earlier bill with this number is still marked as in Tally`);
-      tx.set(r.ref, { uid: r.id, status: r.status, ...(r.status === 'failed' ? { error: String(r.error || '').slice(0, 500) } : {}), at: new Date().toISOString(), by: who.email });
+      tx.set(r.ref, { uid: r.id, status: r.status, ...(r.status === 'failed' ? { error: String(r.error || '').slice(0, 500) } : {}), at, by: who.email });
     });
+    puts.forEach((put, co) => tx.set(fs.doc('tallySyncs/' + co), { put }, { merge: true }));
   });
   return { ok: true };
 }
@@ -521,7 +538,7 @@ async function handle(req: Request) {
   me.roleName = mine?.name || 'No role';
   if (me.disabled) return json({ error: 'This login has been turned off. Ask the admin.' }, 403);
   if (mine?.off) return json({ error: `The role ${mine.name} has been turned off. Ask the admin.` }, 403);
-  const meWho = { email: ms.id };
+  const meWho = { email: ms.id }, syncer = { email: ms.id, name: me.name };
 
   try {
     if (req.method === 'GET' && path === 'me') return json(me);
@@ -545,11 +562,15 @@ async function handle(req: Request) {
     }
     if (req.method === 'GET' && path === 'tally/bills') {
       if (!mayDo(me, 'bills', 'view')) return json({ error: `${me.roleName} login: can't see bills` }, 403);
-      return json(await tallyBills(fs, new URL(req.url).searchParams));
+      return json(await tallyBills(fs, new URL(req.url).searchParams, syncer));
     }
     if (req.method === 'POST' && path === 'tally/result') {
       if (!mayDo(me, 'bills', 'create') && !mayDo(me, 'bills', 'edit')) return json({ error: `${me.roleName} login: can't change bills` }, 403);
-      return json(await tallyResult(fs, (await req.json()) as { results?: unknown }, meWho));
+      return json(await tallyResult(fs, (await req.json()) as { results?: unknown }, syncer));
+    }
+    if (req.method === 'GET' && path === 'tally/syncs') {
+      if (me.role !== 'admin') return json({ error: 'Only an admin can see this' }, 403);
+      return json(Object.fromEntries((await fs.collection('tallySyncs').get()).docs.map((d) => [d.id, d.data()])));
     }
     if (path === 'tally/names') {
       if (me.role !== 'admin') return json({ error: 'Only an admin can change the Tally settings' }, 403);

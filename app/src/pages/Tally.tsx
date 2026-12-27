@@ -2,9 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../data/sync';
 import { S, useStore } from '../data/store';
 import type { Company } from '../data/types';
+import { dt, nOf, ymd } from '../lib/format';
 import { can, go } from '../lib/router';
 import { confirmDialog, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
-import { cleanTally, tallyBlank, type TallyLedger, type TallyLinks, type TallyNames } from '../../shared/tally';
+import { cleanTally, tallyBlank, type TallyLedger, type TallyLinks, type TallyNames, type TallySync } from '../../shared/tally';
 
 /* Tally settings (admin only): what each billing company, its voucher types, ledgers and units are called in Tally.
    The Tally connector enters bills under these names. They are kept on the server (meta/tally), not with the masters. */
@@ -85,11 +86,48 @@ function CompanyCard({ c, t, edit, unlink }: { c: Company; t?: TallyNames; edit:
   );
 }
 
+const when = (at: string) => `${dt(ymd(new Date(at)))}, ${new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+
+/** what the last sync did */
+function SyncResult({ s }: { s: TallySync }) {
+  const { got, put } = s;
+  const held = got?.held ? <div className="note">{nOf(got.held, 'bills')} held back: the connector says why</div> : null;
+  if (put && put.at >= (got?.at || '')) return <>
+    {put.entered ? <Tag t={`${nOf(put.entered, 'bills')} entered`} c="o" /> : null} {put.failed ? <Tag t={`${nOf(put.failed, 'bills')} failed`} c="w" /> : null}
+    {put.error ? <div className="note">{put.error}</div> : null}{held}</>;
+  return <>
+    {got?.ready ? <Tag t={`${nOf(got.ready, 'bills')}${got.more ? ' or more' : ''} not entered yet`} c="a" /> : got?.held ? null : 'No new bills'}{held}
+    {put?.entered ? <div className="note">Last entered: {nOf(put.entered, 'bills')}, {when(put.at)}, by {put.name}</div> : null}</>;
+}
+
+/** when the connector last synced each company, and who was signed in to it */
+function LastSync({ links, syncs, err }: { links: TallyLinks; syncs: Record<string, TallySync> | null; err: string }) {
+  const rows = S.companies.filter((c) => links[c.id] || syncs?.[c.id]);
+  if (!rows.length) return null;
+  return (
+    <div className="card">
+      <h3 className="ih"><Icon n="history" />Last sync</h3>
+      {!syncs ? <p className="note">{err || 'Loading…'}</p> : <div className="scroll">
+        <table className="stack"><thead><tr><th>Company</th><th>Last sync</th><th>Done by</th><th>Result</th></tr></thead>
+          <tbody>{rows.map((c) => {
+            const s = syncs[c.id] || {}, last = [s.got, s.put].filter((x) => !!x).sort((a, b) => b.at.localeCompare(a.at))[0];
+            return <tr key={c.id}><td><b>{c.name}</b></td><td>{last ? when(last.at) : 'Not synced yet'}</td><td>{last?.name || '—'}</td>
+              <td style={{ whiteSpace: 'normal' }}>{last ? <SyncResult s={s} /> : '—'}</td></tr>;
+          })}</tbody></table></div>}
+    </div>
+  );
+}
+
 export default function Tally() {
   useStore();
   const [links, setLinks] = useState<TallyLinks | null>(null);
   const [err, setErr] = useState('');
-  useEffect(() => { api<TallyLinks>('tally/names').then(setLinks, (x: Error) => setErr(x.message)); }, []);
+  const [syncs, setSyncs] = useState<Record<string, TallySync> | null>(null);
+  const [syncErr, setSyncErr] = useState('');
+  useEffect(() => {
+    api<TallyLinks>('tally/names').then(setLinks, (x: Error) => setErr(x.message));
+    api<Record<string, TallySync>>('tally/syncs').then(setSyncs, (x: Error) => setSyncErr(x.message));
+  }, []);
   const edit = (c: Company) => openDialog({ title: `${c.name}: Tally settings`, desc: 'Type every name exactly as it is in Tally.', size: 'lg', body: (close) => <NamesForm c={c} t={links?.[c.id]} done={setLinks} close={close} /> });
   const unlink = (c: Company) => confirmDialog({
     title: 'Remove Tally settings', ok: 'Remove', text: `Remove the Tally settings of ${c.name}? The connector then can't get its bills until they are set up again. Bills already in Tally stay there.`,
@@ -101,6 +139,7 @@ export default function Tally() {
     <>
       <PageHead title="Tally settings" lead="What each billing company, its ledgers and units are called in Tally. The Tally connector enters bills under these names." />
       {err ? <div className="alert">{err}</div> : null}
+      {links ? <LastSync links={links} syncs={syncs} err={syncErr} /> : null}
       {!links ? <div className="card"><p className="note">{err ? 'Could not load the settings.' : 'Loading…'}</p></div>
         : !S.companies.length ? <div className="card"><p className="note">No companies yet.</p>{can('companies') ? <button className="ghost sm" onClick={() => go('companies')}>Add one in Company master</button> : null}</div>
         : S.companies.map((c) => <CompanyCard key={c.id} c={c} t={links[c.id]} edit={() => edit(c)} unlink={() => unlink(c)} />)}

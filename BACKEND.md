@@ -105,6 +105,7 @@ it signs in like any user and sends the Firebase ID token as `Authorization: Bea
 |---|---|---|
 | `GET /api/tally/bills?from=2027-01-01&company=<name in Tally>` | The bills from that date that are not in Tally yet, oldest first, 100 at a time | Bills: view |
 | `POST /api/tally/result` | What became of each: `{ "results": [{ "id": "…", "status": "entered" }] }` | Bills: create or edit |
+| `GET /api/tally/syncs` | When each company was last synced, by whom and what it did, by company id | Admin |
 | `GET /api/tally/names` | Each company's names in Tally, by company id (for the Tally settings page) | Admin |
 | `POST /api/tally/names` | Save one company's: `{ company, names }`; `names: null` removes them | Admin |
 
@@ -117,7 +118,8 @@ it signs in like any user and sends the Firebase ID token as `Authorization: Bea
 - A sale the connector skips as already pushed is in Tally: report it as `entered` too.
 - A deleted bill's number is used again. If the old one is in Tally, the new one is a problem until the old is deleted there and reported `removed`.
 - Deleting a bill here does not delete it in Tally, and nothing warns about it unless its number is used again.
-- What is in Tally is kept in Firestore, `tallyBills`, one document per bill.
+- What is in Tally is kept in Firestore, `tallyBills`, one document per bill. The last sync of each company is in `tallySyncs`, one document
+  per company; only the last one is kept.
 
 The names used in Tally are filled in by the admin on the **Tally settings** page (menu: Admin). They are kept in the Firestore document
 `meta/tally`, one field per company (its id in `companies`). Every name must be exactly as in Tally; the page can't check that, the
