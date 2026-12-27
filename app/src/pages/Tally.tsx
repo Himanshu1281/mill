@@ -17,9 +17,9 @@ const LEDGERS: [TallyLedger, string, string][] = [
 ];
 const LABEL: Record<string, string> = { cgst: 'CGST', sgst: 'SGST', igst: 'IGST', round: 'round off', tcs: 'TCS', other: 'other charges' };
 
-/** the units this company's bills use, or can use: bags, quintals, and those of the services */
-const unitsFor = (c: Company, saved: Record<string, string>) => [...new Set(['Kt.', 'Qtl', ...S.products.map((p) => p.svcUnit || ''),
-  ...S.bills.filter((b) => b.company === c.id).flatMap((b) => b.lines.map((l) => (l.unit === 'Ton' || l.unit === 't' ? 'Qtl' : l.unit))), ...Object.keys(saved)])].filter(Boolean);
+/** the units this company's bills use, or can use: bags, quintals, and those of the services. Qtl and qtl are one unit */
+const unitsFor = (c: Company, saved: Record<string, string>) => ['Kt.', 'Qtl', ...Object.keys(saved), ...S.products.map((p) => p.svcUnit || ''),
+  ...S.bills.filter((b) => b.company === c.id).flatMap((b) => b.lines.map((l) => (l.unit === 'Ton' || l.unit === 't' ? 'Qtl' : l.unit)))].filter((u, i, all) => u && all.findIndex((x) => x.toLowerCase() === u.toLowerCase()) === i);
 
 function NamesForm({ c, t, done, close }: { c: Company; t?: TallyNames; done: (x: TallyLinks) => void; close: () => void }) {
   const [n, setN] = useState<TallyNames>(() => ({ company: t?.company || '', tax: t?.tax || '', supply: t?.supply || '', ledgers: { ...t?.ledgers, sales: t?.ledgers?.sales || '' }, units: { ...t?.units } }));

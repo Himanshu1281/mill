@@ -219,7 +219,7 @@ body.modal-open{overflow:hidden}
 .dlg-desc{font-size:14px;color:var(--mut);margin:0}
 .dlg-x{position:absolute;right:12px;top:12px;min-height:0;padding:6px;background:transparent;color:var(--ink);opacity:.7;border-radius:4px}
 .dlg-x:hover{opacity:1;background:var(--accent)}
-.dlg-main{display:flex;flex-direction:column;min-height:0;flex:1}
+.dlg-main,.dlg-main>form{display:flex;flex-direction:column;min-height:0;flex:1}
 .dlg-body{padding:20px 24px;overflow:auto;flex:1;min-height:0}
 .dlg-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;padding:16px 24px 24px;border-top:1px solid transparent}
 .dlg-body+.dlg-foot{padding-top:4px}

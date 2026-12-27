@@ -50,7 +50,7 @@ export function tallySale(b: R, id: string, partyName: string, t: TallyNames): T
     /* loose items on older bills were kept in tonnes; the bill shows them in quintals */
     const ton = (l.unit === 'Ton' || l.unit === 't') && l.qtl;
     const unit = ton ? 'Qtl' : String(l.unit);
-    return { item: String(l.name).replace(/ \(sample\)$/, ''), qty: ton ? l.qtl : l.qty, unit: t.units?.[unit] || unit, rate: ton ? r3(l.amt / l.qtl) : l.rate, amount: l.amt };
+    return { item: String(l.name).replace(/ \(sample\)$/, ''), qty: ton ? l.qtl : l.qty, unit: tallyUnit(t, unit), rate: ton ? r3(l.amt / l.qtl) : l.rate, amount: l.amt };
   });
   const extra: [string, number, string | undefined][] = [['CGST', b.cgst, L.cgst], ['SGST', b.sgst, L.sgst], ['IGST', b.igst, L.igst],
     ['TCS', b.tcs, L.tcs], ['other charges', b.other, L.other], ['round-off', b.round, L.round]];
@@ -88,5 +88,7 @@ export function cleanTally(x: unknown): TallyNames | string {
   if ([...Object.values(got), ...Object.values(ledgers), ...Object.keys(units), ...Object.values(units)].some((v) => v.length > NAME_MAX)) return `A name is over ${NAME_MAX} characters`;
   return { ...got, ledgers, units };
 }
+/** a unit's name in Tally; Qtl and qtl are one unit */
+const tallyUnit = (t: TallyNames, unit: string) => Object.entries(t.units || {}).find(([k, v]) => v && k.toLowerCase() === unit.toLowerCase())?.[1] || unit;
 /** the ledgers not filled in: a bill that needs one of them is held back */
 export const tallyBlank = (t: TallyNames) => (['cgst', 'sgst', 'igst', 'round', 'tcs', 'other'] as const).filter((k) => !t.ledgers?.[k]);
