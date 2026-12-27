@@ -66,3 +66,27 @@ export function tallySale(b: R, id: string, partyName: string, t: TallyNames): T
     narration: [b.svc ? `Service bill ${b.svc}` : b.dispatch ? `Dispatch ${b.dispatch}` : '', b.vehicle ? `Vehicle ${b.vehicle}` : ''].filter(Boolean).join(', '),
   };
 }
+
+/* ---------- the Tally names page (admin only) ----------
+   GET  /api/tally/names   every company's names, by company id
+   POST /api/tally/names   { company, names } saves one company's; names null: no longer linked to Tally */
+export type TallyLinks = Record<string, TallyNames>;
+export const TALLY_LEDGERS = ['sales', 'salesSupply', 'cgst', 'sgst', 'igst', 'tcs', 'other', 'round'] as const;
+export type TallyLedger = (typeof TALLY_LEDGERS)[number];
+const NAME_MAX = 200, UNITS_MAX = 50;
+
+/** what was typed, tidied and ready to save, or (a string) what is wrong. A blank ledger or unit is left out. */
+export function cleanTally(x: unknown): TallyNames | string {
+  const g = (x || {}) as R, s = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const got = { company: s(g.company), tax: s(g.tax), supply: s(g.supply) };
+  const ledgers = Object.fromEntries(TALLY_LEDGERS.map((k) => [k, s(g.ledgers?.[k])]).filter(([, v]) => v)) as TallyNames['ledgers'];
+  const units = Object.fromEntries(Object.entries((g.units || {}) as R).map(([k, v]) => [k.trim(), s(v)]).filter(([k, v]) => k && v)) as Record<string, string>;
+  if (!got.company) return "Enter the company's name in Tally";
+  if (!got.tax || !got.supply) return `Enter the voucher type for the ${got.tax ? 'Bill of Supply' : 'Tax Invoice'}`;
+  if (!ledgers.sales) return 'Enter the sales ledger';
+  if (Object.keys(units).length > UNITS_MAX) return 'Too many units';
+  if ([...Object.values(got), ...Object.values(ledgers), ...Object.keys(units), ...Object.values(units)].some((v) => v.length > NAME_MAX)) return `A name is over ${NAME_MAX} characters`;
+  return { ...got, ledgers, units };
+}
+/** the ledgers not filled in: a bill that needs one of them is held back */
+export const tallyBlank = (t: TallyNames) => (['cgst', 'sgst', 'igst', 'round', 'tcs', 'other'] as const).filter((k) => !t.ledgers?.[k]);

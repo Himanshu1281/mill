@@ -19,7 +19,7 @@ export const toRole = (x: unknown): Role => (x === undefined || x === null || x 
 
 /* ---------- permissions: what each role may do in each part of the software ----------
    The admin ticks these on the Users page (Edit on a role). They are kept in Firestore, meta/roles; a role not saved
-   there uses DEFAULT_PERMS. The admin always has everything, and only the admin opens Users. */
+   there uses DEFAULT_PERMS. The admin always has everything, and only the admin opens Users and Tally names. */
 export type Act = 'create' | 'edit' | 'delete' | 'view';
 export const ACTS: Act[] = ['create', 'edit', 'delete', 'view'];
 export const MODULES = [
@@ -93,7 +93,7 @@ const PAGE: Record<string, [Module, ...Act[]]> = {
   'bill-view': ['bills', 'view'], 'party-new': ['parties', 'create'], 'category-master': ['products', 'view'],
 };
 export const canOpen = (who: Who, page: string) => {
-  if (page === 'users') return !who || who.role === 'admin';
+  if (page === 'users' || page === 'tally') return !who || who.role === 'admin';
   const [m, ...acts] = PAGE[page] || [MODULES.some((x) => x.k === page) ? (page as Module) : 'dashboard', 'view' as Act];
   return acts.some((a) => mayDo(who, m, a));
 };

@@ -70,7 +70,7 @@ function RoleForm({ role, close }: { role: RoleInfo | null; close: () => void })
           ))}</tbody>
         </table>
       </div>
-      <p className="note" style={{ marginBottom: 0 }}>Users can be opened only by the Admin.</p></div>
+      <p className="note" style={{ marginBottom: 0 }}>Users and Tally names can be opened only by the Admin.</p></div>
       <div className="dlg-foot"><button className="ghost" onClick={close}>Cancel</button><button disabled={busy} onClick={save}>{busy ? 'Saving…' : role ? 'Save permissions' : 'Create Role'}</button></div>
     </>
   );

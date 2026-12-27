@@ -23,6 +23,7 @@ import ServiceMaster from './pages/ServiceMaster';
 import RateCard from './pages/RateCard';
 import CategoryMaster from './pages/CategoryMaster';
 import Users from './pages/Users';
+import Tally from './pages/Tally';
 import { useMe } from './data/me';
 import { canOpen } from '../shared/roles';
 
@@ -31,7 +32,7 @@ const NAV: [string, [string, string][]][] = [
   ['Sales', [['rates', 'Rate card'], ['sauda', 'Sauda booking'], ['schedule', 'Loading schedule'], ['dispatch', 'Dispatch summary'], ['services', 'Service summary'], ['bills', 'Billing']]],
   ['Approvals', [['approvals', 'Approvals']]],
   ['Sales masters', [['products', 'Products & variants'], ['category-master', 'Category master'], ['service-master', 'Service master'], ['parties', 'Parties'], ['companies', 'Company master'], ['brokers', 'Brokers']]],
-  ['Admin', [['users', 'Users']]],
+  ['Admin', [['users', 'Users'], ['tally', 'Tally names']]],
 ];
 /** sub-pages light up their section in the menu */
 const SECTION: Record<string, string> = { 'sauda-new': 'sauda', 'schedule-view': 'schedule', 'schedule-new': 'schedule', 'dispatch-view': 'dispatch', 'dispatch-new': 'dispatch', 'service-new': 'services', 'service-edit': 'services', 'service-view': 'services', 'bill-view': 'bills' };
@@ -71,6 +72,7 @@ function Page({ k, arg }: { k: string; arg: string }) {
     case 'party-new': return <PartyNew />;
     case 'brokers': return <Brokers />;
     case 'users': return <Users />;
+    case 'tally': return <Tally />;
     default: return <Dashboard />;
   }
 }

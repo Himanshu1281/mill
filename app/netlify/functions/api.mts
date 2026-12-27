@@ -17,16 +17,18 @@
  *   POST /api/einvoice        get the IRN, QR code and e-way bill of a Tax Invoice from the government portal (shared/einvoice.ts)
  *   GET  /api/tally/bills     the bills not in Tally yet, for the Tally connector (shared/tally.ts)
  *   POST /api/tally/result    which of them are in Tally now
+ *   GET  /api/tally/names     each company's names in Tally (admin only)
+ *   POST /api/tally/names     save one company's: company, names (admin only)
  * A member document holds { name, role, login, disabled }. One with no role (made before roles) counts as admin.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import type { Config } from '@netlify/functions';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
+import { FieldPath, FieldValue, getFirestore, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import { COLLS, EDIT_HOURS, type Coll, type Seq, type StateResult, type SyncBody } from '../../shared/sync';
 import { einvPayload, einvReply, type EinvAsk, type EinvDone } from '../../shared/einvoice';
-import { billPrint, tallySale, type TallyBills, type TallyDone, type TallyNames } from '../../shared/tally';
+import { billPrint, cleanTally, tallySale, type TallyBills, type TallyDone, type TallyLinks, type TallyNames } from '../../shared/tally';
 import { PERMS_V, type Act, allRoles, cleanPerms, decides, EMAIL_RE, isCustom, isRole, mayDo, roleNameErr, LOGIN_RE, loginEmail, loginOf, PW_MIN, toRole, type RoleInfo, type Member, type Module, type NewUser, type UserPatch } from '../../shared/roles';
 
 /** where the number series start on a new database: S-101, L-01, D-1, A-01, SV-001 */
@@ -426,6 +428,28 @@ const TALLY_MAX = 100;
 const tallyId = (bill: string, b: Rec) => `${bill}~${createHash('sha256').update(billPrint(b)).digest('hex').slice(0, 10)}`;
 const TALLY_ID = /^(.+)~[0-9a-f]{10}$/;
 
+const links = (d: FirebaseFirestore.DocumentData | undefined): TallyLinks => Object.fromEntries(Object.entries((d || {}) as TallyLinks).filter(([, t]) => t?.company));
+async function saveTallyNames(fs: Firestore, b: { company?: unknown; names?: unknown }, who: { email: string }): Promise<TallyLinks> {
+  const id = b?.company, ref = fs.doc('meta/tally');
+  if (badId(id)) throw new BadRequest('No such company');
+  const names = b.names === null ? null : cleanTally(b.names);
+  if (typeof names === 'string') throw new BadRequest(names);
+  await fs.runTransaction(async (tx) => {
+    const [snap, all] = [await tx.get(ref), await tx.get(fs.collection('companies'))];
+    const ours = new Map(all.docs.filter((d) => !d.data()._deleted).map((d) => [d.id, String(d.data().name || '')]));
+    if (names && !ours.has(id as string)) throw new BadRequest('No such company');
+    const cur = links(snap.data());
+    const same = names && Object.keys(cur).find((k) => k !== id && ours.has(k) && cur[k].company === names.company);
+    if (same) throw new BadRequest(`${names.company} is already the Tally company of ${ours.get(same)}`);
+    /* names of a company since deleted here go too: they would still answer to that Tally company */
+    const gone = Object.keys(cur).filter((k) => k !== id && !ours.has(k));
+    const put: Rec = { _by: who.email, _at: new Date().toISOString(), [id as string]: names || FieldValue.delete(), ...Object.fromEntries(gone.map((k) => [k, FieldValue.delete()])) };
+    /* mergeFields replaces a company's names whole, so one that was cleared does not stay */
+    tx.set(ref, put, { mergeFields: Object.keys(put).map((k) => new FieldPath(k)) });
+  });
+  return links((await ref.get()).data());
+}
+
 async function tallyBills(fs: Firestore, q: URLSearchParams): Promise<TallyBills> {
   const from = q.get('from') || '', want = (q.get('company') || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || Number.isNaN(Date.parse(from))) throw new BadRequest('Give the date to start from, e.g. from=2027-01-01');
@@ -526,6 +550,12 @@ async function handle(req: Request) {
     if (req.method === 'POST' && path === 'tally/result') {
       if (!mayDo(me, 'bills', 'create') && !mayDo(me, 'bills', 'edit')) return json({ error: `${me.roleName} login: can't change bills` }, 403);
       return json(await tallyResult(fs, (await req.json()) as { results?: unknown }, meWho));
+    }
+    if (path === 'tally/names') {
+      if (me.role !== 'admin') return json({ error: 'Only an admin can change the Tally names' }, 403);
+      if (req.method === 'GET') return json(links((await fs.doc('meta/tally').get()).data()));
+      if (req.method === 'POST') return json(await saveTallyNames(fs, (await req.json()) as { company?: unknown; names?: unknown }, meWho));
+      return json({ error: 'Not found' }, 404);
     }
     if (path === 'users' || path.startsWith('users/')) {
       if (me.role !== 'admin') return json({ error: 'Only an admin can manage users' }, 403);
