@@ -100,20 +100,31 @@ function SyncResult({ s }: { s: TallySync }) {
     {put?.entered ? <div className="note">Last entered: {nOf(put.entered, 'bills')}, {when(put.at)}, by {put.name}</div> : null}</>;
 }
 
+/* Shown until the first real sync, so the admin can see what the table will hold. Never saved. */
+const SAMPLES = (): { name: string; s: TallySync }[] => {
+  const at = (h: number, m: number) => { const d = new Date(); d.setDate(d.getDate() - 1); d.setHours(h, m, 0, 0); return d.toISOString(); };
+  const got = { by: '', name: 'Sample user 1', held: 0, more: false }, put = { by: '', name: 'Sample user 1', failed: 0, error: '' };
+  return [
+    { name: 'Sample company 1', s: { got: { ...got, at: at(17, 28), ready: 12 }, put: { ...put, at: at(17, 30), entered: 12 } } },
+    { name: 'Sample company 2', s: { got: { ...got, at: at(18, 5), name: 'Sample user 2', ready: 3, held: 1 }, put: { ...put, at: at(11, 15), entered: 8 } } },
+  ];
+};
+
 /** when the connector last synced each company, and who was signed in to it */
-function LastSync({ links, syncs, err }: { links: TallyLinks; syncs: Record<string, TallySync> | null; err: string }) {
-  const rows = S.companies.filter((c) => links[c.id] || syncs?.[c.id]);
-  if (!rows.length) return null;
+function LastSync({ syncs, err }: { syncs: Record<string, TallySync> | null; err: string }) {
+  const real = S.companies.map((c) => ({ id: c.id, name: c.name, s: syncs?.[c.id] || {}, sample: false }));
+  const samples = real.some((r) => r.s.got || r.s.put) ? [] : SAMPLES().map((x) => ({ ...x, id: x.name, sample: true }));
   return (
     <div className="card">
       <h3 className="ih"><Icon n="history" />Last sync</h3>
       {!syncs ? <p className="note">{err || 'Loading…'}</p> : <div className="scroll">
         <table className="stack"><thead><tr><th>Company</th><th>Last sync</th><th>Done by</th><th>Result</th></tr></thead>
-          <tbody>{rows.map((c) => {
-            const s = syncs[c.id] || {}, last = [s.got, s.put].filter((x) => !!x).sort((a, b) => b.at.localeCompare(a.at))[0];
-            return <tr key={c.id}><td><b>{c.name}</b></td><td>{last ? when(last.at) : 'Not synced yet'}</td><td>{last?.name || '—'}</td>
+          <tbody>{[...real, ...samples].map(({ id, name, s, sample }) => {
+            const last = [s.got, s.put].filter((x) => !!x).sort((a, b) => b.at.localeCompare(a.at))[0];
+            return <tr key={id}><td>{sample ? <>{name} <Tag t="Sample" c="m" /></> : <b>{name}</b>}</td><td>{last ? when(last.at) : 'Not synced yet'}</td><td>{last?.name || '—'}</td>
               <td style={{ whiteSpace: 'normal' }}>{last ? <SyncResult s={s} /> : '—'}</td></tr>;
           })}</tbody></table></div>}
+      {syncs && samples.length ? <p className="note">The sample rows only show how this will look. They go away after the first real sync.</p> : null}
     </div>
   );
 }
@@ -139,7 +150,7 @@ export default function Tally() {
     <>
       <PageHead title="Tally settings" lead="What each billing company, its ledgers and units are called in Tally. The Tally connector enters bills under these names." />
       {err ? <div className="alert">{err}</div> : null}
-      {links ? <LastSync links={links} syncs={syncs} err={syncErr} /> : null}
+      {links ? <LastSync syncs={syncs} err={syncErr} /> : null}
       {!links ? <div className="card"><p className="note">{err ? 'Could not load the settings.' : 'Loading…'}</p></div>
         : !S.companies.length ? <div className="card"><p className="note">No companies yet.</p>{can('companies') ? <button className="ghost sm" onClick={() => go('companies')}>Add one in Company master</button> : null}</div>
         : S.companies.map((c) => <CompanyCard key={c.id} c={c} t={links[c.id]} edit={() => edit(c)} unlink={() => unlink(c)} />)}
