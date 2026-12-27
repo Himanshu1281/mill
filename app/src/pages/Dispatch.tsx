@@ -512,7 +512,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
           <div>
             <h3>Checks</h3>
             <div style={{ marginTop: 10 }}>
-              {([[c.sds.length > 0, 'Sauda linked'], [!c.lines.some((l) => l.sx && !l.si), 'All items are in their sauda'], [!over.length, 'Actual within 5% of schedule'],
+              {([[c.sds.length > 0, 'Sauda linked'], [!c.lines.some((l) => l.sx && !l.smp && !l.si), 'All items are in their sauda'], [!over.length, 'Actual within 5% of schedule'],
                 [recon, 'Bill amount reconciles'], [!!d.truck, 'Truck number entered'], [!!(d.maker && d.checker), 'Created by and checked by filled in']] as [boolean, string][]).map(([ok, t]) => (
                 <div key={t} style={{ marginBottom: 4 }}><Tag t={ok ? 'OK' : 'Check'} c={ok ? 'o' : 'w'} /> {t}</div>
               ))}
