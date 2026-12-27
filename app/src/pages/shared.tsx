@@ -4,6 +4,7 @@ import { B, BASIS, bagKg, bal, C, P, partyPan, partyState, pendingClose, pending
 import type { Sauda, Schedule } from '../data/types';
 import { dt, f0, f2 } from '../lib/format';
 import { DL, openDialog, Tag } from '../ui/kit';
+import { Paged } from '../ui/ListPage';
 
 
 export const saudaStatus = (s: Sauda) => {
@@ -52,14 +53,14 @@ export function PartyBox({ id, title = true }: { id: string; title?: boolean }) 
 
 export function RatesTable({ s, hsn }: { s: Sauda; hsn?: boolean }) {
   return (
-    <div className="scroll">
+    <Paged list={s.items} what="items">{(sl) => <div className="scroll">
       <table className="stack">
         <thead><tr><th>Item (base product)</th>{hsn ? <th>HSN</th> : null}<th className="n">Rate (₹)</th><th>Rate basis</th></tr></thead>
-        <tbody>{s.items.map((i) => (
+        <tbody>{sl.map((i) => (
           <tr key={i.p}><td>{P(i.p).name}</td>{hsn ? <td>{P(i.p).hsn || '—'}</td> : null}<td className="n">{f2(i.rate)}</td><td>{BASIS[i.basis][0]}</td></tr>
         ))}</tbody>
       </table>
-    </div>
+    </div>}</Paged>
   );
 }
 

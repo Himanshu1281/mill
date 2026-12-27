@@ -4,6 +4,7 @@ import { BASIS, C, P, qtyText, V } from '../data/logic';
 import type { BasisKey, Variant } from '../data/types';
 import { dt, f0, f2, today } from '../lib/format';
 import { Icon, PageHead } from '../ui/kit';
+import { Paged } from '../ui/ListPage';
 
 /* Day charts: for a chosen date, the day's saudas, loading schedules or dispatches in the mill's paper layout:
    one line a party, a column group a product, a column a bag size (Ton, 50 KG, 49 KG …). Printable on one landscape sheet. */
@@ -159,12 +160,12 @@ export default function DayCharts() {
           <div className="dc-empty"><Icon n="charts" /><p>No {kind === 'sauda' ? 'saudas booked' : kind === 'schedule' ? 'loading schedules' : 'final dispatches'} on {dt(date)}.</p>
             <button className="ghost sm" onClick={() => setAll(true)}>Show the blank sheet</button></div>
         ) : (
-          <div className="scroll dc-wrap">
+          <Paged key={kind + date} list={body} what={kind === 'sauda' ? 'saudas' : 'parties'}>{(sl) => <div className="scroll dc-wrap">
             <table className="dc">
               <thead>{head}</thead>
-              <tbody>{body}{blank && all ? Array.from({ length: 12 }, (_, i) => <tr key={'b' + i} className="dc-blank"><td className="st1">{i + 1}</td>{Array.from({ length: ncols - 1 }, (_, j) => <td key={j} className={j === 0 ? 'st2' : ''}></td>)}</tr>) : null}{foot}</tbody>
+              <tbody>{sl}{blank && all ? Array.from({ length: 12 }, (_, i) => <tr key={'b' + i} className="dc-blank"><td className="st1">{i + 1}</td>{Array.from({ length: ncols - 1 }, (_, j) => <td key={j} className={j === 0 ? 'st2' : ''}></td>)}</tr>) : null}{foot}</tbody>
             </table>
-          </div>
+          </div>}</Paged>
         )}
       </div>
     </>

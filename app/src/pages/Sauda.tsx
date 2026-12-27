@@ -8,7 +8,7 @@ import type { Sauda, SaudaType, WaTo } from '../data/types';
 import { dt, f0, f2, r2, today } from '../lib/format';
 import { backLabel, can, go, may } from '../lib/router';
 import { blockedDialog, confirmDialog, DL, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
-import { IOButtons, ListPage, type Item } from '../ui/ListPage';
+import { IOButtons, ListPage, Paged, type Item } from '../ui/ListPage';
 import { approx, balTons, bookedText, History, PartyBox, saudaFacts, saudaStatus, schStatus } from './shared';
 import { NEW_SAUDA, SaudaForm, saudaDialog } from './saudaForm';
 
@@ -121,24 +121,24 @@ export function saudaView(s0: Sauda) {
             <div className="vsec"><h4>Sauda</h4><DL rows={saudaFacts(s)} />{s.remark ? <p className="note" style={{ margin: '12px 0 0' }}>Remark: {s.remark}</p> : null}</div>
             <div className="vsec pbox"><PartyBox id={s.party} /></div>
             <div className="vsec"><h4>Item detail</h4>
-              <div className="scroll"><table className="stack"><thead><tr><th>Item (base product)</th><th>HSN</th><th className="n">Rate (₹)</th><th>Rate basis</th></tr></thead>
-                <tbody>{s.items.map((i) => <tr key={i.p}><td>{P(i.p).name}</td><td>{P(i.p).hsn || '—'}</td><td className="n">{f2(i.rate)}</td><td>{BASIS[i.basis][0]}</td></tr>)}</tbody></table></div>
+              <Paged list={s.items} what="items">{(sl) => <div className="scroll"><table className="stack"><thead><tr><th>Item (base product)</th><th>HSN</th><th className="n">Rate (₹)</th><th>Rate basis</th></tr></thead>
+                <tbody>{sl.map((i) => <tr key={i.p}><td>{P(i.p).name}</td><td>{P(i.p).hsn || '—'}</td><td className="n">{f2(i.rate)}</td><td>{BASIS[i.basis][0]}</td></tr>)}</tbody></table></div>}</Paged>
             </div>
             <div className="vsec"><h4>Loading schedules</h4>
               {sch.length ? (
-                <div className="scroll"><table className="stack"><thead><tr><th>Schedule</th><th>Loading date</th><th>Items</th><th>Status</th></tr></thead>
-                  <tbody>{sch.map((x) => (
+                <Paged list={sch} what="schedules">{(sl) => <div className="scroll"><table className="stack"><thead><tr><th>Schedule</th><th>Loading date</th><th>Items</th><th>Status</th></tr></thead>
+                  <tbody>{sl.map((x) => (
                     <tr key={x.id}><td><RecLink id={x.id} to={'schedule-view/' + x.id} close={close} /></td><td>{dt(x.date)}</td>
                       <td>{x.items.map((i, j) => <div key={j}>{V(i.v).name}: {itemQty(V(i.v), i.q)}</div>)}</td><td>{schStatus(x)}</td></tr>
-                  ))}</tbody></table></div>
+                  ))}</tbody></table></div>}</Paged>
               ) : <p className="note" style={{ margin: 0 }}>No loading schedules yet for this sauda.</p>}
             </div>
             <div className="vsec"><h4>Dispatched</h4>
               {ds.length ? (
-                <div className="scroll"><table className="stack"><thead><tr><th>Dispatch</th><th>Date</th><th>Truck</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Grand total (₹)</th></tr></thead>
-                  <tbody>{ds.map((x) => (
+                <Paged list={ds} what="dispatches">{(sl) => <div className="scroll"><table className="stack"><thead><tr><th>Dispatch</th><th>Date</th><th>Truck</th><th className="n">Bags</th><th className="n">Weight (qtl)</th><th className="n">Grand total (₹)</th></tr></thead>
+                  <tbody>{sl.map((x) => (
                     <tr key={x.id}><td><RecLink id={x.id} to={'dispatch-view/' + x.id} close={close} /></td><td>{dt(x.date)}</td><td>{x.truck}</td><td className="n">{x.bags ? f0(x.bags) : '—'}</td><td className="n">{f2(x.weight)}</td><td className="n">{f2(calc(x.draft).grand)}</td></tr>
-                  ))}</tbody></table></div>
+                  ))}</tbody></table></div>}</Paged>
               ) : <p className="note" style={{ margin: 0 }}>No dispatches yet for this sauda.</p>}
             </div>
             <div className="vsec"><h4>Change history</h4><History s={s} /></div>

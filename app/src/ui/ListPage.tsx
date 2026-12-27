@@ -1,4 +1,5 @@
-import { Fragment, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Fragment, useRef, useState, useSyncExternalStore, type ReactNode, useEffect } from 'react';
+import { flushSync } from 'react-dom';
 import { Combo } from './Combo';
 import { Icon, toast } from './kit';
 import { nOf, today } from '../lib/format';
@@ -208,10 +209,22 @@ export function usePages<T>(list: T[], per = PER) {
   const from = (cur - 1) * per;
   return { slice: list.slice(from, from + per), page: cur, pages, from, total: list.length, setPage };
 }
+/** Any table's rows in pages, with Previous and Next under it. On paper every row is printed. */
+export function Paged<T>({ list, what, per = PER, children }: { list: T[]; what: string; per?: number; children: (rows: T[]) => ReactNode }) {
+  const p = usePages(list, per);
+  const [paper, setPaper] = useState(false);
+  useEffect(() => {
+    const on = () => flushSync(() => setPaper(true)), off = () => setPaper(false);
+    window.addEventListener('beforeprint', on);
+    window.addEventListener('afterprint', off);
+    return () => { window.removeEventListener('beforeprint', on); window.removeEventListener('afterprint', off); };
+  }, []);
+  return <>{children(paper ? list : p.slice)}<Pager p={p} what={what} /></>;
+}
 export function Pager({ p, what }: { p: ReturnType<typeof usePages<unknown>>; what: string }) {
   if (p.total <= 0) return null;
   return (
-    <div className="pager inner">
+    <div className="pager inner noprint">
       <span className="note">Showing {p.from + 1} to {p.from + p.slice.length} of {nOf(p.total, what)}</span>
       <div className="row">
         <button className="sm ghost" disabled={p.page === 1} onClick={() => p.setPage(p.page - 1)}><Icon n="left" />Previous</button>

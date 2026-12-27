@@ -98,6 +98,9 @@ The rules and the invoice format are in `app/shared/einvoice.ts`.
 
 ## Tally: bills for the connector
 
+The download button on the Tally settings page gives `app/public/downloads/ZrythTallyConnector.exe`. After a new connector build, copy
+`dist/ZrythTallyConnector-Local.exe` over it and push. Anyone with the link can download it; using it needs a Mill Sales login.
+
 The Tally connector (a Windows app on the client's PC, repository `zryth-solutions/mill-software-connector`) starts every call:
 it signs in like any user and sends the Firebase ID token as `Authorization: Bearer …`. The rules and the format are in `app/shared/tally.ts`.
 

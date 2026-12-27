@@ -3,6 +3,7 @@ import { api } from '../data/sync';
 import { S, useStore } from '../data/store';
 import type { Company } from '../data/types';
 import { dt, nOf, ymd } from '../lib/format';
+import { Paged } from '../ui/ListPage';
 import { can, go } from '../lib/router';
 import { confirmDialog, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
 import { cleanTally, tallyBlank, type TallyLedger, type TallyLinks, type TallyNames, type TallySync } from '../../shared/tally';
@@ -117,13 +118,13 @@ function LastSync({ syncs, err }: { syncs: Record<string, TallySync> | null; err
   return (
     <div className="card">
       <h3 className="ih"><Icon n="history" />Last sync</h3>
-      {!syncs ? <p className="note">{err || 'Loading…'}</p> : <div className="scroll">
+      {!syncs ? <p className="note">{err || 'Loading…'}</p> : <Paged list={[...real, ...samples]} what="companies">{(sl) => <div className="scroll">
         <table className="stack"><thead><tr><th>Company</th><th>Last sync</th><th>Done by</th><th>Result</th></tr></thead>
-          <tbody>{[...real, ...samples].map(({ id, name, s, sample }) => {
+          <tbody>{sl.map(({ id, name, s, sample }) => {
             const last = [s.got, s.put].filter((x) => !!x).sort((a, b) => b.at.localeCompare(a.at))[0];
             return <tr key={id}><td>{sample ? <>{name} <Tag t="Sample" c="m" /></> : <b>{name}</b>}</td><td>{last ? when(last.at) : 'Not synced yet'}</td><td>{last?.name || '—'}</td>
               <td style={{ whiteSpace: 'normal' }}>{last ? <SyncResult s={s} /> : '—'}</td></tr>;
-          })}</tbody></table></div>}
+          })}</tbody></table></div>}</Paged>}
       {syncs && samples.length ? <p className="note">The sample rows only show how this will look. They go away after the first real sync.</p> : null}
     </div>
   );
@@ -148,7 +149,9 @@ export default function Tally() {
   });
   return (
     <>
-      <PageHead title="Tally settings" lead="What each billing company, its ledgers and units are called in Tally. The Tally connector enters bills under these names." />
+      <PageHead title="Tally settings" lead="What each billing company, its ledgers and units are called in Tally. The Tally connector enters bills under these names.">
+        <a className="btn" href="/downloads/ZrythTallyConnector.exe" download title="For the Windows PC that has Tally"><Icon n="download" />Tally connector download</a>
+      </PageHead>
       {err ? <div className="alert">{err}</div> : null}
       {links ? <LastSync syncs={syncs} err={syncErr} /> : null}
       {!links ? <div className="card"><p className="note">{err ? 'Could not load the settings.' : 'Loading…'}</p></div>

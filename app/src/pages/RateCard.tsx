@@ -5,7 +5,7 @@ import type { BasisKey, Product, RateEntry } from '../data/types';
 import { dt, f2, today } from '../lib/format';
 import { may } from '../lib/router';
 import { Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
-import { downloadCsv } from '../ui/ListPage';
+import { downloadCsv, Paged } from '../ui/ListPage';
 
 /* Rate Card (like the other mill software): the rate of each base product, day by day and by location.
    Rates are set for today only; a rate stays in force until a newer one is set. Create New Sauda fills in
@@ -29,10 +29,10 @@ const historyDialog = (p: Product, loc: string) => {
     title: `Rate history: ${p.name}`, desc: loc === ALL_LOC ? 'All locations, newest first.' : `${loc} and all locations, newest first.`, size: 'md',
     body: (close) => <>
       {list.length ? (
-        <div className="scroll"><table>
+        <Paged list={list} what="rates">{(sl) => <div className="scroll"><table>
           <thead><tr><th>Date</th><th>Location</th><th className="n">Rate (₹)</th><th>Rate basis</th><th>Set by</th></tr></thead>
-          <tbody>{list.map((r) => <tr key={r.id}><td>{dt(r.date)}</td><td>{r.loc}</td><td className="n">{f2(r.rate)}</td><td>{BASIS[r.basis][0]}</td><td>{r.by}</td></tr>)}</tbody>
-        </table></div>
+          <tbody>{sl.map((r) => <tr key={r.id}><td>{dt(r.date)}</td><td>{r.loc}</td><td className="n">{f2(r.rate)}</td><td>{BASIS[r.basis][0]}</td><td>{r.by}</td></tr>)}</tbody>
+        </table></div>}</Paged>
       ) : <p className="note">No rates set yet.</p>}
       <div className="dlg-foot"><button onClick={close}>OK</button></div>
     </>,
@@ -108,10 +108,10 @@ export default function RateCard() {
       {cats.length ? cats.map((cat) => (
         <div className="card" key={cat}>
           <div className="hd"><div><h3>{cat}</h3></div></div>
-          <div className="scroll">
+          <Paged key={loc + q} list={rows.filter((r) => (r.p.cat || 'Other') === cat)} what="products">{(sl) => <div className="scroll">
             <table className="stack ratecard">
               <thead><tr><th>Product</th><th className="n">Rate (₹)</th><th>Rate basis</th><th>Rate from</th><th>Change</th><th>Set by</th><th className="r">History</th></tr></thead>
-              <tbody>{rows.filter((r) => (r.p.cat || 'Other') === cat).map(({ p, e, prev }) => {
+              <tbody>{sl.map(({ p, e, prev }) => {
                 const v = ed?.[p.id];
                 return (
                   <tr key={p.id}>
@@ -128,7 +128,7 @@ export default function RateCard() {
                 );
               })}</tbody>
             </table>
-          </div>
+          </div>}</Paged>
         </div>
       )) : <div className="card"><p className="note" style={{ margin: 0 }}>No products match “{q.trim()}”.</p></div>}
     </>

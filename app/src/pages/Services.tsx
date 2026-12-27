@@ -10,7 +10,7 @@ import { can, go, goBack, may } from '../lib/router';
 import { BackBtn } from '../ui/Back';
 import { svcList } from './ServiceMaster';
 import { svcBillingDialog } from './Billing';
-import { IOButtons, ListPage, type Item } from '../ui/ListPage';
+import { IOButtons, ListPage, Paged, type Item } from '../ui/ListPage';
 
 /* Services (e.g. Grinding) are billed apart from the dispatch: their own bill, quantity × rate or a fixed amount, GST per service. */
 const services = svcList;
@@ -195,13 +195,13 @@ export function ServiceView({ id }: { id: string }) {
         ]} />
       </div>
       <div className="card"><h3 className="ih"><Icon n="services" />Services</h3>
-        <div className="scroll"><table className="stack">
+        <Paged list={c.lines} what="services">{(sl) => <div className="scroll"><table className="stack">
           <thead><tr><th>Service</th><th className="n">Quantity</th><th className="n">Rate / amount (₹)</th><th className="n">Amount (₹)</th><th className="n">GST (₹)</th></tr></thead>
-          <tbody>{c.lines.map((l, i) => (
+          <tbody>{sl.map((l, i) => (
             <tr key={i}><td>{l.name}</td><td className="n">{l.unit ? `${l.q} ${l.unit}` : '—'}</td><td className="n">{f2(l.rate)}</td><td className="n">{f2(l.amt)}</td>
               <td className="n">{f2(l.gst)}{l.g ? <span className="note">{` (${l.g}%)`}</span> : null}</td></tr>
           ))}</tbody>
-        </table></div>
+        </table></div>}</Paged>
       </div>
       <div className="card"><div className="tot">
         <h3>Totals</h3>

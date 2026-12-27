@@ -140,6 +140,11 @@ aside a.on .pill{background:var(--prifg);color:var(--pri)}
 button{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;font-size:14px;font-weight:500;border-radius:6px;border:1px solid transparent;background:var(--pri);color:var(--prifg);padding:0 16px;min-height:40px;transition:background-color .15s,opacity .15s}
 button:hover{opacity:.9}
 button.ghost{background:var(--bg);color:var(--ink);border-color:var(--line)}
+/* a long line under the heading wraps, so the buttons stay in the right corner */
+.phead>div:first-child{flex:1 1 320px;min-width:0}
+/* a link that looks like a button */
+a.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;font-size:14px;font-weight:500;border-radius:6px;background:var(--pri);color:var(--prifg);padding:8px 16px;min-height:40px;text-decoration:none}
+a.btn:hover{opacity:.9}a.btn svg{width:16px;height:16px;flex:none}
 button.ghost:hover{background:var(--accent);opacity:1}
 button.sm{min-height:36px;padding:0 12px;font-size:14px}
 button.danger{background:#ef4444;color:#f8fafc;border-color:transparent}
@@ -335,7 +340,7 @@ aside .brand{position:relative}
  .lead{font-size:14px}
  .phead{margin-bottom:16px;gap:12px}
  .pact{width:100%}
- .pact>button{flex:1 1 auto}
+ .pact>button,.pact>a.btn{flex:1 1 auto}
  .card,.card.search{padding:16px;margin-bottom:16px;border-radius:10px}
  .card.pager{padding:12px 16px}
  .card.pager .row{width:100%;justify-content:space-between}

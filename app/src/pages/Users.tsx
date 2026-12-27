@@ -4,7 +4,7 @@ import { useMe } from '../data/me';
 import { clearAllData, loadTestData } from '../data/testData';
 import { dt } from '../lib/format';
 import { confirmDialog, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
-import { ListPage, type Item } from '../ui/ListPage';
+import { ListPage, Paged, type Item } from '../ui/ListPage';
 import { EMAIL_RE, LOGIN_RE, ACTS, MODULES, PW_MIN, roleNameErr, type Act, type RoleInfo, type Member, type Module, type Perms, type NewUser, type Role, type UserPatch } from '../../shared/roles';
 
 /* Users (admin only): make logins with a role and a starting password, change the role or password,
@@ -191,8 +191,8 @@ export default function Users() {
       <div className="card">
         <div className="hd"><h3 className="ih" style={{ margin: 0 }}><Icon n="user" />What each role can do</h3>
           <button disabled={!loaded} onClick={() => roleDialog(null)}><Icon n="plus" />Create New Role</button></div>
-        <table className="stack"><thead><tr><th>Role</th><th>Permissions</th><th className="n">Users</th><th className="r">Actions</th></tr></thead>
-          <tbody>{!loaded ? <tr><td colSpan={4} className="note">Loading…</td></tr> : roles.map((r) => {
+        <Paged list={roles} what="roles">{(sl) => <table className="stack"><thead><tr><th>Role</th><th>Permissions</th><th className="n">Users</th><th className="r">Actions</th></tr></thead>
+          <tbody>{!loaded ? <tr><td colSpan={4} className="note">Loading…</td></tr> : sl.map((r) => {
             const n = users.filter((u) => u.role === r.id).length;
             return (
               <tr key={r.id}><td className="nw"><b>{r.name}</b>{r.off ? <> <Tag t="Turned off" c="w" /></> : null}</td><td className="wrap">{r.id === 'admin' ? 'Everything, always, and makes users' : sums(r.perms)}</td><td className="n">{n}</td>
@@ -206,7 +206,7 @@ export default function Users() {
                     : confirmDialog({ title: 'Delete role', text: `Delete the role ${r.name}? This cannot be undone.`, onOk: () => act('roles/remove', { role: r.id }, `Role ${r.name} deleted`) })}><Icon n="trash" />Delete</button>
                 </div>}</td></tr>
             );
-          })}</tbody></table>
+          })}</tbody></table>}</Paged>
       </div>
       <div className="card">
         <h3 className="ih"><Icon n="history" />Test data</h3>

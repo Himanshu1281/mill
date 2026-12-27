@@ -7,7 +7,7 @@ import { blockedDialog, closeAllDialogs, confirmDialog, Dash, formDialog, Icon, 
 import { go, may } from '../lib/router';
 import { prodCats } from './CategoryMaster';
 import { adminSure, isAdminLogin, selfApprove } from './Approvals';
-import { IOButtons, ListPage, type Item } from '../ui/ListPage';
+import { IOButtons, ListPage, Paged, type Item } from '../ui/ListPage';
 
 /* ---------- Editing a product or variant that saudas, schedules or dispatches already use goes to Approvals ---------- */
 const show = (k: string, x: unknown) => (k === 'tax' ? (x ? 'Taxable' : 'Exempt') : k === 'bardana' ? f0(+(x as number) * 100) + ' kg' : String(x ?? '') || '—');
@@ -124,10 +124,10 @@ export default function Products() {
             </div>
           </div>
           {!open.has(p.id) ? null : vs.length ? (
-            <div className="scroll">
+            <Paged list={vs} what="variants">{(sl) => <div className="scroll">
               <table className="stack sticky1">
                 <thead><tr><th>Variant</th><th>Billing name</th><th>Sold as</th><th className="n">Bag weight (qtl)</th><th>Bag colour</th><th className="n">Bardana (kg)</th><th>Tax</th><th className="n">Katte rate (₹)</th><th className="r">Actions</th></tr></thead>
-                <tbody>{vs.map((v) => (
+                <tbody>{sl.map((v) => (
                   <tr key={v.id}>
                     <td>{v.name}{pendingMaster(v.id) ? <div>{waitingTag(v.id)}</div> : null}</td><td>{v.bill || v.name}</td><td>{v.unit === 'ton' ? 'Loose, by ton' : 'Bag'}</td><td className="n">{v.qtl}</td><td>{v.colour || <Dash />}</td>
                     <td className="n">{f0(v.bardana * 100)}</td><td>{v.tax ? <Tag t="Taxable" c="a" /> : <Tag t="Exempt" c="o" />}</td><td className="n">{v.katte || '—'}</td>
@@ -141,7 +141,7 @@ export default function Products() {
                   </tr>
                 ))}</tbody>
               </table>
-            </div>
+            </div>}</Paged>
           ) : <p className="note">{p.cat === 'Services' ? `Service, billed in Service summary${p.svcUnit ? ` per ${p.svcUnit}` : ' as a fixed amount'}${p.svcRate !== undefined && p.svcRate !== '' ? ` · usual ₹${p.svcRate}` : ''}${p.svcTax !== undefined && p.svcTax !== '' ? ` · GST ${p.svcTax}%` : ''}.` : 'No variants yet.'}</p>}
         </div>
       ),

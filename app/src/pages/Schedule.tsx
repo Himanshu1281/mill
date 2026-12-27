@@ -10,7 +10,7 @@ import { BackBtn } from '../ui/Back';
 import { RecIds, SaudaIds } from './Sauda';
 import { Combo } from '../ui/Combo';
 import { blockedDialog, confirmDialog, DL, Icon, PageHead, Tag, toast } from '../ui/kit';
-import { clearSearches, IOButtons, ListPage, type Item } from '../ui/ListPage';
+import { clearSearches, IOButtons, ListPage, Paged, type Item } from '../ui/ListPage';
 import { histDialog, PartyBox, RatesTable, saudaFacts, schStatus, approx, balTons } from './shared';
 import { NEW_SAUDA, saudaDialog } from './saudaForm';
 import { dispOpen } from './Dispatch';
@@ -318,9 +318,9 @@ export function ScheduleView({ id }: { id: string }) {
           {l.log!.map((x, i) => <div key={i} className="alert o" style={{ marginTop: 8 }}><b>{dt(x.at)}</b> · {x.t}</div>)}</div>
       ) : null}
       <div className="card"><h3 className="ih"><Icon n="products" />Items to load</h3>
-        <div className="scroll"><table className="stack"><thead><tr><th>Item</th><th className="n">Quantity</th><th>Unit</th><th className="n">Weight (qtl)</th></tr></thead>
-          <tbody>{l.items.map((i, j) => { const v = V(i.v); return <tr key={j}><td>{v.name}</td><td className="n">{f0(v.unit === 'ton' ? tonToQtl(i.q) : i.q)}</td><td>{v.unit === 'ton' ? 'quintal' : 'bags'}</td><td className="n">{f2(+i.q * (v.unit === 'ton' ? 10 : v.qtl))}</td></tr>; })}</tbody>
-        </table></div>
+        <Paged list={l.items} what="items">{(sl) => <div className="scroll"><table className="stack"><thead><tr><th>Item</th><th className="n">Quantity</th><th>Unit</th><th className="n">Weight (qtl)</th></tr></thead>
+          <tbody>{sl.map((i, j) => { const v = V(i.v); return <tr key={j}><td>{v.name}</td><td className="n">{f0(v.unit === 'ton' ? tonToQtl(i.q) : i.q)}</td><td>{v.unit === 'ton' ? 'quintal' : 'bags'}</td><td className="n">{f2(+i.q * (v.unit === 'ton' ? 10 : v.qtl))}</td></tr>; })}</tbody>
+        </table></div>}</Paged>
       </div>
       <div className="card"><PartyBox id={l.party} /></div>
       {s ? (
