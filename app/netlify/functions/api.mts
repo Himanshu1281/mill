@@ -15,15 +15,18 @@
  *   GET  /api/roles           what each role may do (admin only)
  *   POST /api/roles           change what one role may do: role, perms (admin only)
  *   POST /api/einvoice        get the IRN, QR code and e-way bill of a Tax Invoice from the government portal (shared/einvoice.ts)
+ *   GET  /api/tally/bills     the bills not in Tally yet, for the Tally connector (shared/tally.ts)
+ *   POST /api/tally/result    which of them are in Tally now
  * A member document holds { name, role, login, disabled }. One with no role (made before roles) counts as admin.
  */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { Config } from '@netlify/functions';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import { COLLS, EDIT_HOURS, type Coll, type Seq, type StateResult, type SyncBody } from '../../shared/sync';
 import { einvPayload, einvReply, type EinvAsk, type EinvDone } from '../../shared/einvoice';
+import { billPrint, tallySale, type TallyBills, type TallyDone, type TallyNames } from '../../shared/tally';
 import { PERMS_V, type Act, allRoles, cleanPerms, decides, EMAIL_RE, isCustom, isRole, mayDo, roleNameErr, LOGIN_RE, loginEmail, loginOf, PW_MIN, toRole, type RoleInfo, type Member, type Module, type NewUser, type UserPatch } from '../../shared/roles';
 
 /** where the number series start on a new database: S-101, L-01, D-1, A-01, SV-001 */
@@ -415,6 +418,70 @@ async function einvoice(fs: Firestore, b: EinvAsk, who: { email: string }): Prom
   return done;
 }
 
+/* ---------- Tally: the connector on the client's PC asks for the bills to enter, then says which are in ----------
+   What is in Tally is kept in tallyBills, one document per bill (same id), and not on the bill: the app saves whole
+   bills, so a copy opened earlier would wipe it. */
+const TALLY_MAX = 100;
+/** the id sent to the connector: the bill's own, and a mark of what is on it */
+const tallyId = (bill: string, b: Rec) => `${bill}~${createHash('sha256').update(billPrint(b)).digest('hex').slice(0, 10)}`;
+const TALLY_ID = /^(.+)~[0-9a-f]{10}$/;
+
+async function tallyBills(fs: Firestore, q: URLSearchParams): Promise<TallyBills> {
+  const from = q.get('from') || '', want = (q.get('company') || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || Number.isNaN(Date.parse(from))) throw new BadRequest('Give the date to start from, e.g. from=2027-01-01');
+  const set = Object.entries(((await fs.doc('meta/tally').get()).data() || {}) as Record<string, TallyNames>).filter(([, t]) => t?.company);
+  if (!set.length) throw new BadRequest('The names used in Tally are not set yet');
+  if (!want && set.length > 1) throw new BadRequest(`Give the company as it is named in Tally: ${set.map(([, t]) => t.company).join(', ')}`);
+  const mine = set.filter(([, t]) => !want || t.company === want);
+  if (!mine.length) throw new BadRequest(`${want} is not linked to a company here`);
+  if (mine.length > 1) throw new BadRequest(`${want} is linked to more than one company here`);
+  const [co, names] = mine[0];
+
+  /* a deleted bill keeps no date, so it is not found */
+  const bills = (await fs.collection('bills').where('date', '>=', from).get()).docs
+    .filter((d) => d.data().company === co && !d.data()._deleted)
+    .sort((a, b) => String(a.data().date).localeCompare(String(b.data().date)) || a.data().n - b.data().n);
+  const out: TallyBills = { company: names.company, sales: [], problems: [], more: false };
+  if (!bills.length) return out;
+  const marks = await fs.getAll(...bills.map((d) => fs.doc('tallyBills/' + d.id)));
+  const todo = bills.map((d, i) => ({ id: d.id, b: d.data(), uid: tallyId(d.id, d.data()), mark: marks[i].data() }))
+    .filter((x) => !(x.mark?.status === 'entered' && x.mark.uid === x.uid));
+  const ids = [...new Set(todo.map((x) => x.b.party as string))].filter((id) => !badId(id));
+  const party = new Map((ids.length ? await fs.getAll(...ids.map((id) => fs.doc('parties/' + id))) : []).map((d) => [d.id, d.data()?._deleted ? '' : String(d.data()?.name || '')]));
+  for (const { id, b, uid, mark } of todo) {
+    const s = mark?.status === 'entered' ? `An earlier bill with this number, since deleted here, is still in Tally. Delete it there, then report ${mark.uid} as removed`
+      : tallySale(b, uid, party.get(b.party) || '', names);
+    if (typeof s === 'string') out.problems.push({ bill: id, no: String(b.no), why: s });
+    else if (out.sales.length < TALLY_MAX) out.sales.push(s);
+    else out.more = true;
+  }
+  return out;
+}
+
+async function tallyResult(fs: Firestore, body: { results?: unknown }, who: { email: string }) {
+  const list = body?.results as TallyDone[];
+  if (!Array.isArray(list) || !list.length || list.length > TXN_MAX) throw new BadRequest(`Give 1 to ${TXN_MAX} results`);
+  const rows = list.map((r) => {
+    const bill = TALLY_ID.exec(typeof r?.id === 'string' ? r.id : '')?.[1];
+    if (!bill || badId(bill)) throw new BadRequest(`Bad id: ${String(r?.id)}`);
+    if (!['entered', 'failed', 'removed'].includes(r.status)) throw new BadRequest(`Bad status for ${r.id}`);
+    return { ...r, bill, ref: fs.doc('tallyBills/' + bill) };
+  });
+  if (new Set(rows.map((r) => r.bill)).size !== rows.length) throw new BadRequest('A bill is given twice');
+  await fs.runTransaction(async (tx) => {
+    const got = await tx.getAll(...rows.map((r) => fs.doc('bills/' + r.bill)), ...rows.map((r) => r.ref));
+    rows.forEach((r, i) => {
+      if (!got[i].exists) throw new BadRequest(`No such bill: ${r.bill}`);
+      const cur = got[rows.length + i].data(), entered = cur?.status === 'entered';
+      if (r.status === 'removed') { if (cur?.uid === r.id) tx.delete(r.ref); return; }
+      if (entered && cur.uid === r.id) return; // known already; a later "failed" does not undo it
+      if (entered) throw new Clash(`${r.bill}: an earlier bill with this number is still marked as in Tally`);
+      tx.set(r.ref, { uid: r.id, status: r.status, ...(r.status === 'failed' ? { error: String(r.error || '').slice(0, 500) } : {}), at: new Date().toISOString(), by: who.email });
+    });
+  });
+  return { ok: true };
+}
+
 async function handle(req: Request) {
   const fs = init();
   const path = new URL(req.url).pathname.replace(/^\/api\/?/, '').replace(/\/$/, '');
@@ -451,6 +518,14 @@ async function handle(req: Request) {
     if (req.method === 'POST' && path === 'einvoice') {
       if (!mayDo(me, 'bills', 'create') && !mayDo(me, 'bills', 'edit')) return json({ error: `${me.roleName} login: can't make bills` }, 403);
       return json(await einvoice(fs, (await req.json()) as EinvAsk, meWho));
+    }
+    if (req.method === 'GET' && path === 'tally/bills') {
+      if (!mayDo(me, 'bills', 'view')) return json({ error: `${me.roleName} login: can't see bills` }, 403);
+      return json(await tallyBills(fs, new URL(req.url).searchParams));
+    }
+    if (req.method === 'POST' && path === 'tally/result') {
+      if (!mayDo(me, 'bills', 'create') && !mayDo(me, 'bills', 'edit')) return json({ error: `${me.roleName} login: can't change bills` }, 403);
+      return json(await tallyResult(fs, (await req.json()) as { results?: unknown }, meWho));
     }
     if (path === 'users' || path.startsWith('users/')) {
       if (me.role !== 'admin') return json({ error: 'Only an admin can manage users' }, 403);

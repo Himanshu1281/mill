@@ -96,6 +96,41 @@ government-format API (`/einv/v1/govt/api/Invoice/`). Two environment variables 
 Until both are set, the IRN, QR text and e-way bill number are typed on the bill (IRN / e-way details).
 The rules and the invoice format are in `app/shared/einvoice.ts`.
 
+## Tally: bills for the connector
+
+The Tally connector (a Windows app on the client's PC, repository `zryth-solutions/mill-software-connector`) starts every call:
+it signs in like any user and sends the Firebase ID token as `Authorization: Bearer …`. The rules and the format are in `app/shared/tally.ts`.
+
+| Call | What it does | Needs |
+|---|---|---|
+| `GET /api/tally/bills?from=2027-01-01&company=<name in Tally>` | The bills from that date that are not in Tally yet, oldest first, 100 at a time | Bills: view |
+| `POST /api/tally/result` | What became of each: `{ "results": [{ "id": "…", "status": "entered" }] }` | Bills: create or edit |
+
+- `from` is required, so old bills already typed into Tally by hand are not sent again. Choose the day the connector starts.
+- `company` may be left out when only one company is set up.
+- The answer is `{ company, sales, problems, more }`. `company` and `sales` are in the connector's own file format, so they can go straight
+  to its `prepare()`. `problems` lists the bills that can't be sent, and why. `more` means: enter these, report them, ask again.
+- Send back each `id` exactly as it came. `status` is `entered`; `failed` (add `error`; the bill is sent again next time); or `removed`
+  (its entry was deleted in Tally).
+- A sale the connector skips as already pushed is in Tally: report it as `entered` too.
+- A deleted bill's number is used again. If the old one is in Tally, the new one is a problem until the old is deleted there and reported `removed`.
+- Deleting a bill here does not delete it in Tally, and nothing warns about it unless its number is used again.
+- What is in Tally is kept in Firestore, `tallyBills`, one document per bill.
+
+The names used in Tally are in the Firestore document `meta/tally`, one field per company (its id in `companies`), made by hand in the
+Firebase console. Every name must be exactly as in Tally. Until it is there, both the app and the rest of the API work as before.
+
+```json
+{ "<company id>": {
+  "company": "Company name in Tally", "tax": "GST Sales", "supply": "Sales",
+  "ledgers": { "sales": "Flour Sales", "salesSupply": "Exempt Sales", "cgst": "CGST", "sgst": "SGST", "igst": "IGST",
+    "tcs": "TCS", "other": "Other Charges", "round": "Round Off" },
+  "units": { "Kt.": "Bag", "Qtl": "Qtl" } } }
+```
+
+Party names and the item names on the bill must also exist in Tally with the same spelling. `salesSupply` is optional (else `sales`).
+A fixed-amount service has no unit, so its bill is listed as a problem and entered by hand.
+
 ## Permissions
 
 What each role can create, edit, delete and view is set by the admin on the Users page and kept in Firestore, `meta/roles`.
