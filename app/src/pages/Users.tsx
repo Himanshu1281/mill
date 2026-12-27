@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../data/sync';
 import { useMe } from '../data/me';
-import { clearAllData, loadTestData } from '../data/testData';
 import { dt } from '../lib/format';
 import { confirmDialog, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
 import { ListPage, Paged, type Item } from '../ui/ListPage';
@@ -207,23 +206,6 @@ export default function Users() {
                 </div>}</td></tr>
             );
           })}</tbody></table>}</Paged>
-      </div>
-      <div className="card">
-        <h3 className="ih"><Icon n="history" />Test data</h3>
-        <p className="note" style={{ marginTop: 0 }}>For trying the software: a month of saudas, loading schedules, dispatches (final and draft) and service bills, with the sample products and parties.
-          Both buttons replace <b>all</b> the data for everyone; the logins above stay. Before going live, clear it and enter the real masters.</p>
-        <div className="row">
-          <button className="ghost" onClick={() => confirmDialog({
-            title: 'Load test data', ok: 'Load test data',
-            text: 'Replace all saudas, schedules, dispatches, service bills, products and parties with test data? Everyone using the software will see it. This cannot be undone.',
-            onOk: () => { const n = loadTestData(); toast(`Test data loaded: ${n.saudas} saudas, ${n.schedules} schedules, ${n.dispatches} dispatches`); },
-          })}><Icon n="download" />Load test data</button>
-          <button className="danger" onClick={() => confirmDialog({
-            title: 'Clear all data', match: 'CLEAR', ok: 'Clear all data',
-            text: 'Delete all saudas, schedules, dispatches, service bills, products, parties and brokers for everyone? The logins stay. This cannot be undone.',
-            onOk: () => { clearAllData(); toast('All data cleared'); },
-          })}><Icon n="trash" />Clear all data</button>
-        </div>
       </div>
     </>
   );
