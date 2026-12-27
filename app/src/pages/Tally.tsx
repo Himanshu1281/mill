@@ -6,7 +6,7 @@ import { can, go } from '../lib/router';
 import { confirmDialog, Icon, openDialog, PageHead, Tag, toast } from '../ui/kit';
 import { cleanTally, tallyBlank, type TallyLedger, type TallyLinks, type TallyNames } from '../../shared/tally';
 
-/* Tally names (admin only): what each billing company, its voucher types, ledgers and units are called in Tally.
+/* Tally settings (admin only): what each billing company, its voucher types, ledgers and units are called in Tally.
    The Tally connector enters bills under these names. They are kept on the server (meta/tally), not with the masters. */
 
 const LEDGERS: [TallyLedger, string, string][] = [
@@ -33,7 +33,7 @@ function NamesForm({ c, t, done, close }: { c: Company; t?: TallyNames; done: (x
     setBusy(true); setErr('');
     try {
       done(await api<TallyLinks>('tally/names', { method: 'POST', body: JSON.stringify({ company: c.id, names }) }));
-      close(); toast(`Tally names of ${c.name} saved`, 'ok');
+      close(); toast(`Tally settings of ${c.name} saved`, 'ok');
     } catch (x) { setErr((x as Error).message); setBusy(false); }
   };
   return (
@@ -51,7 +51,7 @@ function NamesForm({ c, t, done, close }: { c: Company; t?: TallyNames; done: (x
         {units.map((u) => <label key={u} className="third">{u}<input value={n.units?.[u] || ''} placeholder={u} onChange={(e) => setN({ ...n, units: { ...n.units, [u]: e.target.value } })} /></label>)}
       </div>
       {err ? <p className="gate-err" role="alert">{err}</p> : null}</div>
-      <div className="dlg-foot"><button type="button" className="ghost" onClick={close}>Cancel</button><button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save names'}</button></div>
+      <div className="dlg-foot"><button type="button" className="ghost" onClick={close}>Cancel</button><button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button></div>
     </form>
   );
 }
@@ -63,11 +63,11 @@ function CompanyCard({ c, t, edit, unlink }: { c: Company; t?: TallyNames; edit:
   return (
     <div className="card tally">
       <div className="hd">
-        <div><h3>{c.name} <Tag t={t ? 'Filled in' : 'Not filled in'} c={t ? 'o' : 'a'} /></h3>{c.gstin ? <span className="note">GSTIN {c.gstin}</span> : null}</div>
+        <div><h3>{c.name} <Tag t={t ? 'Set up' : 'Not set up'} c={t ? 'o' : 'a'} /></h3>{c.gstin ? <span className="note">GSTIN {c.gstin}</span> : null}</div>
         <div className="row">{t ? <>
-          <button className="sm ghost" aria-label={`Edit the Tally names of ${c.name}`} onClick={edit}><Icon n="pencil" />Edit</button>
-          <button className="sm ghost" aria-label={`Remove the Tally names of ${c.name}`} onClick={unlink}><Icon n="trash" />Remove</button>
-        </> : <button className="sm" onClick={edit}>Fill in names</button>}</div>
+          <button className="sm ghost" aria-label={`Edit the Tally settings of ${c.name}`} onClick={edit}><Icon n="pencil" />Edit</button>
+          <button className="sm ghost" aria-label={`Remove the Tally settings of ${c.name}`} onClick={unlink}><Icon n="trash" />Remove</button>
+        </> : <button className="sm" onClick={edit}>Set up</button>}</div>
       </div>
       {t ? <>
         <dl className="dl">
@@ -80,7 +80,7 @@ function CompanyCard({ c, t, edit, unlink }: { c: Company; t?: TallyNames; edit:
           <dd>{t.ledgers[k] || <span className="note">{k === 'salesSupply' ? 'Same as the sales ledger' : 'Blank'}</span>}</dd></div>)}</dl>
         {units.length ? <><h4>Units</h4><dl className="dl">{units.map(([u, v]) => <div key={u}><dt>{u}</dt><dd>{v}</dd></div>)}</dl></> : null}
         {blank.length ? <p className="note">A bill with {blank.map((k) => LABEL[k]).join(', ')} is held back until that ledger is filled in.</p> : null}
-      </> : <p className="note">Its bills can't go to Tally until the names are filled in.</p>}
+      </> : <p className="note">Its bills can't go to Tally until this is set up.</p>}
     </div>
   );
 }
@@ -90,23 +90,23 @@ export default function Tally() {
   const [links, setLinks] = useState<TallyLinks | null>(null);
   const [err, setErr] = useState('');
   useEffect(() => { api<TallyLinks>('tally/names').then(setLinks, (x: Error) => setErr(x.message)); }, []);
-  const edit = (c: Company) => openDialog({ title: `${c.name}: names in Tally`, desc: 'Type every name exactly as it is in Tally.', size: 'lg', body: (close) => <NamesForm c={c} t={links?.[c.id]} done={setLinks} close={close} /> });
+  const edit = (c: Company) => openDialog({ title: `${c.name}: Tally settings`, desc: 'Type every name exactly as it is in Tally.', size: 'lg', body: (close) => <NamesForm c={c} t={links?.[c.id]} done={setLinks} close={close} /> });
   const unlink = (c: Company) => confirmDialog({
-    title: 'Remove Tally names', ok: 'Remove', text: `Remove the Tally names of ${c.name}? The connector then can't get its bills until they are filled in again. Bills already in Tally stay there.`,
+    title: 'Remove Tally settings', ok: 'Remove', text: `Remove the Tally settings of ${c.name}? The connector then can't get its bills until they are set up again. Bills already in Tally stay there.`,
     onOk: async () => {
-      try { setLinks(await api<TallyLinks>('tally/names', { method: 'POST', body: JSON.stringify({ company: c.id, names: null }) })); toast(`Tally names of ${c.name} removed`, 'ok'); } catch (x) { toast((x as Error).message, 'err'); }
+      try { setLinks(await api<TallyLinks>('tally/names', { method: 'POST', body: JSON.stringify({ company: c.id, names: null }) })); toast(`Tally settings of ${c.name} removed`, 'ok'); } catch (x) { toast((x as Error).message, 'err'); }
     },
   });
   return (
     <>
-      <PageHead title="Tally names" lead="What each billing company, its ledgers and units are called in Tally. The Tally connector enters bills under these names." />
+      <PageHead title="Tally settings" lead="What each billing company, its ledgers and units are called in Tally. The Tally connector enters bills under these names." />
       {err ? <div className="alert">{err}</div> : null}
-      {!links ? <div className="card"><p className="note">{err ? 'Could not load the names.' : 'Loading…'}</p></div>
+      {!links ? <div className="card"><p className="note">{err ? 'Could not load the settings.' : 'Loading…'}</p></div>
         : !S.companies.length ? <div className="card"><p className="note">No companies yet.</p>{can('companies') ? <button className="ghost sm" onClick={() => go('companies')}>Add one in Company master</button> : null}</div>
         : S.companies.map((c) => <CompanyCard key={c.id} c={c} t={links[c.id]} edit={() => edit(c)} unlink={() => unlink(c)} />)}
       <div className="card">
         <h3 className="ih"><Icon n="check" />Also needed in Tally</h3>
-        <p className="note" style={{ margin: '0 0 12px' }}>These are not filled in here. They must be in Tally with the same spelling as in this software. The connector checks them first and lists what is missing.</p>
+        <p className="note" style={{ margin: '0 0 12px' }}>These are not set here. They must be in Tally with the same spelling as in this software. The connector checks them first and lists what is missing.</p>
         <dl className="dl">
           <div><dt>Every party you bill</dt><dd>As a ledger, by its name in Parties</dd></div>
           <div><dt>Every item</dt><dd>As a stock item, by its billing name</dd></div>

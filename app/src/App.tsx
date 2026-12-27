@@ -32,7 +32,7 @@ const NAV: [string, [string, string][]][] = [
   ['Sales', [['rates', 'Rate card'], ['sauda', 'Sauda booking'], ['schedule', 'Loading schedule'], ['dispatch', 'Dispatch summary'], ['services', 'Service summary'], ['bills', 'Billing']]],
   ['Approvals', [['approvals', 'Approvals']]],
   ['Sales masters', [['products', 'Products & variants'], ['category-master', 'Category master'], ['service-master', 'Service master'], ['parties', 'Parties'], ['companies', 'Company master'], ['brokers', 'Brokers']]],
-  ['Admin', [['users', 'Users'], ['tally', 'Tally names']]],
+  ['Admin', [['users', 'Users'], ['tally', 'Tally settings']]],
 ];
 /** sub-pages light up their section in the menu */
 const SECTION: Record<string, string> = { 'sauda-new': 'sauda', 'schedule-view': 'schedule', 'schedule-new': 'schedule', 'dispatch-view': 'dispatch', 'dispatch-new': 'dispatch', 'service-new': 'services', 'service-edit': 'services', 'service-view': 'services', 'bill-view': 'bills' };

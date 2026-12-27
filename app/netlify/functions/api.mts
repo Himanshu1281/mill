@@ -552,7 +552,7 @@ async function handle(req: Request) {
       return json(await tallyResult(fs, (await req.json()) as { results?: unknown }, meWho));
     }
     if (path === 'tally/names') {
-      if (me.role !== 'admin') return json({ error: 'Only an admin can change the Tally names' }, 403);
+      if (me.role !== 'admin') return json({ error: 'Only an admin can change the Tally settings' }, 403);
       if (req.method === 'GET') return json(links((await fs.doc('meta/tally').get()).data()));
       if (req.method === 'POST') return json(await saveTallyNames(fs, (await req.json()) as { company?: unknown; names?: unknown }, meWho));
       return json({ error: 'Not found' }, 404);

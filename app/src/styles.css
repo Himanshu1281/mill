@@ -777,7 +777,7 @@ label.chk{font-weight:500}
  body.print-eway .billpage{display:none}
  body.print-eway .ewaypage{display:block;margin:0}
 }
-/* Tally names: one card a company */
+/* Tally settings: one card a company */
 .tally .hd h3{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
 .tally h4{margin:20px 0 12px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;font-weight:600}
 .tally>p.note{margin:0}.tally>.dl+p.note{margin-top:16px}

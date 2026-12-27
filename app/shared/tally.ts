@@ -67,7 +67,7 @@ export function tallySale(b: R, id: string, partyName: string, t: TallyNames): T
   };
 }
 
-/* ---------- the Tally names page (admin only) ----------
+/* ---------- the Tally settings page (admin only) ----------
    GET  /api/tally/names   every company's names, by company id
    POST /api/tally/names   { company, names } saves one company's; names null: no longer linked to Tally */
 export type TallyLinks = Record<string, TallyNames>;

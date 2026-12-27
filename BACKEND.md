@@ -105,7 +105,7 @@ it signs in like any user and sends the Firebase ID token as `Authorization: Bea
 |---|---|---|
 | `GET /api/tally/bills?from=2027-01-01&company=<name in Tally>` | The bills from that date that are not in Tally yet, oldest first, 100 at a time | Bills: view |
 | `POST /api/tally/result` | What became of each: `{ "results": [{ "id": "…", "status": "entered" }] }` | Bills: create or edit |
-| `GET /api/tally/names` | Each company's names in Tally, by company id (for the Tally names page) | Admin |
+| `GET /api/tally/names` | Each company's names in Tally, by company id (for the Tally settings page) | Admin |
 | `POST /api/tally/names` | Save one company's: `{ company, names }`; `names: null` removes them | Admin |
 
 - `from` is required, so old bills already typed into Tally by hand are not sent again. Choose the day the connector starts.
@@ -119,7 +119,7 @@ it signs in like any user and sends the Firebase ID token as `Authorization: Bea
 - Deleting a bill here does not delete it in Tally, and nothing warns about it unless its number is used again.
 - What is in Tally is kept in Firestore, `tallyBills`, one document per bill.
 
-The names used in Tally are filled in by the admin on the **Tally names** page (menu: Admin). They are kept in the Firestore document
+The names used in Tally are filled in by the admin on the **Tally settings** page (menu: Admin). They are kept in the Firestore document
 `meta/tally`, one field per company (its id in `companies`). Every name must be exactly as in Tally; the page can't check that, the
 connector does. Until they are filled in, the bills API answers that they are not set.
 
