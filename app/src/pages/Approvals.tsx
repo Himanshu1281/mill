@@ -162,11 +162,11 @@ export default function Approvals() {
       text: [a.id, a.kind, a.sauda, a.ref, a.from, a.status, a.reason, dt(a.at), ...a.lines, ...parties.flatMap((p) => [C(p).name, C(p).nick]), ...brokers.map((b) => B(b).name), ...names].filter(Boolean).join(' '),
       node: (
         <tr>
-          <td><b>{a.id}</b><div className="note">{dt(a.at)}</div></td><td>{a.kind}</td><td>{a.sauda || ''}{a.ref ? ' · ' + a.ref : ''}{parties.length ? <div className="note">{parties.map((p) => C(p).name).join(', ')}{brokers.length ? ' · ' + brokers.map((b) => B(b).name).join(', ') : ''}</div> : null}</td>
+          <td><b>{a.id}</b><div>{a.kind}</div><div className="note">{dt(a.at)}</div></td><td>{a.sauda || ''}{a.ref ? ' · ' + a.ref : ''}{parties.length ? <div className="note">{parties.map((p) => C(p).name).join(', ')}{brokers.length ? ' · ' + brokers.map((b) => B(b).name).join(', ') : ''}</div> : null}</td>
           <td className="wrap" style={{ minWidth: 190 }}>{a.lines.map((x, i) => <div key={i}>{x}</div>)}{a.reason ? <div className="note">Reason: {a.reason}</div> : null}</td>
           <td>{stTag(a)}</td>
           <td>
-            <div className="row" style={{ minWidth: 180 }}>
+            <div className="row" style={{ flexWrap: 'nowrap' }}>
               <button className="sm ghost" onClick={() => approvalView(a.id)}><Icon n="eye" />View</button>
               {canDecide(a) ? <>
                 <button className="sm" onClick={() => act(a.id, true)}><Icon n="check" />Approve</button>
@@ -183,9 +183,9 @@ export default function Approvals() {
   return (
     <>
       <PageHead title="Approvals" lead="Saudas and changes waiting for approval." />
-      <ListPage k="approvals" ph="Search by broker, item, party, sauda or approval number…" title={`Approval requests (${waits.length} waiting, shown first)`} what="approval requests" ncol={6}
+      <ListPage k="approvals" ph="Search by broker, item, party, sauda or approval number…" title={`Approval requests (${waits.length} waiting, shown first)`} what="approval requests" ncol={5}
         empty="No approval requests yet." items={items}
-        head={<tr><th>Approval</th><th>Type</th><th>Sauda / item</th><th>Change</th><th>Status</th><th>Actions</th></tr>}
+        head={<tr><th>Approval</th><th>Sauda / item</th><th>Change</th><th>Status</th><th>Actions</th></tr>}
         filters={[
           { k: 'broker', label: 'Broker', combo: 'broker', all: 'All brokers', opts: S.brokers.map((b) => [b.id, b.name]) },
           { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) },
