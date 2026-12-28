@@ -97,7 +97,7 @@ function RateChange({ now, ask }: { now: SaudaItem[]; ask: SaudaItem[] }) {
   );
 }
 const approvalView = (id: string) => openDialog({
-  title: `Approval ${id}`, desc: 'The full request. Nothing changes until it is approved.', size: 'lg',
+  title: `Approval ${id}`, desc: 'The full request, before you decide.', size: 'lg',
   body: (close) => {
     const a = S.approvals.find((x) => x.id === id);
     if (!a) return <><div className="dlg-body"><p className="note">This request is no longer here.</p></div><div className="dlg-foot"><button className="ghost" onClick={close}>Close</button></div></>;
@@ -162,11 +162,11 @@ export default function Approvals() {
       text: [a.id, a.kind, a.sauda, a.ref, a.from, a.status, a.reason, dt(a.at), ...a.lines, ...parties.flatMap((p) => [C(p).name, C(p).nick]), ...brokers.map((b) => B(b).name), ...names].filter(Boolean).join(' '),
       node: (
         <tr>
-          <td><b>{a.id}</b></td><td>{a.kind}</td><td>{a.sauda || ''}{a.ref ? ' · ' + a.ref : ''}{parties.length ? <div className="note">{parties.map((p) => C(p).name).join(', ')}{brokers.length ? ' · ' + brokers.map((b) => B(b).name).join(', ') : ''}</div> : null}</td><td>{a.from || ''}</td>
-          <td className="wrap">{a.lines.map((x, i) => <div key={i}>{x}</div>)}{a.reason ? <div className="note">Reason: {a.reason}</div> : null}</td>
-          <td>{dt(a.at)}</td><td>{stTag(a)}</td>
+          <td><b>{a.id}</b><div className="note">{dt(a.at)}</div></td><td>{a.kind}</td><td>{a.sauda || ''}{a.ref ? ' · ' + a.ref : ''}{parties.length ? <div className="note">{parties.map((p) => C(p).name).join(', ')}{brokers.length ? ' · ' + brokers.map((b) => B(b).name).join(', ') : ''}</div> : null}</td>
+          <td className="wrap" style={{ minWidth: 190 }}>{a.lines.map((x, i) => <div key={i}>{x}</div>)}{a.reason ? <div className="note">Reason: {a.reason}</div> : null}</td>
+          <td>{stTag(a)}</td>
           <td>
-            <div className="row" style={{ flexWrap: 'nowrap' }}>
+            <div className="row" style={{ minWidth: 180 }}>
               <button className="sm ghost" onClick={() => approvalView(a.id)}><Icon n="eye" />View</button>
               {canDecide(a) ? <>
                 <button className="sm" onClick={() => act(a.id, true)}><Icon n="check" />Approve</button>
@@ -183,9 +183,9 @@ export default function Approvals() {
   return (
     <>
       <PageHead title="Approvals" lead="Saudas and changes waiting for approval." />
-      <ListPage k="approvals" ph="Search by broker, item, party, sauda or approval number…" title={`Approval requests (${waits.length} waiting, shown first)`} what="approval requests" ncol={8}
+      <ListPage k="approvals" ph="Search by broker, item, party, sauda or approval number…" title={`Approval requests (${waits.length} waiting, shown first)`} what="approval requests" ncol={6}
         empty="No approval requests yet." items={items}
-        head={<tr><th>Approval</th><th>Type</th><th>Sauda / item</th><th>Raised from</th><th>Change</th><th>Raised on</th><th>Status</th><th>Actions</th></tr>}
+        head={<tr><th>Approval</th><th>Type</th><th>Sauda / item</th><th>Change</th><th>Status</th><th>Actions</th></tr>}
         filters={[
           { k: 'broker', label: 'Broker', combo: 'broker', all: 'All brokers', opts: S.brokers.map((b) => [b.id, b.name]) },
           { k: 'party', label: 'Party', combo: 'party', all: 'All parties', opts: partyOpts().map((o) => [o.v, o.t]) },
