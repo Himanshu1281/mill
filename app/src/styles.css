@@ -190,6 +190,7 @@ tr:has(.fld .below) td{padding-bottom:26px}
 .alert.a{border-color:rgb(245 158 11 / .5);background:rgb(245 158 11 / .08);color:var(--amb-t)}
 .alert.o{border-color:var(--line);background:var(--bg);color:var(--ink)}
 .instr{display:flex;gap:10px;align-items:flex-start;border:1px solid rgb(245 158 11 / .6);border-left:5px solid var(--amber);background:rgb(245 158 11 / .14);color:var(--ink);border-radius:8px;padding:12px 16px;margin:12px 0 16px;font-size:16px;font-weight:700;white-space:pre-line;overflow-wrap:anywhere}
+.instr svg{width:20px;height:20px;flex:none;margin-top:3px;color:var(--amb-t)}
 .instr small{display:block;font-size:12px;font-weight:600;color:var(--amb-t)}
 .bar{background:var(--soft);border-radius:999px}
 .bar i{background:#3b82f6}
