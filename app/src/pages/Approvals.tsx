@@ -163,7 +163,7 @@ export default function Approvals() {
       node: (
         <tr>
           <td><b>{a.id}</b><div>{a.kind}</div><div className="note">{dt(a.at)}</div><div style={{ marginTop: 6 }}>{stTag(a)}</div></td><td>{a.sauda || ''}{a.ref ? ' · ' + a.ref : ''}{parties.length ? <div className="note">{parties.map((p) => C(p).name).join(', ')}{brokers.length ? ' · ' + brokers.map((b) => B(b).name).join(', ') : ''}</div> : null}</td>
-          <td className="wrap" style={{ minWidth: 170 }}>{a.lines.map((x, i) => <div key={i}>{x}</div>)}{a.reason ? <div className="note">Reason: {a.reason}</div> : null}</td>
+          <td className="wrap apchg">{a.lines.map((x, i) => <div key={i}>{x}</div>)}{a.reason ? <div className="note">Reason: {a.reason}</div> : null}</td>
           <td>
             <div className="row apact">
               <button className="sm ghost" title="View" onClick={() => approvalView(a.id)}><Icon n="eye" />View</button>
