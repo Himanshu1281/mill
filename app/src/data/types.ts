@@ -107,6 +107,8 @@ export interface DispatchDraft {
   cdPct?: number; cdDays?: number;
   /** set when an admin changed the CD while making the dispatch: what changed and why */
   cdNote?: string;
+  /** 2: rates and freight are rounded to 2 decimals, as Tally does. Not set on dispatches saved before 28-12-2026: they keep 3, so their totals don't change */
+  dp?: 2;
   svc: { p: string; amt: number | string }[]; lines: DraftLine[];
 }
 export interface Dispatch {

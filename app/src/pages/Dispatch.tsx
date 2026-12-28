@@ -222,7 +222,7 @@ export function DispatchNew({ arg }: { arg: string }) {
   useStore();
   const x = arg.startsWith('D-') ? S.dispatches.find((y) => y.id === arg) : undefined;
   const back = () => goBack(x ? 'dispatch-view/' + x.id : 'dispatch');
-  const init = useMemo(() => (x ? x.draft : arg === 'sample' ? sampleDraft() : arg ? newDraft(arg) : defaultDraft()),
+  const init = useMemo(() => (x ? (x.state === 'Draft' ? { ...x.draft, dp: 2 as const } : x.draft) : arg === 'sample' ? sampleDraft() : arg ? newDraft(arg) : defaultDraft()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [arg]);
   if (arg.startsWith('D-') && !x) return <><PageHead title="Dispatch not found" /><BackBtn fallback="dispatch" /></>;
@@ -261,7 +261,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
   const [addSm, setAddSm] = useState(S.variants[0]?.id || '');
   const diff = r2(c.bill - c.grand);
   /* Freight per bag is rounded to paise, as in your Excel, so the two totals can differ by up to half a paisa a bag, plus the round off. */
-  const recon = Math.abs(diff) <= 1 + c.bags * 0.005;
+  const recon = Math.abs(diff) <= 1 + (c.bags + (d.dp === 2 ? c.lines.reduce((a, l) => a + (l.v.unit === 'ton' ? l.wt : 0), 0) : 0)) * 0.005;
   const over = c.lines.filter((l) => l.sch && Math.abs((+l.act - l.sch) / l.sch) > 0.05);
   const multi = c.sds.length > 1;
   /* a truck is loose or bagged, never both: once one kind is on it, only that kind can be added */
@@ -424,7 +424,7 @@ function DispForm({ init, close, editId }: { init: DispatchDraft; close: () => v
                     <div className="facts">
                       <div><span className="note">Freight total</span><b>₹{f2(c.frTotal)}</b></div>
                       <div><span className="note">Freight to be deducted (party pays trucker)</span><b>₹{f2(c.toPay)}</b></div>
-                      <div><span className="note">To pay per qtl</span><b>₹{f3(c.perQ)}</b></div>
+                      <div><span className="note">To pay per qtl</span><b>₹{(d.dp === 2 ? f2 : f3)(c.perQ)}</b></div>
                     </div>
                     <div className="formula">To pay = weight × rate − advance − balance = {f2(c.truckWt)} × {f0(d.frRate)} − {f0(d.adv)} − {f0(d.bal)}</div>
                   </>
@@ -671,7 +671,7 @@ function Sheet({ x }: { x: Dispatch }) {
         <tr className="h"><td><b>Party name</b></td><td colSpan={3}>{p.name}</td><td><b>Truck no.</b></td><td colSpan={2}>{d.truck}</td><td><b>Date</b></td><td>{dt(d.date)}</td>
           <td><b>Freight total rate</b></td><td>{f0(d.frRate)}</td><td><b>Weight</b></td><td>{f2(c.truckWt)}</td></tr>
         <tr className="h"><td><b>Bill to</b></td><td colSpan={3}>{C(d.billTo).name}</td><td><b>Ship to</b></td><td colSpan={2}>{d.shipTo === 'SAME' ? 'SAME' : C(d.shipTo).name}</td>
-          <td><b>Freight rate</b></td><td>{f3(c.perQ)}</td><td><b>Advance</b></td><td>{f0(d.adv)}</td><td><b>Freight to pay</b></td><td>{f0(c.toPay)}</td></tr>
+          <td><b>Freight rate</b></td><td>{(d.dp === 2 ? f2 : f3)(c.perQ)}</td><td><b>Advance</b></td><td>{f0(d.adv)}</td><td><b>Freight to pay</b></td><td>{f0(c.toPay)}</td></tr>
         <tr className="h"><td><b>A10 rate</b></td><td>{k10}</td><td><b>A5 rate</b></td><td>{k5}</td><td><b>Balance</b></td><td>{f0(d.bal)}</td><td><b>GST rate</b></td><td>{d.gst}</td>
           <td><b>Broker</b></td><td colSpan={4}>{[...new Set(c.sds.map((s) => B(s.broker).name || 'Direct'))].join(', ')}</td></tr>
       </tbody></table>

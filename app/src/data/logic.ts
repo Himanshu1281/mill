@@ -245,7 +245,7 @@ export const newDraft = (schId: string): DispatchDraft => {
   return {
     party: p, schs: l ? [l.id] : [], sauda: l ? l.sauda : '', billTo: p, shipTo: 'SAME', truck: '', date: today(), weight: '', frRate: '',
     adv: 0, bal: 0, gst: C(p).gst, tcs: 0, other: 0, wa: false, maker: lastMaker(), checker: '',
-    own: !!l && l.items.some((i) => V(i.v).unit === 'ton'), svc: [], waTo: [],
+    own: !!l && l.items.some((i) => V(i.v).unit === 'ton'), svc: [], waTo: [], dp: 2,
     lines: l ? linesOf(l) : [],
   };
 };
@@ -280,6 +280,8 @@ export const calc = (d: DispatchDraft) => {
   const sds = ids.map((x) => SD(x)).filter((x): x is Sauda => !!x);
   /* Freight is asked only if any sauda in the truck is FOR. */
   const exmill = sds.length > 0 && sds.every((x) => x.terms === 'Ex-Mill');
+  /* Rates and freight to 2 decimals, as Tally bills them (loose: a quintal's rate). Older dispatches keep their 3 decimals. */
+  const rr = (x: number, v: Variant) => (d.dp !== 2 ? r3(x) : v.unit === 'ton' && v.qtl ? r2(r2(x / v.qtl) * v.qtl) : r2(x));
   const katteOf = (qtl: number, dflt: number) => party.katte?.[String(qtl)] ?? dflt ?? 0;
   const lines = d.lines.map((l) => {
     const v = l.snap || V(l.v), sx = SD(lineSd(d, l));
@@ -291,10 +293,10 @@ export const calc = (d: DispatchDraft) => {
     const katte = l.smp ? 0 : v.packs ? katteOf(v.packQtl || 0, v.katte) * v.packs : v.unit === 'bag' ? katteOf(v.qtl, v.katte) : 0;
     const kg = kgOf(v);
     const bk = BASIS[basis]?.[1] || kg, plus = BASIS[basis]?.[2] || 0;
-    const rpu = l.smp ? r3(base) : r3((base / bk) * (kg + plus) + katte);
+    const rpu = rr(l.smp ? base : (base / bk) * (kg + plus) + katte, v);
     const g = v.tax ? +d.gst : 0;
     const rg = rpu * (1 + g / 100);
-    return { ...l, v, sx, si, base, basis, katte, rpu, rg: v.tax ? r3(rg) : null, rgRaw: v.tax ? r3(rg) : rpu, wt: (+l.act || 0) * v.qtl, fpb: 0, net: 0, amt: 0 };
+    return { ...l, v, sx, si, base, basis, katte, rpu, rg: v.tax ? rr(rg, v) : null, rgRaw: v.tax ? rr(rg, v) : rpu, wt: (+l.act || 0) * v.qtl, fpb: 0, net: 0, amt: 0 };
   });
   const totWt = lines.reduce((a, l) => a + l.wt, 0);
   /* Truck weight comes from the items' total weight unless it is changed (e.g. a minimum weight for the truck). */
@@ -304,7 +306,7 @@ export const calc = (d: DispatchDraft) => {
   const sign = -1;
   const perQ = totWt ? toPay / totWt : 0;
   for (const l of lines) {
-    l.fpb = r3(perQ * l.v.qtl);
+    l.fpb = rr(perQ * l.v.qtl, l.v);
     const nr = l.rgRaw - l.fpb;
     l.net = r3(nr);
     l.amt = r2((+l.act || 0) * nr);

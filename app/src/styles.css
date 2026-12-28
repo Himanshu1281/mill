@@ -189,6 +189,8 @@ tr:has(.fld .below) td{padding-bottom:26px}
 .alert{border:1px solid rgb(239 68 68 / .5);background:rgb(239 68 68 / .08);color:var(--red-t);border-radius:8px;padding:12px 16px;margin-bottom:8px}
 .alert.a{border-color:rgb(245 158 11 / .5);background:rgb(245 158 11 / .08);color:var(--amb-t)}
 .alert.o{border-color:var(--line);background:var(--bg);color:var(--ink)}
+.instr{display:flex;gap:10px;align-items:flex-start;border:1px solid rgb(245 158 11 / .6);border-left:5px solid var(--amber);background:rgb(245 158 11 / .14);color:var(--ink);border-radius:8px;padding:12px 16px;margin:12px 0 16px;font-size:16px;font-weight:700;white-space:pre-line;overflow-wrap:anywhere}
+.instr small{display:block;font-size:12px;font-weight:600;color:var(--amb-t)}
 .bar{background:var(--soft);border-radius:999px}
 .bar i{background:#3b82f6}
 .tot div.big{font-size:20px;font-weight:700;border-bottom:1px solid var(--ink)}
@@ -668,7 +670,7 @@ label.chk{display:flex;flex-direction:row;align-items:center;gap:8px}
 .billdoc th:last-child,.billdoc td:last-child{border-right:0}
 .billdoc tbody tr:hover{background:none}
 .bd-items tbody tr:last-child td,.bd-hsn tbody tr:last-child td{border-top:1px solid #555}
-.bd-items .bd-sub td:last-child{border-top:1px solid #555}
+.bd-items .bd-sub td{border-top:1px solid #555}
 .bd-items,.bd-hsn{border-bottom:1px solid #555}
 .bd-alt{font-size:11px;font-style:italic}
 .bd-words{padding:6px 10px;border-bottom:1px solid #555;position:relative}.bd-eoe{position:absolute;right:10px;top:6px;font-size:12px}

@@ -309,9 +309,9 @@ export function ScheduleView({ id }: { id: string }) {
         <BackBtn fallback="schedule" />
       </PageHead>
       <div className="card"><h3 className="ih"><Icon n="schedule" />Schedule details</h3>
+        {l.instr ? <div className="instr"><Icon n="truck" /><div><small>Loading instruction</small>{l.instr}</div></div> : null}
         <DL rows={[['Schedule', <b>{l.id}</b>], ['Status', schStatus(l)], ['Loading date', dt(l.date)], ['Party', C(l.party).name],
           ['Sauda', l.sauda ? <SaudaIds ids={l.sauda} /> : <Tag t="Not linked" c="a" />], ['Dispatch', <RecIds ids={S.dispatches.filter((d) => (d.sch || '').split(', ').includes(l.id)).map((d) => d.id).join(', ')} page="dispatch-view" />], ['Broker', B(l.broker).name || 'Direct'], ...(loadOf(l.items.map((i) => V(i.v))) === 'loose' ? [] : [['Total bags', f0(schBags(l))] as [string, string]]), ['Total weight (qtl)', f2(schWt(l))]]} />
-        {l.instr ? <p className="note" style={{ margin: '12px 0 0' }}>Instruction: {l.instr}</p> : null}
       </div>
       {(l.log || []).length ? (
         <div className="card"><h3 className="ih"><Icon n="history" />Sauda link history</h3>

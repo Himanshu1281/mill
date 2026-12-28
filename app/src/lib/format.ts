@@ -1,6 +1,6 @@
 /* Number, date and text helpers (Indian number format). */
 export const r2 = (x: number) => Math.round(+(x * 100).toFixed(6)) / 100;
-/** per-bag rates and freight keep 3 decimals, so bags × rate adds up to the total without a rounding gap */
+/** 3 decimals: loose weights in quintals, and the rates of dispatches saved before the move to 2 decimals */
 export const r3 = (x: number) => Math.round(+(x * 1000).toFixed(6)) / 1000;
 /** a per-bag rate: 2 decimals, a 3rd only when there is one (1519.50, 7.692) */
 export const f3 = (x: unknown) =>
