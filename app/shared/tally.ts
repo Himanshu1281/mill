@@ -22,7 +22,7 @@ export interface TallySale {
   charges: { ledger: string; amount: number }[]; total: number; narration: string;
 }
 /** a bill that can't be sent, and why */
-export interface TallyProblem { bill: string; no: string; why: string }
+export interface TallyProblem { bill: string; no: string; why: string; date: string; party: string; total: number }
 /** more: there are further bills; ask again once these are in Tally */
 export interface TallyBills { company: string; sales: TallySale[]; problems: TallyProblem[]; more: boolean }
 /** entered: it is in Tally. failed: Tally refused it, it is sent again next time. removed: its entry was deleted in Tally. */

@@ -106,7 +106,7 @@ it signs in like any user and sends the Firebase ID token as `Authorization: Bea
 
 | Call | What it does | Needs |
 |---|---|---|
-| `GET /api/tally/bills?from=2027-01-01&company=<name in Tally>` | The bills from that date that are not in Tally yet, oldest first, 100 at a time | Bills: view |
+| `GET /api/tally/bills?from=2027-01-01&company=<name in Tally>` | The bills from that date that are not in Tally yet, oldest first, 100 at a time (`max=` up to 450) | Bills: view |
 | `POST /api/tally/result` | What became of each: `{ "results": [{ "id": "…", "status": "entered" }] }` | Bills: create or edit |
 | `GET /api/tally/syncs` | When each company was last synced, by whom and what it did, by company id | Admin |
 | `GET /api/tally/names` | Each company's names in Tally, by company id (for the Tally settings page) | Admin |

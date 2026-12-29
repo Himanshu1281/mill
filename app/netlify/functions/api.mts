@@ -453,6 +453,8 @@ async function saveTallyNames(fs: Firestore, b: { company?: unknown; names?: unk
 
 type Syncer = { email: string; name: string };
 async function tallyBills(fs: Firestore, q: URLSearchParams, who: Syncer): Promise<TallyBills> {
+  /* as many as one report can hold, if the connector asks for more than the usual number */
+  const max = Math.min(TXN_MAX, Math.max(1, Math.floor(+(q.get('max') || TALLY_MAX)) || TALLY_MAX));
   const from = q.get('from') || '', want = (q.get('company') || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || Number.isNaN(Date.parse(from))) throw new BadRequest('Give the date to start from, e.g. from=2027-01-01');
   const set = Object.entries(((await fs.doc('meta/tally').get()).data() || {}) as Record<string, TallyNames>).filter(([, t]) => t?.company);
@@ -483,8 +485,8 @@ async function tallyBills(fs: Firestore, q: URLSearchParams, who: Syncer): Promi
   for (const { id, b, uid, mark } of todo) {
     const s = mark?.status === 'entered' ? `An earlier bill with this number, since deleted here, is still in Tally. Delete it there, then report ${mark.uid} as removed`
       : tallySale(b, uid, party.get(b.party) || '', names);
-    if (typeof s === 'string') out.problems.push({ bill: id, no: String(b.no), why: s });
-    else if (out.sales.length < TALLY_MAX) out.sales.push(s);
+    if (typeof s === 'string') out.problems.push({ bill: id, no: String(b.no), why: s, date: String(b.date), party: party.get(b.party) || '', total: +b.total || 0 });
+    else if (out.sales.length < max) out.sales.push(s);
     else out.more = true;
   }
   return done();
